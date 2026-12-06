@@ -186,6 +186,96 @@
     <cable_error_budget_share status="estimate">0.2</cable_error_budget_share>
   </tracking>
 
+  <!-- ===== Inter-chassis comms: one CAN FD bus through the drawbars ===== -->
+  <!-- Concept sizing only; nothing built or bench-tested. Frame times are estimates from standard CAN FD frame structure
+       (11-bit ID, bit-rate switching) and must be checked against the chosen transceiver and controller. Full write-up:
+       can_fd_comms_2026-12-06.md. Every chassis runs identical firmware; only the Node ID differs. -->
+  <comms>
+    <bus>
+      <type status="design" src="user, 2026-12-06">CAN FD</type>
+      <arbitration_rate unit="bit/s" status="assumed">1000000</arbitration_rate>
+      <!-- At 2 Mbit/s data the same traffic is about 90 percent load, so 5 Mbit/s is required. -->
+      <data_rate unit="bit/s" status="assumed">5000000</data_rate>
+      <max_chassis status="design" src="user, 2026-12-06">6</max_chassis>
+      <!-- Keep total under about 50 percent for e-stop, time sync, commands and commissioning. -->
+      <load_limit unit="percent" status="estimate">50</load_limit>
+      <load_at_placeholder_rates unit="percent" status="derived" src="can_fd_comms_2026-12-06">37</load_at_placeholder_rates>
+      <transceiver status="tbd"/>
+      <cable_capacitance status="tbd"/>
+    </bus>
+
+    <!-- Lower CAN ID wins arbitration, so safety and sync sit lowest. Node_ID is 1..N (position in the train, set by
+         enumeration), added to the base ID. Receivers decode by id & 0xFF (node) and id & 0x700 (stream). -->
+    <frames>
+      <estop base_id="0x000" status="design">E-stop / fault broadcast, highest priority, works without the base link</estop>
+      <time_sync base_id="0x010" status="design">Broadcast from the lead; timestamps the fast kinematic frames</time_sync>
+
+      <kinematics base_id="0x100" status="design">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only">500</rate_placeholder>
+        <dlc unit="byte" status="design">48</dlc>
+        <!-- 16 channels (32 B) + 8 spare + counter/flags word. About 115 us per frame; 6.9 percent of the bus per 100 Hz
+             with 6 chassis (34.5 percent at 500 Hz). -->
+        <channels status="design">strain x4, bar length x2, bar angle x2, wheel speed x2, accel xyz, gyro xyz</channels>
+        <word_format status="design">little-endian int16, fixed scaling in a shared header</word_format>
+      </kinematics>
+
+      <slow_kinematics base_id="0x200" status="design">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only; RTK is typically 1-10 Hz">30</rate_placeholder>
+        <dlc unit="byte" status="design">16</dlc>
+        <channels status="design">GPS xyz, camera relative xyz, GPS age, camera age, counter + flags (GPS_PRESENT, fix quality none/float/RTK fixed)</channels>
+        <!-- Chassis without an active receiver send GPS_PRESENT = 0 and 0x8000 in the GPS words. Find the GPS source by
+             scanning for GPS_PRESENT = 1; never assume it is Node 1. -->
+        <invalid_sentinel status="design">0x8000</invalid_sentinel>
+      </slow_kinematics>
+
+      <attachment base_id="0x300" status="tbd">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only">10</rate_placeholder>
+        <dlc unit="byte" status="tbd"/>
+        <!-- Proposed: byte 0 type ID, byte 1 state (absent, idle, running, fault), then type-specific status and
+             setpoints. Two attachments on one chassis would need a sub-ID byte. Commands sit behind the e-stop. -->
+        <type_ids status="tbd">0 none, 1 pump, 2 sprayer, 3 mower, 4-255 reserved</type_ids>
+      </attachment>
+
+      <health base_id="0x400" status="design">
+        <rate unit="Hz" status="design" src="user, 2026-12-06">10</rate>
+        <dlc unit="byte" status="design">64</dlc>
+        <channels status="design">12 battery voltages (3 x 18 V, 4 sets) + 13 spare for temperatures, currents, status, faults</channels>
+      </health>
+
+      <command base_id="0x700" status="design">Commands to a chassis (cable / bar setpoints)</command>
+      <enumeration base_id="0x7E0" status="design">Node-ID enumeration and commissioning (0x7E0-0x7EF)</enumeration>
+    </frames>
+
+    <!-- Daisy-chain enumeration: an ENUM wire runs through each drawbar connector (in front, out back). The lead (no
+         valid ENUM-in) takes ID 1 and releases ENUM-out; each next node requests the next free ID. IDs are train
+         position, so a lead swap to the caboose re-enumerates from the other end. -->
+    <node_id>
+      <method status="design" src="can_fd_comms_2026-12-06">daisy-chain enumeration on an ENUM wire</method>
+      <fallback status="design">3-bit DIP strap; fault on 0x00x if IDs duplicate or chain length disagrees</fallback>
+      <termination status="design">120 ohm switched by firmware on the two end chassis only</termination>
+      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, power, ground</drawbar_connector>
+    </node_id>
+
+    <!-- Fixed by hardware, not by train position. Same firmware: both roles are config options (boot detect or
+         commissioning bit); boards without the antennas keep the chips unused and powered down. -->
+    <gateway>
+      <rtk_gps_chassis status="tbd"/>
+      <!-- RTK GPS and the WiFi antenna are on the same chassis, the only one that talks to base. It forwards CAN to WiFi
+           (no extra CAN load), relays base commands onto the bus, and receives RTK corrections over the same WiFi link. -->
+      <wifi_chassis status="design" src="user, 2026-12-06">same chassis as the RTK GPS</wifi_chassis>
+      <base_link status="design">WiFi</base_link>
+      <wifi_range unit="m" status="tbd"/>
+      <telemetry_to_base status="tbd"/>
+      <link_loss_behaviour status="tbd"/>
+    </gateway>
+
+    <!-- Per chassis: 34 channels of the 50 slots budgeted (health 25 + kinematic 25). -->
+    <sensor_count_per_chassis status="derived" src="can_fd_comms_2026-12-06">34</sensor_count_per_chassis>
+  </comms>
+
   <!-- ===== Simulator notes ===== -->
   <sim>
     <reverse_wheel_sign_fixed status="design" src="handoff_2026-11-22">true</reverse_wheel_sign_fixed>

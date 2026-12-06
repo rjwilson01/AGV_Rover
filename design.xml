@@ -189,7 +189,7 @@
   <!-- ===== Inter-chassis comms: one CAN FD bus through the drawbars ===== -->
   <!-- Concept sizing only; nothing built or bench-tested. Frame times are estimates from standard CAN FD frame structure
        (11-bit ID, bit-rate switching) and must be checked against the chosen transceiver and controller. Full write-up:
-       can_fd_comms_2026-12-06.md. Every chassis runs identical firmware; only the Node ID differs. -->
+       docs/can_fd_comms.md. Every chassis runs identical firmware; only the Node ID differs. -->
   <comms>
     <bus>
       <type status="design" src="user, 2026-12-06">CAN FD</type>
@@ -199,7 +199,7 @@
       <max_chassis status="design" src="user, 2026-12-06">6</max_chassis>
       <!-- Keep total under about 50 percent for e-stop, time sync, commands and commissioning. -->
       <load_limit unit="percent" status="estimate">50</load_limit>
-      <load_at_placeholder_rates unit="percent" status="derived" src="can_fd_comms_2026-12-06">37</load_at_placeholder_rates>
+      <load_at_placeholder_rates unit="percent" status="derived" src="docs/can_fd_comms.md">37</load_at_placeholder_rates>
       <transceiver status="tbd"/>
       <cable_capacitance status="tbd"/>
     </bus>
@@ -253,7 +253,7 @@
          valid ENUM-in) takes ID 1 and releases ENUM-out; each next node requests the next free ID. IDs are train
          position, so a lead swap to the caboose re-enumerates from the other end. -->
     <node_id>
-      <method status="design" src="can_fd_comms_2026-12-06">daisy-chain enumeration on an ENUM wire</method>
+      <method status="design" src="docs/can_fd_comms.md">daisy-chain enumeration on an ENUM wire</method>
       <fallback status="design">3-bit DIP strap; fault on 0x00x if IDs duplicate or chain length disagrees</fallback>
       <termination status="design">120 ohm switched by firmware on the two end chassis only</termination>
       <drawbar_connector status="design">CAN_H, CAN_L, ENUM, power, ground</drawbar_connector>
@@ -273,7 +273,7 @@
     </gateway>
 
     <!-- Per chassis: 34 channels of the 50 slots budgeted (health 25 + kinematic 25). -->
-    <sensor_count_per_chassis status="derived" src="can_fd_comms_2026-12-06">34</sensor_count_per_chassis>
+    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">34</sensor_count_per_chassis>
   </comms>
 
   <!-- ===== Simulator notes ===== -->

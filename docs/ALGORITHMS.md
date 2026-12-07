@@ -1,6 +1,6 @@
 # What each algorithm does (and what it does not)
 
-Diagram: `docs/architecture.drawio` (open in https://app.diagrams.net; regenerate with `python make_diagram.py`).
+Diagram: `docs/architecture.drawio` (open in https://app.diagrams.net; regenerate with `uv run make_diagram.py`).
 Conventions: x forward, y left, z up, yaw counter-clockwise positive. In a left turn a follower's yaw relative to its leader
 is negative and the RIGHT wheel is faster. `kappa` is path curvature, 1/m.
 
@@ -57,7 +57,7 @@ or your set-point (unchecked): wheel law, bar-length law, tube-yaw law, pitch li
 cables, ball pitch/roll hold. The readout shows commanded vs measured for bars, tubes, cables and wheels.
 
 ## Load cells, compression guard and the bar sensor
-Diagram: `docs/hitch_forces.drawio` (forces on one hitch; regenerate with `python make_diagram.py`).
+Diagram: `docs/hitch_forces.drawio` (forces on one hitch; regenerate with `uv run make_diagram.py`).
 
 * **Cable load cells** (simulated in `loadcell.py`, `[loadcell]` in the config): the tension of each of the four cables per hitch,
   signed, with a one-pole low-pass, Gaussian noise, clipping and quantisation. Logged as `jointJ/loadcell_{tl,tr,bl,br}_N`, plus
@@ -70,7 +70,7 @@ Diagram: `docs/hitch_forces.drawio` (forces on one hitch; regenerate with `pytho
 * **Optional bar sensor** (`loadcell.bar_enabled`): the axial force through the bar, computed from the simulator's interaction force
   (`cfrc_int` of the rear slider body projected on the bar axis); nothing is added to the model. The sign convention is not yet
   confirmed against a known pull: `compare_loads.py` reports a negative slope if `loadcell.bar_force_sign` needs flipping.
-* **Is the bar sensor worth building?** Run with `--set loadcell.bar_enabled=true`, then `python compare_loads.py sim_test_log.csv`:
+* **Is the bar sensor worth building?** Run with `--set loadcell.bar_enabled=true`, then `uv run compare_loads.py sim_test_log.csv`:
   it fits bar force against (cable sum - baseline), reports the share, the RMS error in N and whether compression is detected.
 
 ### A spring in the bar and oscillation

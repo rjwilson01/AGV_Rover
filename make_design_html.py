@@ -1,6 +1,6 @@
 """Renders design.xml as a readable page: docs/design.html (standard library only).
 
-    python make_design_html.py [design.xml] [docs/design.html]
+    uv run make_design_html.py [design.xml] [docs/design.html]
 
 One table per section: value, unit, status badge, source, with the XML comments shown as notes next to the
 element they explain. Unknown (tbd) items are listed at the top. Exits non-zero if the XML does not parse, and

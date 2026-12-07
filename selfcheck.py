@@ -1,6 +1,6 @@
 """Sign-convention self-check: short open-loop manoeuvres in the real MuJoCo model, with a PASS/FAIL verdict each.
 
-Run:  python main.py VariableDrawbarController --selfcheck [--tests <files>]   (headless, ~1 minute)
+Run:  uv run main.py VariableDrawbarController --selfcheck [--tests <files>]   (headless, ~1 minute)
 Writes the verdicts and the time series into sim_log.csv (as '# ' lines plus a table) so `runtest` pushes them.
 
 Conventions being verified (x forward, y left, z up, yaw counter-clockwise positive):

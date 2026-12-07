@@ -4,7 +4,7 @@ parameter with its value / source / whether changing it needs an XML (model) rel
 Layers, lowest first (later wins): common.toml < the controller TOML < each enabled test file in order < manual edits.
 
 PARAMETER LIST. The loader (config.py) reads some keys with a default written in the code, so they are not in any TOML. To
-`python make_defaults.py` can write those hidden defaults into common.toml.
+`uv run make_defaults.py` can write those hidden defaults into common.toml.
 
 XML vs LIVE. A parameter "needs an XML reload" if changing it changes the generated MJCF. That is decided by experiment, not by a
 hand-kept list: perturb the value, regenerate the XML, compare. Live parameters (controller gains, filters, planner...) are applied

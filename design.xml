@@ -87,7 +87,7 @@
     <!-- Steel 7x7 versus Dyneema changes the sheave size, the stiffness and the stretch. -->
     <construction status="tbd"/>
     <breaking_load unit="N" status="tbd"/>
-    <!-- Fill from the bar load run (configs/test/t_walk_cable_load.toml, then python cable_sizing.py LOG).
+    <!-- Fill from the bar load run (configs/test/t_walk_cable_load.toml, then uv run cable_sizing.py LOG).
          The stored sim_test_log.csv (1.05 m/s, anchors 240/165 mm) gave about 758 N peak, but it is a return-leg
          jackknife run, so it probably overstates the real load. Do not size from it. -->
     <working_tension>

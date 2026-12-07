@@ -1,5 +1,5 @@
 """Reads configs/ui.toml: how the --view Parameters window groups parameters, which widget each gets, and which parameters are
-linked. No Tk: unit-testable. Run `python uischema.py` to check the file against the real parameter list."""
+linked. No Tk: unit-testable. Run `uv run uischema.py` to check the file against the real parameter list."""
 from __future__ import annotations
 
 import fnmatch

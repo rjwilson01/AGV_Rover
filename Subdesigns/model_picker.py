@@ -1,7 +1,7 @@
 """Pick a MuJoCo model from the repo in a dropdown and open it in the MuJoCo viewer.
 
-Run from anywhere:   python Subdesigns/model_picker.py            (searches the repo root)
-                     python Subdesigns/model_picker.py --root C:\\path\\to\\folder
+Run from anywhere:   uv run Subdesigns/model_picker.py            (searches the repo root)
+                     uv run Subdesigns/model_picker.py --root C:\\path\\to\\folder
 
 It lists every *.xml under the root whose contents contain a <mujoco> element (so pj_auto_layout.xml and the like are
 skipped; *.xml.j2 templates are not listed because they need rendering first, use drawbar_and_balljoint.py for those).

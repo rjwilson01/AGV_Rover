@@ -1,6 +1,6 @@
 """Cable-actuator sizing numbers from a run log (for design.xml and the motor / drum choice).
 
-    python cable_sizing.py [sim_test_log.csv] [--drum-dia-mm 60] [--seg SEGMENT]
+    uv run cable_sizing.py [sim_test_log.csv] [--drum-dia-mm 60] [--seg SEGMENT]
 
 Run the log from `t_walk_cable_load` (walking pace, bar load logged). Per hitch and cable corner it reports
   - peak and mean tension (N)            -> cable, strain gauge, motor torque

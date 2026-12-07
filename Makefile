@@ -1,7 +1,7 @@
 # Convenience and build targets. Works with GNU make (winget install ezwinports.make) and Linux/macOS.
 # Usage: make        (builds out-of-date docs, compiles, and runs selfcheck)
 #        make help   (lists all available targets)
-PYTHON ?= python
+PYTHON ?= uv run python
 .DEFAULT_GOAL := all
 
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
@@ -18,7 +18,7 @@ help:
 	@echo   make design     - regenerate docs/design.html from design.xml (fails if the XML does not parse)
 	@echo   make compile    - byte-compile every .py file to catch syntax errors
 	@echo   make selfcheck  - run selfcheck.py
-	@echo   make view       - open the manual sandbox (python main.py VariableDrawbarController --view)
+	@echo   make view       - open the manual sandbox (uv run main.py VariableDrawbarController --view)
 	@echo   make clean-logs - delete sim_log.csv (sim_test_log.csv is kept)
 	@echo Override Python interpreter with: make PYTHON=py all
 

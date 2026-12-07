@@ -1,7 +1,7 @@
 # Layout and widgets for the --view Parameters window (tkpanel.py). The simulator never reads this file.
 # Keys are "section.key"; * matches anything (fnmatch). A parameter goes in the FIRST group whose patterns match it, and anything
 # that matches nothing lands in "Other", so a new parameter can never go missing. Booleans always get a tick box; a parameter with a
-# [choice] gets a drop-down; everything else is a text box. `python uischema.py` checks this file against the real parameter list.
+# [choice] gets a drop-down; everything else is a text box. `uv run uischema.py` checks this file against the real parameter list.
 
 [[group]]
 name = "Program control"

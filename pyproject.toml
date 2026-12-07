@@ -1,0 +1,8 @@
+[project]
+name = "agv-rover"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "mujoco>=4.1.0",
+    "numpy>=2.5.5",
+]

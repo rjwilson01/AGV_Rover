@@ -1,6 +1,6 @@
 """Does the cable load-cell sum tell you what the bar carries? (decides whether a bar sensor is worth building)
 
-    python compare_loads.py [sim_test_log.csv] [--trim-n 30] [--thresh-n 30]
+    uv run compare_loads.py [sim_test_log.csv] [--trim-n 30] [--thresh-n 30]
 
 Needs a run with `--set loadcell.bar_enabled=true` (yaw-tube build). For each hitch it fits
     bar_axial = a * (cable_sum - baseline) + b

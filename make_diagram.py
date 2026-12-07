@@ -1,6 +1,6 @@
 """Generate docs/architecture.drawio (open it at https://app.diagrams.net or in the draw.io desktop app).
 
-Run `python make_diagram.py` after changing the control structure so the diagram stays in step with the code."""
+Run `uv run make_diagram.py` after changing the control structure so the diagram stays in step with the code."""
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -159,7 +159,7 @@ def _forces_diagram():
     # right-hand panel: signals and rules
     rect(910, 60, 330, 120, "LOAD CELLS (fixed end of each cable)\nsum = T_tl+T_tr+T_bl+T_br\nyaw moment = (T_tl+T_bl) - (T_tr+T_br)\npitch moment = (T_tl+T_tr) - (T_bl+T_br)", "#fff2d6", "#d6a000", 11, "left")
     rect(910, 200, 330, 150, "RULES\n1. Hitch = preloaded cables: a spring-like restoring torque, NOT an actuator.\n2. Wheels steer the trailer toward v_des.\n3. Tow, don't push: keep every hitch in tension.\n4. COMPRESSION IS A FAILURE: sum < baseline - 30 N => slow trailer j+1 at once (retension_guard); release over 1 s.", "#fde4e4", "#c0392b", 11, "left")
-    rect(910, 370, 330, 110, "OPTIONAL bar sensor (axial force through the bar)\nCompare with the cable sum: python compare_loads.py\nIf the cable sum tracks it, the bar sensor is not needed.", "#ece4f7", "#7b3fa0", 11, "left")
+    rect(910, 370, 330, 110, "OPTIONAL bar sensor (axial force through the bar)\nCompare with the cable sum: uv run compare_loads.py\nIf the cable sum tracks it, the bar sensor is not needed.", "#ece4f7", "#7b3fa0", 11, "left")
     rect(60, 450, 700, 60, "Bar length is GEOMETRY (how far the trailers cut corners), not a force actuator. Keep it slow; keep forces in the cables and the wheels.", "#f5f5f5", "#999999", 11, "left")
     xml = ('<mxfile host="app.diagrams.net"><diagram name="Forces on one hitch" id="agv2"><mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" '
            'guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="560" math="0" shadow="0">'

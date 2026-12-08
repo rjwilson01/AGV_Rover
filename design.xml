@@ -356,13 +356,20 @@
 
   <!-- ===== Alignment targets for the camera (relative x, y, z between neighbouring chassis) ===== -->
   <alignment_targets>
-    <type status="design" src="user, 2026-12-08">infrared printed targets</type>
-    <layout status="design" src="user, 2026-12-08: four, two high at the back and two low at the front (reading of a typo, to confirm)">four corners of a cube frame, two high at the back and two low at the front; not all 8, to avoid overlapping targets</layout>
-    <cube_edge unit="m" status="tbd"/>
+    <type status="design" src="user, 2026-12-08">AprilTag fiducials printed for infrared (identifiable icons, not plain points)</type>
+    <frame status="design" src="user, 2026-12-08">rectangular prism on the chassis</frame>
+    <frame_width unit="m" status="model" src="user, 2026-12-08: equals the chassis width">0.5</frame_width>
+    <frame_height unit="m" status="tbd"/>
+    <frame_depth unit="m" status="tbd"/>
+    <!-- Four tags, not all 8 corners, to avoid overlapping targets. Layout is a reading of the user's note: two high at the
+         back, two low at the front. To confirm. Each tag has its own ID, so no asymmetry is needed to tell them apart. -->
+    <layout status="design" src="user, 2026-12-08 (reading to confirm)">four tags, two high at the back and two low at the front</layout>
     <target_count status="design" src="user, 2026-12-08">4</target_count>
-    <!-- Make the layout asymmetric so each target is identifiable; a symmetric set looks the same when swapped. -->
+    <tag_family status="tbd"/>
+    <tag_size unit="m" status="tbd"/>
+    <tag_ids status="tbd"/>
+    <ir_print_method status="tbd"/>
     <frame_material status="tbd"/>
-    <position_on_chassis status="tbd"/>
   </alignment_targets>
 
   <!-- ===== Simulator notes ===== -->

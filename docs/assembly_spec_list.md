@@ -20,13 +20,17 @@ TBD: camera type and model; number per chassis and which face; field of view and
 
 ## 3. Alignment targets
 
-Draw: a rigid cube frame carrying infrared printed targets at its corners; the frame mount on the chassis.
+Draw: a rigid rectangular-prism frame carrying infrared printed AprilTags; the frame mount on the chassis.
 
-Specified: infrared printed targets (user, 2026-12-08), 4 per cube rather than all 8 corners, to avoid overlapping targets making recognition hard. Layout as I read it: two high targets at the back of the cube and two low targets at the front (your note said "attack", which I took as "at back"; please confirm). The two heights and two depths mean the four points are not in one plane, so the camera sees a distinct 3D pattern: enough for relative x, y, z and orientation, and the front and back pairs stay apart when viewed from an angle.
+Specified (user, 2026-12-08):
+- Frame is a rectangular prism. Width equals the chassis width (0.5 m, model). Height is the safe height above the plane of the chassis.
+- Markers are AprilTags (identifiable fiducial icons), not plain points, printed for infrared.
+- 4 tags, not all 8 corners, to avoid overlapping targets: layout as I read your earlier note, two high at the back and two low at the front (please confirm which faces and positions; this was a reading of a typo).
+- The camera gives relative x, y, z from the tags (3 channels in the slow kinematics CAN frame).
 
-Design check: if the four points form a symmetric rectangle, a left-right or front-back swap looks the same to the camera. Make the layout slightly asymmetric (one pair a different spacing, or one target a different size or shape) so each target can be identified.
+What AprilTags change: every tag carries its own ID, so a left-right or front-back swap is no longer ambiguous and the layout does not need to be made asymmetric. A single tag also gives a full position and orientation, so the four tags give redundancy: the camera can still work if one is hidden or dirty.
 
-TBD: cube edge length; target size and print pattern (count is 4, positions per the layout above); frame material and stiffness (it must not flex or the reference moves); mount position and which chassis face it looks at; which camera sees which cube (front or back neighbour); visibility through the full pitch, yaw and swivel range; IR source (passive reflective or lit) and wavelength matched to the camera; sun and dirt tolerance; the accuracy this gives against the +-15 mm in-row requirement; calibration of cube geometry.
+TBD: prism height (safe height above the chassis) and depth along the chassis; AprilTag family (for example tag36h11, or a coarser family with bigger cells for longer range); tag IDs per chassis position; tag size (sets range and accuracy: pose error grows with distance and viewing angle) and print method; how the tags show in IR (reflective or absorbing print, camera IR illumination, wavelength matched to the camera); tag positions and which faces they are on; visibility through the full pitch, yaw and swivel range (flat tags lose detection at steep viewing angles); frame material and stiffness (a flexing frame moves the reference); sun and dirt tolerance; which camera sees which prism (front or back neighbour); calibration of the tag positions; the accuracy this gives against the +-15 mm in-row requirement.
 
 ## 4. Wheel drive unit (one per wheel, 2 per chassis)
 

@@ -35,6 +35,77 @@
     <bar_pivot_from_centre unit="m" status="model" src="handoff_2026-11-22 (turning limits)">0.40</bar_pivot_from_centre>
   </chassis>
 
+  <!-- ===== Wheel drive: dropped axle with a chain from an upper (motor / gearbox) sprocket to a lower (axle) sprocket ===== -->
+  <!-- The axle sits below the chassis on a drop arm; the motor stays up on the chassis. Chain and sprocket numbers are
+       from the user's 08B-1 note, 2026-12-08. Wheel radius is the simulator's. Ratio, drop height and centre distance
+       are not chosen yet. -->
+  <wheel_drive>
+    <axle type="dropped">
+      <drop_arm>
+        <!-- Wide enough to cover one face of the chain run: stiffness plus basic debris protection with no extra part. -->
+        <chain_side_shield status="design" src="user, 2026-12-08">one face of the chain run</chain_side_shield>
+        <drop_height unit="m" status="tbd"/>
+      </drop_arm>
+      <wheel_radius unit="m" status="model" src="configs/common.toml [geometry] wheel_radius_m">0.18</wheel_radius>
+      <!-- Wheel speed at the 1.22 m/s cruise speed: 1.22 / (2 pi x 0.18) x 60 = about 65 rpm at the wheel. -->
+      <wheel_rpm_at_cruise unit="rpm" status="derived" src="vehicle cruise_speed, wheel radius">65</wheel_rpm_at_cruise>
+    </axle>
+
+    <chain type="08B-1" standard="ISO 606 simplex">
+      <pitch unit="mm" status="design" src="user, 2026-12-08: 12.7 (1/2 in)">12.7</pitch>
+      <roller_diameter unit="mm" status="design" src="user, 2026-12-08">8.51</roller_diameter>
+      <inner_width unit="mm" status="design" src="user, 2026-12-08: between inner plates">7.75</inner_width>
+      <length_links status="tbd"/>
+    </chain>
+
+    <sprockets>
+      <tooth_thickness unit="mm" status="design" src="user, 2026-12-08: about 7.2, standard 08B-1 simplex">7.2</tooth_thickness>
+      <!-- 13 teeth or more on the upper drive sprocket if possible. 11 to 12 teeth works at 4 km/h, but 13 or more runs
+           smoother and avoids chordal action (speed pulsing). Pitch diameter = pitch / sin(180 / teeth):
+           11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm. -->
+      <upper teeth="TBD" status="tbd">
+        <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
+        <min_teeth_allowed status="design" src="user, 2026-12-08: 11-12 works at 4 km/h but pulses">11</min_teeth_allowed>
+      </upper>
+      <lower teeth="TBD" status="tbd"/>
+      <ratio status="tbd"/>
+      <centre_distance unit="mm" status="tbd"/>
+      <!-- Outside diameter is slightly larger than the pitch circle: add roughly 6 to 7 mm to the pitch radius when
+           checking clearance against the skid plate or the drop-arm housing. -->
+      <clearance_over_pitch_radius unit="mm" status="design" src="user, 2026-12-08: roughly 6-7">7</clearance_over_pitch_radius>
+      <!-- Keep the upper and lower shafts parallel. 08B-1 tolerates slight misalignment, but within 1 to 2 mm
+           (checked with a straightedge) keeps the chain quiet and stops side-plate wear. -->
+      <alignment_tolerance unit="mm" status="design" src="user, 2026-12-08">2</alignment_tolerance>
+    </sprockets>
+
+    <!-- Tension: never guitar-string tight (destroys gearbox bearings and stretches the chain). Target total finger-push
+         deflection at mid-span of 1 to 2 percent of the centre distance, e.g. 3 to 5 mm at 250 mm. -->
+    <tensioning>
+      <deflection_percent_of_centre_distance status="design" src="user, 2026-12-08">1 to 2</deflection_percent_of_centre_distance>
+      <method status="design" src="user, 2026-12-08: option 1, simplest and best">slotted motor / gearbox mount</method>
+      <slot_length unit="mm" status="design" src="user, 2026-12-08: mill or file 10-15 mm along the chain run">10 to 15</slot_length>
+      <set_up_play unit="mm" status="design" src="user, 2026-12-08: 5-10 mm total vertical play assembled, then torque the bolts">5 to 10</set_up_play>
+      <jackscrew status="assumed" src="user, 2026-12-08: single jackscrew behind the motor plate if the build is heavy">behind motor plate</jackscrew>
+      <!-- Alternatives if the motor cannot slide:
+             2. eccentric bearing hub: lower axle bearings in a round aluminium puck, bore 5 to 8 mm off centre, rotated
+                to take up slack, then pinch-bolted.
+             3. fixed UHMW-PE (or nylon) wear block bolted inside the drop arm, pressing gently on the chain mid-span, on
+                slotted holes so it can be moved in as the chain wears. -->
+    </tensioning>
+
+    <!-- Open chain, no oil-bath case. Dry PTFE or wax chain lube on assembly (light coat at 4 km/h) so dust does not
+         turn to grinding paste; check tension occasionally. A bent aluminium or HDPE skid plate or mud flap under the
+         lower sprocket keeps rock strikes and tall grass off the hub and leaves the sides open for inspection. -->
+    <protection>
+      <enclosure status="design" src="user, 2026-12-08">open chain, one-sided shield from the drop arm</enclosure>
+      <lubrication status="design" src="user, 2026-12-08">dry PTFE or wax chain lube</lubrication>
+      <skid_plate status="design" src="user, 2026-12-08">bent aluminium or HDPE strip under the lower sprocket</skid_plate>
+    </protection>
+
+    <motor status="tbd"/>
+    <gearbox status="tbd"/>
+  </wheel_drive>
+
   <!-- ===== Drawbar: a tube that yaws on a vertical pivot at the trailer edge, with a linear actuator inside. ===== -->
   <drawbar>
     <tube_od unit="m" status="design" src="actuator_options_2026-11-23 (current tube)">0.044</tube_od>

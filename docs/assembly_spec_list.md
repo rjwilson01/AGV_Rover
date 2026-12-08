@@ -20,11 +20,11 @@ TBD: camera type and model; number per chassis and which face; field of view and
 
 ## 3. Alignment targets
 
-Draw: targets and their mounts on the chassis the camera looks at.
+Draw: a rigid cube frame carrying infrared printed targets at its corners; the frame mount on the chassis.
 
-Specified: none.
+Specified: infrared printed targets (user, 2026-12-08); they sit at the corners of a cube on a frame, so 8 corner points if all corners carry a target (confirm the count). A known cube gives the camera a 3D reference, which is what lets it return relative x, y, z.
 
-TBD: all of it. Type (passive marker, IR LED, reflector), size, position on the chassis, number per chassis, visibility through the full pitch, yaw and swivel range, dirt and sun tolerance, accuracy needed (the in-row tolerance is +-15 mm).
+TBD: cube edge length; target size, count and print pattern; frame material and stiffness (it must not flex or the reference moves); mount position and which chassis face it looks at; which camera sees which cube (front or back neighbour); visibility through the full pitch, yaw and swivel range; IR source (passive reflective or lit) and wavelength matched to the camera; sun and dirt tolerance; the accuracy this gives against the +-15 mm in-row requirement; calibration of cube geometry.
 
 ## 4. Wheel drive unit (one per wheel, 2 per chassis)
 
@@ -60,13 +60,28 @@ TBD: pin diameter 12 mm and fork gap 14 mm are placeholders (assumed); bearings 
 
 ## 8. Four-cable assembly (one hitch, 4 cables)
 
-Draw: cable; passive-end attachment (hinge chain, strain gauge, two ring nuts); in-cable strain gauge; fairlead pivot; redirect pulleys; sector pulley (or drum) and motor; encoder; cable guides.
+Draw: cable; passive-end attachment (hinge chain, strain gauge, two ring nuts); in-cable strain gauge; fairlead pivot; redirect pulleys; drum with the cable fixed to it; motor and gearbox; brake; shock absorber; encoder; cable guides.
 
-Specified: cable 3 mm (design); minimum bend radius 30 mm (estimate); anchors 200 mm either side and 150 mm above and below the bar axis (design); strain gauge at the passive end, held by two ring nuts (design); two redirect pulleys, at least 60 mm, 0.97 efficiency each (estimate); max fleet angle 1.5 deg on a grooved drum (estimate); position sensor assumed on the motor shaft.
+Specified: cable 3 mm (design); minimum bend radius 30 mm (estimate); anchors 200 mm either side and 150 mm above and below the bar axis (design); strain gauge at the passive end, held by two ring nuts (design); active end is a drum with the cable attached to it (confirmed 2026-12-08, matches `design.xml`; "sector pulley" was a misnomer); two redirect pulleys, at least 60 mm, 0.97 efficiency each (estimate); max fleet angle 1.5 deg on a grooved drum (estimate); position sensor assumed on the motor shaft.
 
-Check: `design.xml` currently says the active end is a drum; your list says sector pulley. Which one is intended? A sector pulley would change the drum diameter, travel and fleet angle items below.
+TBD: cable construction (7x7 steel or Dyneema), breaking load, working tension nominal and peak (from `t_walk_cable_load` then `cable_sizing.py`); the drum decisions below; fairlead pivot type and range (a bell mouth only covers about +-20 deg, the hitch needs more); pulley type, bearings, guard; strain gauge model, capacity and accuracy; cable terminations and preload (2 mm in the sim); cable accuracy budget share (0.2 estimate).
 
-TBD: cable construction (7x7 steel or Dyneema), breaking load, working tension nominal and peak (from `t_walk_cable_load` then `cable_sizing.py`); drum or sector pulley diameter (60 mm or more), groove pitch, travel; exit points for all four cables; fairlead pivot type and range (a bell mouth only covers about +-20 deg, the hitch needs more); pulley type, bearings, guard; motor, gearbox and drive per cable; encoder type; strain gauge model, capacity and accuracy; cable terminations and preload (2 mm in the sim); cable accuracy budget share (0.2 estimate).
+### Drum decisions to finalise together
+
+These four are linked, so settle them as one set.
+
+1. **Turns vs diameter.** Cable travel = turns x pi x drum diameter, one layer on a grooved drum.
+   - Per 100 mm of cable: 0.53 turns at 60 mm, 0.32 at 100 mm, 0.21 at 150 mm.
+   - Needed cable travel is still TBD (it depends on the bar length range and the hitch angles).
+   - Drum width = turns x groove pitch (a little over the 3 mm cable). The 1.5 deg fleet-angle limit means the first fairlead sits about 38 x (half the drum width) away: a drum 40 mm wide needs the fairlead about 0.76 m off. More turns on a narrow drum are cheap, a wide drum is not, which favours a larger diameter and fewer turns, or a moving fairlead (hence the fairlead pivot).
+   - Smaller drum, minimum 60 mm, is limited by the 30 mm cable bend radius; Dyneema may need more.
+2. **Motor power and gearing.** Cable tension T and drum diameter D give drum torque T x D / 2: 3.0 N.m per 100 N at 60 mm, 5.0 at 100 mm, 7.5 at 150 mm. Power is cable tension times cable speed. Cable speed needed and peak tension are TBD, so ratio, motor and power cannot be finished yet. The 758 N peak from the stored sim log probably overstates the real load (it is a return-leg jackknife run), so do not size from it.
+3. **Shock absorbing.** Options to choose from: a spring or elastomer in series with the cable; a torque-limiting slip clutch or compliant coupling between motor and drum; relying on the motor current limit. Cost to weigh: anything elastic adds length uncertainty, and the whole hitch has about 3 mm of position per 1 mm of cable error (15 mm budget). The in-cable strain gauge helps, because a spring of known stiffness lets the controller correct for stretch. Spring rate, travel and damping are TBD.
+4. **Holding with no power, or electric braking.**
+   - Power-off holding brake (spring-applied, released by power): holds the drum on loss of power and on e-stop; needs a torque rating above the cable load, and a sudden grab on a moving train sends a shock into the cables and neighbouring chassis.
+   - Electric (dynamic or regenerative) braking: no holding without power, so it cannot be the only e-stop; good for controlled normal stops.
+   - Self-locking gearing (for example a worm): holds without power but wastes efficiency and cannot yield under shock.
+   - Suggested split to evaluate, not decided: use motor torque and the controller for normal stops, and a fail-safe power-off brake for e-stop and parking, with the slip clutch or spring above to absorb the grab. Decide what e-stop means for the train (all four cables per hitch lock, or the whole train) and how stability is kept when only some cables are locked.
 
 ## 9. Battery assembly
 

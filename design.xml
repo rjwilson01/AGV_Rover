@@ -221,6 +221,13 @@
         <min_diameter unit="m">0.060</min_diameter>
       </redirect_pulleys>
       <actuator status="tbd"/>
+      <!-- Drum decisions to finalise together (see docs/assembly_spec_list.md section 8): turns vs diameter vs motor power
+           and gearing vs shock absorbing vs holding with no power or electric braking. Travel = turns x pi x diameter. -->
+      <turns status="tbd"/>
+      <cable_speed unit="m/s" status="tbd"/>
+      <gear_ratio status="tbd"/>
+      <shock_absorber status="tbd"/>
+      <holding_brake status="tbd" src="user, 2026-12-08: lock on no power, or electric braking, for e-stop and normal stop stability"/>
       <!-- Assumed to be on the motor shaft. That measures drum rotation, not cable length: fine on an anchored drum with
            one layer of wraps, but stretch and pulley backlash then sit outside the loop. Open item. -->
       <position_sensor location="motor_shaft" status="assumed"/>
@@ -346,6 +353,16 @@
     <!-- Per chassis: 34 channels of the 50 slots budgeted (health 25 + kinematic 25). -->
     <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">34</sensor_count_per_chassis>
   </comms>
+
+  <!-- ===== Alignment targets for the camera (relative x, y, z between neighbouring chassis) ===== -->
+  <alignment_targets>
+    <type status="design" src="user, 2026-12-08">infrared printed targets</type>
+    <layout status="design" src="user, 2026-12-08">on a frame, at the corners of a cube</layout>
+    <cube_edge unit="m" status="tbd"/>
+    <target_count status="tbd"/>
+    <frame_material status="tbd"/>
+    <position_on_chassis status="tbd"/>
+  </alignment_targets>
 
   <!-- ===== Simulator notes ===== -->
   <sim>

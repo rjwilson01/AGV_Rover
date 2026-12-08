@@ -14,7 +14,7 @@ TBD: material and section; mass and centre of mass (sim value exists, build valu
 
 Draw: camera mounts and fields of view; cable or connector route to the junction box.
 
-Specified: camera gives relative x, y, z (3 channels in the slow kinematics CAN frame); sim has an IR camera model.
+Specified: camera gives relative roll, pitch, yaw (the ball joint angles, its main job) plus x, y, z as a cross-check against the bar length sensors (6 channels in the slow kinematics CAN frame); sim has an IR camera model. Decided 2026-12-08: the bar lengths are measured, so the camera's value is the passive ball angles. Distance from tags is the weakest camera axis.
 
 TBD: camera type and model; number per chassis and which face; field of view and range; frame rate and output rate (30 Hz is a sizing placeholder); interface to the controller; lens protection and cleaning; coordinate frame and scaling; what it measures against (the alignment targets).
 
@@ -26,7 +26,7 @@ Specified (user, 2026-12-08):
 - Frame is a rectangular prism. Width equals the chassis width (0.5 m, model). Height is the safe height above the plane of the chassis.
 - Markers are AprilTags (identifiable fiducial icons), not plain points, printed for infrared.
 - 4 tags, not all 8 corners, to avoid overlapping targets: layout as I read your earlier note, two high at the back and two low at the front (please confirm which faces and positions; this was a reading of a typo).
-- The camera gives relative x, y, z from the tags (3 channels in the slow kinematics CAN frame).
+- The camera gives relative roll, pitch, yaw and x, y, z from the tags (6 channels in the slow kinematics CAN frame); the angles are the main output.
 
 What AprilTags change: every tag carries its own ID, so a left-right or front-back swap is no longer ambiguous and the layout does not need to be made asymmetric. A single tag also gives a full position and orientation, so the four tags give redundancy: the camera can still work if one is hidden or dirty.
 
@@ -89,6 +89,12 @@ Draw: pin, roll swivel, pin; clevis eye and fork; the 158 mm pin spacing.
 Specified: axes Y pin, X swivel, Z pin; pin spacing 158 mm (design); pin limit 85 deg (design); swivel range 45 deg (model); swivel singularity 90 deg (derived); worst case 25 deg pitch, 40 deg yaw, 25 deg swivel (derived).
 
 TBD: pin diameter 12 mm and fork gap 14 mm are placeholders (assumed); bearings or bushes; materials; loads and fatigue; locking against rotation; mass.
+
+Option under discussion (2026-12-08): a single AprilTag on the ball joint, read by a camera, to measure the pitch, swivel and yaw-pin angles directly.
+- For: it measures the passive angles at the source. The range is short and known (the bar length is measured), so the weak distance axis does not matter.
+- Against: the joint is small, so the tag is small, and a small tag a metre away has few pixels; the camera would need to sit close (for example on the near bar tip). A single flat tag is weak at its out-of-plane tilt and loses detection at steep viewing angles, and the joint swings through up to 40 deg yaw, 25 deg pitch and 25 deg swivel. Dirt, cables near the joint and a camera cable to the bar tip all add problems.
+- Alternatives: angle sensors (for example magnetic encoders) on the three pin axes, which need no vision; or the four-tag prism on the chassis, which sees the whole chassis-to-chassis pose.
+These are not exclusive. Decide which measures the ball angles, and what the other one cross-checks.
 
 ## 8. Four-cable assembly (one hitch, 4 cables)
 

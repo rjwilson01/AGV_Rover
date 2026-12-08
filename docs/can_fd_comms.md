@@ -20,7 +20,7 @@ Repo: rjwilson01/AGV_Rover. Concept sizing only; nothing built or bench-tested. 
 | Stream | ID | Payload (DLC) | Rate per chassis | Frame time | Load |
 |---|---|---|---|---|---|
 | Kinematics (fast) | 0x100 + ID | 32 B used, 48 B DLC | **TBD** (placeholder 500 Hz) | about 115 us | about 34.5% at 500 Hz |
-| Slow kinematics (GPS, camera) | 0x200 + ID | 14 B used, 16 B DLC | **TBD** (placeholder 30 Hz) | about 64 us | about 1.2% at 30 Hz |
+| Slow kinematics (GPS, camera) | 0x200 + ID | 24 B used and DLC | **TBD** (placeholder 30 Hz) | about 78 us | about 1.4% at 30 Hz |
 | Attachment | 0x300 + ID | **TBD** (placeholder 8 B) | **TBD** (placeholder 10 Hz) | about 52 us | about 0.3% at 10 Hz |
 | Health | 0x400 + ID | 50 B used, 64 B DLC | 10 Hz | about 141 us | about 0.8% |
 | Total at placeholders | | | | | about 37% |
@@ -42,12 +42,13 @@ Assumed: "accel (rotation and velocity)" means 3-axis accelerometer plus 3-axis 
 | Accelerometer x, y, z | 3 | Kinematics |
 | Gyro x, y, z | 3 | Kinematics |
 | GPS x, y, z (RTK, one chassis only; see RTK GPS section) | 3 | Slow kinematics |
-| Camera relative position x, y, z | 3 | Slow kinematics |
+| Camera relative roll, pitch, yaw (ball joint angles; main camera output, 2026-12-08) | 3 | Slow kinematics |
+| Camera relative position x, y, z (cross-check against the bar length sensors) | 3 | Slow kinematics |
 | Battery: 3 x 18 V, 4 sets | 12 | Health |
-| Total | 34 | |
+| Total | 37 | |
 
 - Kinematics: 16 channels (32 B), plus rolling counter and flags, 8 spare slots, 48 B DLC.
-- Slow kinematics: 6 channels (12 B), plus validity/age flags, 16 B DLC.
+- Slow kinematics: 9 channels (18 B: GPS xyz, camera roll/pitch/yaw, camera xyz), plus GPS age, camera age and counter + flags (3 words), 24 B DLC.
 - Health: 12 battery voltages plus 13 spare slots for temps, currents, status and faults (25 slots, 50 B).
 
 ## RTK GPS (one chassis only)
@@ -93,7 +94,7 @@ Node_ID is 1 to N (N up to 15 with this map). Receivers decode by `id & 0xFF` an
 ### Payload layouts (little-endian int16, fixed scaling in a shared header file)
 
 - **Kinematics 0x100:** strain x4, bar length x2, bar angle x2, wheel speed x2, accel xyz, gyro xyz, 8 spare, last word = rolling counter + validity flags.
-- **Slow kinematics 0x200:** GPS xyz, camera xyz, GPS age, camera age, rolling counter + flags. Age fields let consumers tell a stale sample from a new one. Camera and GPS coordinate frames and scaling are TBD. Flags include **GPS_PRESENT** and a GPS fix quality field (none / float / RTK fixed). On the five chassis without an active RTK receiver the GPS words are sent as an invalid sentinel (0x8000) with GPS_PRESENT = 0.
+- **Slow kinematics 0x200:** GPS xyz, camera roll/pitch/yaw, camera xyz, GPS age, camera age, rolling counter + flags. Age fields let consumers tell a stale sample from a new one. Camera and GPS coordinate frames and scaling are TBD. Flags include **GPS_PRESENT** and a GPS fix quality field (none / float / RTK fixed). On the five chassis without an active RTK receiver the GPS words are sent as an invalid sentinel (0x8000) with GPS_PRESENT = 0.
 - **Attachment 0x300:** TBD. Proposed header, then type-specific data:
   - byte 0: attachment type ID (table below)
   - byte 1: state (absent, idle, running, fault)

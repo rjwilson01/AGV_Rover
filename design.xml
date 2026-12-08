@@ -309,8 +309,8 @@
       <slow_kinematics base_id="0x200" status="design">
         <rate unit="Hz" status="tbd"/>
         <rate_placeholder unit="Hz" status="assumed" src="sizing only; RTK is typically 1-10 Hz">30</rate_placeholder>
-        <dlc unit="byte" status="design">16</dlc>
-        <channels status="design">GPS xyz, camera relative xyz, GPS age, camera age, counter + flags (GPS_PRESENT, fix quality none/float/RTK fixed)</channels>
+        <dlc unit="byte" status="design">24</dlc>
+        <channels status="design">GPS xyz, camera relative roll/pitch/yaw (ball joint angles), camera relative xyz (cross-check against bar length), GPS age, camera age, counter + flags (GPS_PRESENT, fix quality none/float/RTK fixed)</channels>
         <!-- Chassis without an active receiver send GPS_PRESENT = 0 and 0x8000 in the GPS words. Find the GPS source by
              scanning for GPS_PRESENT = 1; never assume it is Node 1. -->
         <invalid_sentinel status="design">0x8000</invalid_sentinel>
@@ -359,10 +359,10 @@
     </gateway>
 
     <!-- Per chassis: 34 channels of the 50 slots budgeted (health 25 + kinematic 25). -->
-    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">34</sensor_count_per_chassis>
+    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">37</sensor_count_per_chassis>
   </comms>
 
-  <!-- ===== Alignment targets for the camera (relative x, y, z between neighbouring chassis) ===== -->
+  <!-- ===== Alignment targets for the camera (relative roll, pitch, yaw, and x, y, z, between neighbouring chassis) ===== -->
   <alignment_targets>
     <type status="design" src="user, 2026-12-08">AprilTag fiducials printed for infrared (identifiable icons, not plain points)</type>
     <frame status="design" src="user, 2026-12-08">rectangular prism on the chassis</frame>

@@ -362,6 +362,20 @@
     <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">37</sensor_count_per_chassis>
   </comms>
 
+  <!-- ===== Camera: sees the neighbouring chassis' AprilTag prism ===== -->
+  <!-- Pixels across a tag = tag size x ((resolution width / 2) / tan(HFOV / 2)) / distance. A wide FOV to follow the hitch
+       swing (about 95 deg or more looking straight back, first order) costs pixels per tag. See docs/assembly_spec_list.md. -->
+  <camera>
+    <horizontal_fov unit="deg" status="tbd"/>
+    <vertical_fov unit="deg" status="tbd"/>
+    <resolution status="tbd"/>
+    <lens status="tbd"/>
+    <mount_position status="tbd"/>
+    <min_tag_distance unit="m" status="tbd"/>
+    <max_tag_distance unit="m" status="tbd"/>
+    <min_pixels_per_tag status="estimate" src="rule of thumb: about 10 px across the tag to detect; more for accuracy">10</min_pixels_per_tag>
+  </camera>
+
   <!-- ===== Alignment targets for the camera (relative roll, pitch, yaw, and x, y, z, between neighbouring chassis) ===== -->
   <alignment_targets>
     <type status="design" src="user, 2026-12-08">AprilTag fiducials printed for infrared (identifiable icons, not plain points)</type>

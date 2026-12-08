@@ -18,6 +18,29 @@ Specified: camera gives relative roll, pitch, yaw (the ball joint angles, its ma
 
 TBD: camera type and model; number per chassis and which face; field of view and range; frame rate and output rate (30 Hz is a sizing placeholder); interface to the controller; lens protection and cleaning; coordinate frame and scaling; what it measures against (the alignment targets).
 
+### Field of view vs pixels per tag
+
+Pixels across one tag side = tag size x focal length in pixels / distance, where focal length in pixels = (sensor width in pixels / 2) / tan(horizontal FOV / 2). So a wider field of view means fewer pixels on every tag, and the two pull against each other.
+
+Pixels across one tag side, for a 1280 pixel wide sensor (resolution is a placeholder; pixels scale linearly with width, so 1920 wide gives 1.5 times these):
+
+| Tag size | Distance | 60 deg FOV | 90 deg FOV | 120 deg FOV |
+|---|---|---|---|---|
+| 50 mm | 1.0 m | 55 | 32 | 18 |
+| 50 mm | 2.0 m | 28 | 16 | 9 |
+| 100 mm | 1.5 m | 74 | 43 | 25 |
+| 100 mm | 3.0 m | 37 | 21 | 12 |
+| 150 mm | 2.0 m | 83 | 48 | 28 |
+| 150 mm | 3.0 m | 55 | 32 | 18 |
+
+Rule of thumb (check with the chosen detector): AprilTag detection starts to get unreliable below about 10 px across the tag, and pose accuracy keeps improving as the tag covers more pixels. Viewing a flat tag at an angle shrinks it by about the cosine of the angle, so the figures above are best case, face-on. At 120 deg a normal lens also distorts a lot at the edge, so it needs a calibrated wide-angle or fisheye model.
+
+What sets the field of view needed: the camera must keep the prism in view as the hitch swings. First-order estimate with all of the yaw at the camera end (the real split between the two bar tubes and the ball is for the sim to check): at 1.5 to 2.0 m, a 0.5 m wide prism is about +-9 deg off axis when straight, and at 40 deg of hitch yaw the prism edges reach about 45 deg off axis. So looking straight back needs roughly 95 deg or more of horizontal FOV, and that is where the pixels per tag get thin (the 90 deg column above).
+
+Ways to ease the squeeze (none chosen): bigger tags, or a taller prism with bigger tags; a higher resolution sensor; two cameras with narrower lenses, each covering one side; a camera aimed using the measured bar yaw (pan) so it always points at the prism; a closer camera position (on the near bar tip); or using the camera over only the swing range the controller really needs. Which tag counts as "readable" through the full swing, and at which distance, is the key number to settle.
+
+TBD for the camera: horizontal and vertical FOV; sensor resolution; lens type and distortion calibration; mounting position and tilt; tag size; the nearest and farthest tag distance (depends on bar length range and where the camera sits).
+
 ## 3. Alignment targets
 
 Draw: a rigid rectangular-prism frame carrying infrared printed AprilTags; the frame mount on the chassis.

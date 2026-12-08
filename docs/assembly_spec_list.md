@@ -22,9 +22,11 @@ TBD: camera type and model; number per chassis and which face; field of view and
 
 Draw: a rigid cube frame carrying infrared printed targets at its corners; the frame mount on the chassis.
 
-Specified: infrared printed targets (user, 2026-12-08); they sit at the corners of a cube on a frame, so 8 corner points if all corners carry a target (confirm the count). A known cube gives the camera a 3D reference, which is what lets it return relative x, y, z.
+Specified: infrared printed targets (user, 2026-12-08), 4 per cube rather than all 8 corners, to avoid overlapping targets making recognition hard. Layout as I read it: two high targets at the back of the cube and two low targets at the front (your note said "attack", which I took as "at back"; please confirm). The two heights and two depths mean the four points are not in one plane, so the camera sees a distinct 3D pattern: enough for relative x, y, z and orientation, and the front and back pairs stay apart when viewed from an angle.
 
-TBD: cube edge length; target size, count and print pattern; frame material and stiffness (it must not flex or the reference moves); mount position and which chassis face it looks at; which camera sees which cube (front or back neighbour); visibility through the full pitch, yaw and swivel range; IR source (passive reflective or lit) and wavelength matched to the camera; sun and dirt tolerance; the accuracy this gives against the +-15 mm in-row requirement; calibration of cube geometry.
+Design check: if the four points form a symmetric rectangle, a left-right or front-back swap looks the same to the camera. Make the layout slightly asymmetric (one pair a different spacing, or one target a different size or shape) so each target can be identified.
+
+TBD: cube edge length; target size and print pattern (count is 4, positions per the layout above); frame material and stiffness (it must not flex or the reference moves); mount position and which chassis face it looks at; which camera sees which cube (front or back neighbour); visibility through the full pitch, yaw and swivel range; IR source (passive reflective or lit) and wavelength matched to the camera; sun and dirt tolerance; the accuracy this gives against the +-15 mm in-row requirement; calibration of cube geometry.
 
 ## 4. Wheel drive unit (one per wheel, 2 per chassis)
 

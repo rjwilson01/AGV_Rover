@@ -357,9 +357,10 @@
   <!-- ===== Alignment targets for the camera (relative x, y, z between neighbouring chassis) ===== -->
   <alignment_targets>
     <type status="design" src="user, 2026-12-08">infrared printed targets</type>
-    <layout status="design" src="user, 2026-12-08">on a frame, at the corners of a cube</layout>
+    <layout status="design" src="user, 2026-12-08: four, two high at the back and two low at the front (reading of a typo, to confirm)">four corners of a cube frame, two high at the back and two low at the front; not all 8, to avoid overlapping targets</layout>
     <cube_edge unit="m" status="tbd"/>
-    <target_count status="tbd"/>
+    <target_count status="design" src="user, 2026-12-08">4</target_count>
+    <!-- Make the layout asymmetric so each target is identifiable; a symmetric set looks the same when swapped. -->
     <frame_material status="tbd"/>
     <position_on_chassis status="tbd"/>
   </alignment_targets>

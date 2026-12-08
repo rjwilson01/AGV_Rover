@@ -102,8 +102,14 @@
       <skid_plate status="design" src="user, 2026-12-08">bent aluminium or HDPE strip under the lower sprocket</skid_plate>
     </protection>
 
+    <!-- Wheel size, sprocket sizes, gearing and motor are one set of decisions (see docs/assembly_spec_list.md section 4).
+         Wheel rpm = speed / (2 pi x radius); total reduction = motor rpm / wheel rpm = gearbox ratio x (lower teeth / upper teeth). -->
+    <thrust_per_wheel unit="N" status="tbd"/>
+    <wheel_torque unit="N.m" status="tbd"/>
+    <total_reduction status="tbd"/>
     <motor status="tbd"/>
     <gearbox status="tbd"/>
+    <holding_brake status="tbd"/>
   </wheel_drive>
 
   <!-- ===== Drawbar: a tube that yaws on a vertical pivot at the trailer edge, with a linear actuator inside. ===== -->

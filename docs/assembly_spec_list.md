@@ -40,6 +40,32 @@ Specified: wheel radius 0.18 m (model); dropped axle; 08B-1 chain (pitch 12.7 mm
 
 TBD: motor and gearbox; motor shaft size and type, and the gearbox output shaft; upper and lower tooth counts and ratio; centre distance; drop height; chain length; wheel diameter and width, tyre; axle diameter and bearings; wheel speed sensor; drop arm material; torque and power needed (not yet derived); brake or hold when stopped (inferred); mass.
 
+### Wheel drive decisions to finalise together
+
+Wheel size, sprocket sizes, gearing and the motor are one set of decisions, not four. Work through them in this order and iterate.
+
+1. **Wheel size.** Sets wheel speed and the torque needed for a given push: wheel rpm = speed / (2 pi x radius), torque = thrust x radius. At the 1.22 m/s cruise speed:
+
+   | Wheel radius | 0.10 m | 0.125 m | 0.15 m | 0.18 m (sim) | 0.20 m | 0.25 m |
+   |---|---|---|---|---|---|---|
+   | Wheel rpm | 116 | 93 | 78 | 65 | 58 | 47 |
+
+   A bigger wheel gives more ground clearance and rolls over obstacles better, but needs more torque per newton of thrust and slower gearing. The simulator uses 0.18 m (`wheel_radius_m`), so a change here also means changing the config and re-running the tests.
+2. **Thrust needed per wheel.** TBD, and it drives everything below: train drag, slope, soft ground, and attachment loads (mower, sprayer, pump), plus how many chassis each drive has to pull or push. Torque at the wheel = this thrust x wheel radius.
+3. **Total reduction.** Motor rpm / wheel rpm. It is the gearbox ratio times the sprocket ratio (lower teeth / upper teeth), and can be split either way. A high gearbox ratio with a near 1:1 chain keeps the sprockets small. A low gearbox ratio with a big chain reduction uses a large lower sprocket.
+4. **Sprocket sizes.** Pitch diameter = 12.7 mm / sin(180 deg / teeth):
+
+   | Teeth | 11 | 13 | 15 | 17 | 20 | 25 | 30 | 40 |
+   |---|---|---|---|---|---|---|---|---|
+   | Pitch dia (mm) | 45.1 | 53.1 | 61.1 | 69.1 | 81.2 | 101.3 | 121.5 | 161.9 |
+
+   Upper sprocket: 13T or more preferred (smoother, less chordal action). Lower sprocket: add about 6-7 mm to the pitch radius for the outside diameter, and check it clears the skid plate and the ground (axle height is the wheel radius). Chain pull = torque at the sprocket / pitch radius, so a small upper sprocket carries the most chain load; check against the chain rating (not yet looked up).
+5. **Motor and gearbox.** Pick from torque, speed and power at the chosen reduction, with margin for starts, slopes and stalls. Voltage comes from the 3 x 18 V battery sets (how they connect is TBD). Check shaft size and type, the mount on the slotted plate, and the weight at the top of the drop arm.
+6. **Packaging.** Centre distance, drop height and chain length follow from the sprocket sizes and the wheel. The 5-10 mm of set-up play and the 10-15 mm slot must fit, and tension is 1-2 percent of centre distance.
+7. **Holding and braking.** TBD: what holds the train on a slope with power off (the gearbox may back-drive), and what e-stop does to the wheels. This ties to the cable drum brake decision in section 8.
+
+What each choice sets: wheel size sets rpm and torque; thrust and torque set motor and gearbox; the total ratio sets the tooth counts; tooth counts and the wheel set the drop height and centre distance.
+
 ## 5. Drawbar pivot (yaw drive)
 
 Draw: pivot at the trailer edge; sector gear; pinion; gearmotor; mechanical stops; yaw angle sensor.

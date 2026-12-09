@@ -15,6 +15,7 @@ Built from `design.xml` (as of 2026-12-08). Tick as you go. Quantities are per u
 
 Chassis and wheel drive
 - [ ] Chassis frame, 0.9 x 0.5 m, with bar pivots 0.40 m from centre
+- [ ] Attachment bay below the frame, fitted around the axles (envelope, mounts, load path); axle length and bearing spacing sized against it
 - [ ] Drop arm (dropped axle), wide enough to shield one face of the chain; **drop height TBD**
 - [ ] Axle, lower sprocket mount, wheel hub (wheel 300 mm diameter; see docs/wheel_size_evaluation.md)
 - [ ] Slotted motor / gearbox mount, 10-15 mm slots along the chain run, jackscrew tab

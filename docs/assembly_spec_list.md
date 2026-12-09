@@ -84,6 +84,28 @@ Checks still to do:
 - **Plate:** the 6-8 mm adapter plate and its bolts into the profile need a strength check, and the plate must stay flat so the bearing seats square (shaft alignment within 1-2 mm already specified).
 - **Load path into the profile:** T-nut pull-out and shear.
 
+### Attachment bay below the frame, and axle layout (user, 2026-12-09)
+
+Attachments (pump, sprayer, mower) that sit below the frame should fit around the axles, so the centre of mass is lower. That ties the axle length and the bearing positions to the attachment size and to the attachment strength (what loads it can carry and put into the axles and frame), so the axle layout and the bay are one design.
+
+How the pieces trade off:
+- **Space.** The bay is the space between the wheels and the bearing housings. The inboard side is lost to the bearings: a UCF205 flange is 95 mm square and a UCF204 about 86 mm (from memory), so inboard housings cut the bay width by about that much on each side. With the sim's wheel centres 0.32 m out and a tyre half width of 0.05 m (tyre width is TBD) the clear gap between the wheels is about 0.54 m before the housings (read from the sim config, not the build).
+- **Bearing spacing.** For a wheel overhanging beyond the outer bearing by a, with bearings s apart: outer bearing load = F x (s + a) / s, inner bearing load = F x a / s (in the opposite direction). A wider bearing spacing s lowers both bearing loads and the shaft bending (M = F x a); a narrow s leaves more bay but loads the bearings harder. That is the central tension.
+- **Illustration only** (assumed a = 60 mm, s = 150 mm, F = 1.1 kN from the sim masses of 100 kg plus 120 L of water over two wheels): outer bearing about 1.5 kN and inner about 0.4 kN, before shock factors, chain pull and attachment loads. The UCF204 static rating is 6.55 kN. a and s are placeholders, not a design.
+- **Attachment load path.** Decide per attachment whether its weight and working loads go into the frame (4080 profile) or into the axles and bearings. Loads through the axles add to the bearing reactions above and to the shaft bending. Loads through the frame need the frame joints and T-nut connections checked.
+- **Centre of mass.** The combined height is the mass-weighted average of heights. Dropping an attachment of mass m from the frame top to below the frame lowers the centre of mass by about m x (height change) / total mass. Needs the real masses to be quantified.
+
+Strength (load cases to define, values TBD):
+- Static: the attachment's weight, its fluid (a sprayer tank), mounted loads.
+- Dynamic: bumps and ruts, as a load factor on the static weight.
+- Stopping: the e-stop and normal deceleration loads on the mounts (mass x deceleration), the same case that sizes the cable drum brake.
+- Working loads: for example a mower striking a stone or stump, pump reaction.
+- Mounting: how the attachment is held (T-slot profile joints, bolt pattern) and what fails first.
+
+Axle and bearings to size against these: axle length (wheel to wheel, or per-wheel stub), bearing positions, shaft diameter (20 or 25 mm), bearing choice (UCF204 or UCF205), one bearing or two per axle (open), and the drop arm plates that carry them.
+
+TBD: attachment envelope (length, width and height), maximum mass, mounting method, load factors and strength requirements per attachment type, target centre of mass height, axle length and bearing spacing, which loads go through the axles.
+
 ### Wheel drive decisions to finalise together
 
 Wheel size, sprocket sizes, gearing and the motor are one set of decisions, not four. Work through them in this order and iterate.

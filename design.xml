@@ -138,6 +138,27 @@
     <holding_brake status="tbd"/>
   </wheel_drive>
 
+  <!-- ===== Attachment bay below the frame ===== -->
+  <!-- Attachments (pump, sprayer, mower) below the frame fit around the axles to lower the centre of mass. Axle length and
+       bearing positions are sized for the loads on the axles against the attachment size and strength
+       (user, 2026-12-09). Bearing loads for wheel load F, overhang a beyond the outer bearing, bearing spacing s:
+       outer = F (s + a) / s, inner = F a / s. See docs/assembly_spec_list.md. -->
+  <attachment_bay>
+    <position status="design" src="user, 2026-12-09">below the frame, fitted around the axles</position>
+    <envelope_length unit="m" status="tbd"/>
+    <envelope_width unit="m" status="tbd"/>
+    <envelope_height unit="m" status="tbd"/>
+    <max_attachment_mass unit="kg" status="tbd"/>
+    <mounting_method status="tbd"/>
+    <load_path status="tbd"/>
+    <load_factor_dynamic status="tbd"/>
+    <strength_requirement status="tbd"/>
+    <target_cg_height unit="m" status="tbd"/>
+    <axle_length unit="m" status="tbd"/>
+    <bearing_spacing unit="m" status="tbd"/>
+    <wheel_overhang unit="m" status="tbd"/>
+  </attachment_bay>
+
   <!-- ===== Drawbar: a tube that yaws on a vertical pivot at the trailer edge, with a linear actuator inside. ===== -->
   <drawbar>
     <tube_od unit="m" status="design" src="actuator_options_2026-11-23 (current tube)">0.044</tube_od>

@@ -2,6 +2,8 @@
 
 Proposed by the user 2026-12-10. This is my reading of it, an evaluation, and a list of what to confirm. Nothing is modelled or built, and `design.xml` keeps the four-cable design until you decide.
 
+Names used from here on follow `docs/nomenclature.md` (set 2026-12-10): c1 and c2 are the front and rear chassis of an adjacent pair, c1rdb is c1's rear drawbar, c2fdb is c2's front drawbar, c1rdby and c2fdby are their yaw joints, c1rdbp the pitch joint, c2fdbo the roll freedom, c1bb the brace bar. They are positions in the train, not leader and follower roles, so they still hold after a lead swap.
+
 ## My reading (please check)
 
 Between a front chassis (leader) and the chassis behind it (follower), with the four cables removed:
@@ -41,6 +43,17 @@ Consequences:
 - Roll freedom needs cos(psi) larger than sin(roll). A 5 degree roll is impossible near 85 degrees of yaw, and 10 degrees fails past 80 degrees. At 90 degrees of yaw the bar axis is across the chassis and rolling about it is a pure pitch, so there is no roll freedom left.
 - The brace has to keep up. A rough stroke: brace length change is about the lever arm times the pitch change. For a 0.3 m lever, 8.7 deg of pitch (40 to 60 deg yaw, 5 deg of roll) is about 46 mm, and 15 deg is about 79 mm. The lever arm is TBD, so these are only examples.
 - So either the yaw range for hitches on rough ground is limited (the planner already uses +40 to 50 deg allowed hitch yaw, where the coupling is small: under 5 degrees of pitch for 5 degrees of roll), or the roll joint is moved so the coupling goes, for example a second roll freedom at the leader end. Tight U-turns on rough ground are where it matters.
+
+## The brace's sliding ring: why a linear bearing does not work, and the options (user, 2026-12-10)
+
+The user's point: a linear bearing is not feasible, because yaw rotates the incident angle of the brace. I agree for a brace whose top end is fixed to the chassis away from the yaw axis. As c1rdb yaws about c1rdby, the angle between the brace and the bar, seen from above, changes. A linear bearing holds the ring square to the bar, so it would bind, and the brace's sideways force would load the bar and go into the yaw drive (side force = brace force x sin(out-of-plane angle), and the torque on the yaw drive is that times the ring's distance from the yaw axis).
+
+Options (mine, to evaluate in the model):
+1. **Loose ring with a spherical (rod end) joint to c1bb.** Takes the angle change, but the sideways force and ring friction remain.
+2. **Mast on the yaw axis that turns with the bar.** If the brace's top end sits on the c1rdby yaw axis and rotates with the bar (a mast on the turntable or the sector plate, not on the fixed chassis), the brace is always in the bar's vertical plane. The incident angle then does not change with yaw, and a ring with a linear bearing works. Costs: a taller mast that sweeps with the bar through the full yaw range, and its clearance with the rest of c1.
+3. **Brace from a fixed chassis mount on the yaw axis with a rotating head**, the same result as 2 with the head carried on a bearing above the pivot. The ring must then drag the head round, so it takes a small yaw load.
+
+Option 2 removes the brace's coupling into the yaw drive, so it is the first one to model. Which option fits depends on where the pitch hinge sits and what the brace acts on (see the question at the end).
 
 ## What it removes and adds
 

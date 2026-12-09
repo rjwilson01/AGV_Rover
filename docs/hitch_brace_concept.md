@@ -67,8 +67,30 @@ Keeps: the two bar yaw drives (sector gear, 10:1 planetary), the telescoping len
 - Secondary pack: drops the cable drum motors, adds the brace actuators.
 - Spare health slots absorb any extra current or temperature channels.
 
+## Reverse direction and stuck recovery (user, 2026-12-10)
+
+With this hitch the train is no longer a mirror image: each chassis has a front bar (roll-free, fixed pitch) and a rear bar (brace-controlled pitch). Requirement as stated: always pull, except for very limited stuck recovery; the code may abandon and either reverse or ask for help by default.
+
+**Reversing by lead swap (still pulling).** The linkage itself is the same chain whichever way the train goes, so the relative motion between two chassis is the same. What changes is which end leads:
+- The roll-free bar is now on the leading side of each hitch, and the brace end on the following side. In a steady turn the two end yaw angles are roughly equal (about half the hitch yaw), so the roll-pitch coupling above should be similar either way. That is my reasoning, not a checked result; the simulator should compare the two directions, including transients.
+- Each hitch's control assignments flip: which yaw drive steers the chassis path, which bar carries the brace, and which end's yaw sets the roll coupling. Keep separate control gains and limits for each direction.
+- Sensors must work in both directions. The AprilTag camera looks one way and the tags face one way, so after a lead swap the follower is on the other side. Cameras and tag prisms at both ends of every chassis, or a swap-aware arrangement, are needed (open item in the camera section).
+- **The GPS chassis is no longer the lead after a swap.** It is fixed to hardware at one position in the train. The navigation filter currently feeds the GNSS to the lead; after a swap the lead's position has to come from the GPS chassis plus the chain measurements back along the train, so errors accumulate along it. This is where the 15 mm budget is at most risk and needs analysis.
+- CAN: Node IDs re-enumerate from the other end already. Add a direction flag (which end is leading) to the slow kinematics frame or the lead's time-sync frame, so each chassis applies the right gains and roles.
+- Lead swap itself is still an open item (swap the lead role at the caboose, re-enumerate, switch control tables, then drive off).
+
+**Pushing, for stuck recovery only.** Each hitch loses its tension and goes into compression, where the problems listed under the compression point above apply (column buckling of the telescoping bar and actuator, the jackknife instability, the roll-free bar unable to resist some moments). Because the two ends differ, the hitch will not push the same way in both directions, so check pushing in each. Suggested limits, all TBD: low speed, short distance, a compression force limit (from the length actuator load cell), a hitch yaw limit, and a time limit.
+
+**Proposed recovery logic (for your decision):**
+1. Normal: pull in the direction of travel. A load cell in the length actuator should show tension at every hitch; compression beyond a small threshold is flagged.
+2. Stuck detected (wheel slip, motor current at limit with no progress, or hitch compression): stop.
+3. Push recovery: allowed only if the push limits above can be held, for a short, capped attempt.
+4. If it fails or any limit is exceeded: abandon, and take the default. My suggestion is "ask for help" as the default (stop, hold, alert base through the gateway), because it is the safe state. The alternative, lead swap and retrace the path pulling, is only worth doing automatically if the path behind is known to be clear and the stuck cause was forward-only. Both could be in the code with the default chosen by a setting.
+5. The e-stop and a lost link behave as before and are not part of recovery.
+
 ## Questions for you
 
 - Is my reading of the layout right (the diagram above)?
 - Would you accept a limit on yaw where roll is needed, or do you want the roll freedom to hold at the largest yaw (which needs a different roll joint)?
-- Is reverse driving, or pushing the train, needed (it changes how hard the compression issue is)?
+- Recovery default: "ask for help" or "lead swap and retrace" as the default after abandoning a push?
+- Do you want cameras and tag prisms at both ends of every chassis so the sensing works in either direction?

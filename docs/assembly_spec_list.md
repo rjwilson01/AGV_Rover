@@ -6,9 +6,9 @@ Source: `design.xml` as of 2026-12-08 plus your list. For each assembly: what to
 
 Draw: chassis frame; attachment points (bar pivots, cable anchors, battery mounts, junction box, wheel drive drop arms, camera and alignment target mounts, antenna mounts, attachment interface); lifting and tie-down points (inferred).
 
-Specified: 0.9 x 0.5 m (model); bar pivots 0.40 m from centre (model).
+Specified: 0.9 x 0.5 m (model); bar pivots 0.40 m from centre (model); frame is aluminium 4080 (40 x 80 mm) T-slot profile (user, 2026-12-09).
 
-TBD: material and section; mass and centre of mass (sim value exists, build value not); height and ground clearance; attachment-point positions and loads; attachment interface (pump, sprayer, mower) mounting pattern and connector; cable anchor positions on the passive end along the bar axis.
+TBD: frame layout and which profile lengths; joint type (T-nut, through-bolt, gusset or corner bracket) and its load limits; profile mass per metre; mass and centre of mass (sim value exists, build value not); height and ground clearance; attachment-point positions and loads; attachment interface (pump, sprayer, mower) mounting pattern and connector; cable anchor positions on the passive end along the bar axis.
 
 ## 2. Cameras
 
@@ -62,6 +62,27 @@ Draw: wheel; axle; lower (axle) sprocket; chain; upper (drive) sprocket; motor a
 Specified: wheel radius 0.18 m (model); dropped axle; 08B-1 chain (pitch 12.7 mm, roller 8.51 mm, inner width 7.75 mm); sprocket tooth thickness 7.2 mm; upper sprocket 13T or more preferred, 11-12T allowed; clearance 6-7 mm over pitch radius; shaft alignment within 1-2 mm; tension 1-2 percent of centre distance by slotted mount (10-15 mm slots, 5-10 mm play); open chain, dry PTFE or wax lube; wheel about 65 rpm at the 1.22 m/s cruise.
 
 TBD: motor and gearbox; motor shaft size and type, and the gearbox output shaft; upper and lower tooth counts and ratio; centre distance; drop height; chain length; wheel diameter and width, tyre; axle diameter and bearings; wheel speed sensor; drop arm material; torque and power needed (not yet derived); brake or hold when stopped (inferred); mass.
+
+### Live axle and bearings (user, 2026-12-09)
+
+The axle is live: the shaft turns with the wheel and the sprocket, carried in bearings. Mounting options given: a 4-bolt flange unit, UCF204 for a 20 mm shaft or UCF205 for a 25 mm shaft, bolted to a 6-8 mm aluminium adapter plate on the 4080 frame (or directly on the drop-arm plate).
+
+| Item | UCF204 | UCF205 |
+|---|---|---|
+| Shaft (bore) | 20 mm | 25 mm |
+| Bolt hole centres | 64 mm | 70 mm |
+| Flange | about 86 mm square (from memory, not checked) | 95 mm square, 14 mm thick, 12 mm holes |
+| Static / dynamic load | 6.55 / 12.7 kN | 7.8 / 14.0 kN |
+
+Figures are from supplier pages (SKF for UCF204, FAG for UCF205) and vary a little by maker; check the datasheet of the unit actually bought. The 4-bolt pattern does not fit the T-slots directly, which is why the adapter plate is needed.
+
+Checks still to do:
+- **One bearing or two per axle?** A single UCF unit carrying a wheel and sprocket cantilevered out from it puts a bending moment on a self-aligning insert bearing, which is not what these units are good at. Two bearings spaced apart on each shaft, for example one in the drop arm and one in an outer plate, is the usual way. This changes the drop arm design (open question).
+- **Radial load per wheel.** At the sim masses (trailer 100 kg plus 120 L of water, two wheels) that is about 1.1 kN static per wheel, before shock loads and chain pull. Chain pull = wheel torque / lower sprocket pitch radius, and the thrust is still TBD, so this cannot be finished yet. Compare against the static rating (6.55 kN for the UCF204) with a margin for shocks.
+- **Shaft torque and size:** shaft torque = thrust x wheel radius; check the 20 mm and the 25 mm shaft, the keyway and the sprocket and wheel hubs.
+- **Locking the shaft:** set screws (as supplied) or eccentric collars on a live axle that reverses direction may loosen; a key, a shaft collar or a clamp hub is more robust (open question).
+- **Plate:** the 6-8 mm adapter plate and its bolts into the profile need a strength check, and the plate must stay flat so the bearing seats square (shaft alignment within 1-2 mm already specified).
+- **Load path into the profile:** T-nut pull-out and shear.
 
 ### Wheel drive decisions to finalise together
 

@@ -64,9 +64,17 @@
         <chain_side_shield status="design" src="user, 2026-12-08">one face of the chain run</chain_side_shield>
         <drop_height unit="m" status="tbd"/>
       </drop_arm>
-      <wheel_radius unit="m" status="model" src="configs/common.toml [geometry] wheel_radius_m">0.18</wheel_radius>
-      <!-- Wheel speed at the 1.22 m/s cruise speed: 1.22 / (2 pi x 0.18) x 60 = about 65 rpm at the wheel. -->
-      <wheel_rpm_at_cruise unit="rpm" status="derived" src="vehicle cruise_speed, wheel radius">65</wheel_rpm_at_cruise>
+      <!-- Current wheels are 300 mm diameter (user, 2026-12-09). The simulator still uses 0.18 m (configs/common.toml
+           [geometry] wheel_radius_m); change it, and wheel_z_offset_m with it, before the next run.
+           See docs/wheel_size_evaluation.md for the wheel size vs lower sprocket vs ground clearance evaluation. -->
+      <wheel_diameter unit="m" status="design" src="user, 2026-12-09: currently 300 mm">0.30</wheel_diameter>
+      <wheel_radius unit="m" status="design" src="user, 2026-12-09 (sim uses 0.18)">0.15</wheel_radius>
+      <!-- Wheel speed at the 1.22 m/s cruise speed: 1.22 / (2 pi x 0.15) x 60 = about 78 rpm at the wheel. -->
+      <wheel_rpm_at_cruise unit="rpm" status="derived" src="vehicle cruise_speed, wheel radius">78</wheel_rpm_at_cruise>
+      <!-- Frame underside clearance = wheel radius - D, D = axle centre below frame underside. -->
+      <axle_drop unit="m" status="tbd"/>
+      <min_frame_clearance unit="m" status="tbd"/>
+      <min_under_chain_clearance unit="m" status="tbd"/>
     </axle>
 
     <chain type="08B-1" standard="ISO 606 simplex">

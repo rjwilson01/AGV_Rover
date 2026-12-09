@@ -146,7 +146,7 @@
   <attachment_bay>
     <position status="design" src="user, 2026-12-09">below the frame, fitted around the axles</position>
     <!-- Two ways to power an attachment (user, 2026-12-10). Reading of "isolation from chassis common signal ground": the
-         attachment's circuits must not tie the signal ground to the frame (the one star point is on the GPS chassis). To confirm. -->
+         attachment's circuits must not tie the signal ground to the frame (the one star point is on the GPS chassis). Confirmed by the user, 2026-12-10. -->
     <attachment_power>
       <type_a_instrument_powered status="design" src="user, 2026-12-10: e.g. the sprayer (pump and controls on the instrument pack)">
         powered from the instrument pack, so its 0 V is the signal ground; must be isolated from the chassis: insulated mounting, no

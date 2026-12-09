@@ -195,16 +195,21 @@
     <!-- Power architecture (user, 2026-12-09): the three 54 V packs have isolated positives. One is the instrument pack, and it
          also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse. The other two are the left
          and right motor packs, used only for the motors (confirmed 2026-12-09).
-         Grounds: the "common ground" was an assumption, withdrawn. The user recalls an earlier discussion of three grounds
-         (chassis, motor, signal); I cannot find that discussion in this conversation or the project docs, so the three-ground
-         scheme below is recorded from the user's recollection and its tie points are TBD. -->
+         Grounds (decided by the user, 2026-12-09): one star point only, on the GPS (gateway) chassis. The chassis frames are
+         bonded together, so the whole train frame is one node and still a star. Motor negatives go to the chassis. The motor side
+         is opto-isolated from the instrument side, so there is no common ground between them except through the star point on
+         the GPS chassis. Earlier assumptions of a common ground, and of separate chassis / motor / signal grounds, are replaced. -->
     <power>
       <pack_positives status="design" src="user, 2026-12-09">isolated from each other</pack_positives>
-      <grounds status="design" src="user, 2026-12-09 recollection: chassis, motor, signal">
-        <chassis_ground status="design">frame; bonded at one defined point, not used as a return conductor (suggested)</chassis_ground>
-        <motor_ground status="design">return of the two motor packs, local to each chassis</motor_ground>
-        <signal_ground status="design">return of the instrument pack, electronics, sensors and CAN; the only ground that crosses between chassis (suggested)</signal_ground>
-        <tie_points status="tbd"/>
+      <grounds status="design" src="user, 2026-12-09">
+        <star_point status="design">one only, on the GPS (gateway) chassis: signal ground joined to the chassis frame there</star_point>
+        <frames_bonded status="design">chassis frames bonded together through the drawbars, so the train frame is one node</frames_bonded>
+        <motor_negative status="design">to the local chassis frame, on each chassis</motor_negative>
+        <signal_ground status="design">instrument pack negative; runs between chassis on the link and is tied to the frame only at the star point</signal_ground>
+        <motor_to_instrument_isolation status="design">opto-isolated; no other common ground</motor_to_instrument_isolation>
+        <drawbar_bonding_straps status="tbd"/>
+        <isolated_signals status="tbd"/>
+        <other_motor_supply status="tbd" src="what powers the cable drum motors, yaw drives, bar length actuators and spray pump"/>
       </grounds>
       <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors">left motor, right motor, instrument</pack_roles>
       <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>

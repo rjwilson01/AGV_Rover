@@ -196,9 +196,9 @@ Specified (user, 2026-12-09): 3 battery packs per chassis. Each is a dual-voltag
 Cautions to check (general, not verified for your packs):
 - **Full-charge voltage:** a 54 V pack of this kind is commonly 15 Li-ion cells, about 63 V at full charge (check the label). Motor drives, contactors and the electronics must accept that. It is over the 60 V touch-safe limit some standards use; check the limit that applies where you use it.
 - **How the pack switches to 54 V:** these packs usually go from 18 V to 54 V by the terminals they connect through, not by a switch, so the rover needs the right 54 V interface or adapter. Whether the pack's own protection electronics expect signals from a tool, and how it trips (over-current, low voltage, over-temperature), depends on the brand and needs checking. Tell me the model.
-- **Several packs:** three packs on one chassis share load only if they are connected in parallel with care for voltage differences (matched charge state, protection), or they feed separate loads. How they connect is TBD below.
+- **Isolated positives, common ground (user, 2026-12-09):** the three packs have separate positive rails and share a ground. One is the instrument pack, and it also runs between chassis, so a chassis that loses its own supply (blown fuse) can still power its electronics from the neighbours. I assumed the other two are the left and right motor packs; please confirm.
 
-TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the three 54 V packs connect (separate loads, parallel or switched), pack model, and the current path to the left motor, right motor and electronics.
+TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; pack model; fuse sizes and positions (per pack, and in the inter-chassis link); the current path to the left motor, right motor and electronics.
 
 ## 10. Control assembly
 
@@ -212,9 +212,17 @@ TBD: enclosure and ingress rating; PCB design (sensor interfaces, motor drives, 
 
 Draw: drawbar connector and the cable through the drawbar joints.
 
-Specified: CAN_H, CAN_L, ENUM, power, ground; daisy-chain, not star.
+Specified: CAN_H, CAN_L, ENUM, power, ground; daisy-chain, not star. Power on the link is the instrument pack's 54 V positive plus the common ground, as an emergency supply between chassis (user, 2026-12-09). The motor packs stay local to their chassis (assumed).
 
-TBD: connector type and sealing; cable type and flex life through the full yaw, pitch and swivel; length; power conductor size; capacitance across the joints (may force a lower data rate); strain relief; quick disconnect; how a lead swap is handled.
+Design points for the instrument link (mine, general, to check):
+- **Paralleling several packs.** Joining each chassis' instrument rail to its neighbours puts packs in parallel. If their voltages differ, current circulates from the higher to the lower. A diode or ideal-diode OR-ing stage on each chassis' supply input (rated for the 54 V pack's full charge, about 63 V, with margin) lets the highest rail feed the bus and stops one chassis's fault pulling the others down. It costs a diode drop (about 0.5 V for a Schottky, much less for an ideal diode controller).
+- **Fusing.** A fuse in each chassis' link connection, so a short in one chassis or in a drawbar cable blows that fuse and not the neighbour's. Blown-fuse detection should be a health channel (the health frame has spare slots).
+- **Rating through the joints.** The link carries only the instrument load (electronics, sensors, cameras, sprayer controller; the sprayer pump and motors are separate, TBD), so conductor size and connector rating follow that load times the number of chassis it might have to feed. The conductors pass through the full yaw, pitch and swivel, so flex life matters.
+- **Hot plug at 54 V.** Connecting or disconnecting a drawbar under power can arc; sequenced contacts or precharge and a break-before-make arrangement may be needed. Lead swap (caboose becomes lead) must work the same in both directions.
+- **Common ground.** A single shared ground makes the CAN reference simple, but motor return currents and cable drops can add noise and offset to the sensor and CAN ground. Keep the motor power ground and the instrument signal ground separate wires, tied at one point (star), and check the CAN transceivers' common-mode range. If the link ground carried motor returns it would need to be much heavier; assume it does not.
+- **E-stop.** The e-stop should open the motor pack contactors while leaving the instrument rail live, so CAN and the gateway stay up.
+
+TBD: connector type and sealing; cable type and flex life through the full yaw, pitch and swivel; length; instrument conductor size and fuse rating; the OR-ing method; ground scheme; capacitance across the joints (may force a lower data rate).
 
 ## 12. Intra-chassis cabling
 

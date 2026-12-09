@@ -33,6 +33,11 @@
     <!-- Bars are measured from the chassis centre. 0.40 m from centre = 0.05 m inside the chassis end, which is the
          sim's [bars] pivot_inset_m = 0.05. (design.toml called this "inset" but meant from centre.) -->
     <bar_pivot_from_centre unit="m" status="model" src="handoff_2026-11-22 (turning limits)">0.40</bar_pivot_from_centre>
+    <!-- 4080 = 40 x 80 mm aluminium T-slot extrusion. Bearing and drop-arm loads go through T-nut or through-bolt joints:
+         check slot-nut pull-out and shear, and use gussets or corner brackets. Mass per metre: check the supplier. -->
+    <frame_material status="design" src="user, 2026-12-09">aluminium 4080 (40 x 80 mm) T-slot profile</frame_material>
+    <frame_section_mass unit="kg/m" status="tbd"/>
+    <frame_layout status="tbd"/>
   </chassis>
 
   <!-- ===== Wheel drive: dropped axle with a chain from an upper (motor / gearbox) sprocket to a lower (axle) sprocket ===== -->
@@ -41,6 +46,19 @@
        are not chosen yet. -->
   <wheel_drive>
     <axle type="dropped">
+      <!-- Live axle: the shaft turns with the wheel and sprocket, and is carried in bearings. -->
+      <live status="design" src="user, 2026-12-09">true</live>
+      <!-- Mounting is a choice: a 4-bolt square flange unit (UCF series, insert bearing with set screws), either bolted to a
+           6-8 mm aluminium adapter plate that bolts to the 4080 profile, or on the drop-arm plate itself.
+             UCF204: 20 mm bore, bolt hole centres 64 mm, static 6.55 kN, dynamic 12.7 kN (SKF page)
+             UCF205: 25 mm bore, bolt hole centres 70 mm, 12 mm holes, 95 mm square flange, 14 mm flange thickness,
+                     static 7.8 kN, dynamic 14.0 kN (FAG page; ratings vary by maker)
+           Check against the datasheet of the unit actually bought. -->
+      <bearing_unit status="design" src="user, 2026-12-09">UCF204 (20 mm shaft) or UCF205 (25 mm shaft), 4-bolt flange</bearing_unit>
+      <shaft_diameter unit="mm" status="tbd" src="20 (UCF204) or 25 (UCF205)"/>
+      <adapter_plate_thickness unit="mm" status="design" src="user, 2026-12-09: 6-8 mm aluminium">6 to 8</adapter_plate_thickness>
+      <bearings_per_axle status="tbd"/>
+      <shaft_lock status="tbd"/>
       <drop_arm>
         <!-- Wide enough to cover one face of the chain run: stiffness plus basic debris protection with no extra part. -->
         <chain_side_shield status="design" src="user, 2026-12-08">one face of the chain run</chain_side_shield>

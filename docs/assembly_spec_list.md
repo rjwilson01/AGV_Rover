@@ -126,7 +126,7 @@ Wheel size, sprocket sizes, gearing and the motor are one set of decisions, not 
    | Pitch dia (mm) | 45.1 | 53.1 | 61.1 | 69.1 | 81.2 | 101.3 | 121.5 | 161.9 |
 
    Upper sprocket: 13T or more preferred (smoother, less chordal action). Lower sprocket: add about 6-7 mm to the pitch radius for the outside diameter, and check it clears the skid plate and the ground (axle height is the wheel radius). Chain pull = torque at the sprocket / pitch radius, so a small upper sprocket carries the most chain load; check against the chain rating (not yet looked up).
-5. **Motor and gearbox.** Pick from torque, speed and power at the chosen reduction, with margin for starts, slopes and stalls. Voltage comes from the 54 V battery packs (3 packs, each 3 x 18 V in series); how the packs connect to each other and to the loads is TBD. Check shaft size and type, the mount on the slotted plate, and the weight at the top of the drop arm.
+5. **Motor and gearbox.** Pick from torque, speed and power at the chosen reduction, with margin for starts, slopes and stalls. Voltage comes from the 54 V battery packs (3 dual-voltage 18 V / 54 V packs, run at 54 V); how the packs connect to each other and to the loads is TBD. Check shaft size and type, the mount on the slotted plate, and the weight at the top of the drop arm.
 6. **Packaging.** Centre distance, drop height and chain length follow from the sprocket sizes and the wheel. The 5-10 mm of set-up play and the 10-15 mm slot must fit, and tension is 1-2 percent of centre distance.
 7. **Holding and braking.** TBD: what holds the train on a slope with power off (the gearbox may back-drive), and what e-stop does to the wheels. This ties to the cable drum brake decision in section 8.
 
@@ -191,11 +191,14 @@ These four are linked, so settle them as one set.
 
 Draw: battery mounts; cabling; voltage and current sensors; fusing and disconnect (inferred).
 
-Specified (user, 2026-12-09): 3 battery packs per chassis, each pack 54 V, built from 3 x 18 V packs in series, so 9 x 18 V packs per chassis. This replaces the earlier "4 sets of 3 x 18 V" (12 voltage channels): the health frame now has 9 voltage channels, one per 18 V pack, at 10 Hz, with 16 spare slots (pack currents, temperatures, status, faults).
+Specified (user, 2026-12-09): 3 battery packs per chassis. Each is a dual-voltage 18 V / 54 V pack, run at 54 V. (Correction: I wrongly took them as 9 x 18 V packs in series, and the series-use cautions I wrote for that case do not apply.) The health frame carries 3 voltage channels, one per pack, at 10 Hz, with 22 spare slots (pack currents, temperatures, status, faults). This replaces the earlier "4 sets of 3 x 18 V" (12 channels).
 
-Cautions to check (mine, general, not verified for your packs): 18 V power-tool packs are normally 5-cell Li-ion, about 21 V full, so a 3 in series string is about 63 V at full charge; motor drives, contactors and the electronics must accept that, and it is over the 60 V touch-safe limit some standards use (check the limit that applies to you). Each pack has its own protection electronics, and most are not designed for series use: when one pack trips (low voltage, over-current or over-temperature) the whole string drops, and an imbalance between packs is not corrected while in series. Charge each pack individually with its own charger, and watch the per-pack voltages (the 9 health channels) for imbalance. Series connection through the packs' own terminals and any adapters, and what the load does when a pack trips, need a design check.
+Cautions to check (general, not verified for your packs):
+- **Full-charge voltage:** a 54 V pack of this kind is commonly 15 Li-ion cells, about 63 V at full charge (check the label). Motor drives, contactors and the electronics must accept that. It is over the 60 V touch-safe limit some standards use; check the limit that applies where you use it.
+- **How the pack switches to 54 V:** these packs usually go from 18 V to 54 V by the terminals they connect through, not by a switch, so the rover needs the right 54 V interface or adapter. Whether the pack's own protection electronics expect signals from a tool, and how it trips (over-current, low voltage, over-temperature), depends on the brand and needs checking. Tell me the model.
+- **Several packs:** three packs on one chassis share load only if they are connected in parallel with care for voltage differences (matched charge state, protection), or they feed separate loads. How they connect is TBD below.
 
-TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the three 54 V packs connect (separate loads, parallel or switched), and the current path to the left motor, right motor and electronics.
+TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the three 54 V packs connect (separate loads, parallel or switched), pack model, and the current path to the left motor, right motor and electronics.
 
 ## 10. Control assembly
 

@@ -536,6 +536,10 @@
        a pitch joint controlled by a variable-length brace with a sliding ring on the telescoping bar. Roll with non-zero yaw needs a
        brace pitch change of asin(tan(yaw) x sin(roll)). The four-cable design above stays in force until the user decides.
        See docs/hitch_brace_concept.md. -->
+  <!-- Nomenclature (user, 2026-12-10), see docs/nomenclature.md: c1 and c2 = front and rear chassis of an adjacent pair; cNM = chassis N of an M chassis
+       chain; c1rdb = c1 rear drawbar; c2fdb = c2 front drawbar; joint suffixes y yaw, o roll, p pitch (c1rdby, c1rdbp, c2fdby, c2fdbo);
+       bb = brace bar (c1bb); cc = control cable (cctl, cctr, ccbl, ccbr, top and bottom, left and right: reading to confirm).
+       Names are physical positions, not leader or follower roles. -->
   <hitch_concept_b status="proposed" src="user, 2026-12-10">
     <cables status="proposed">removed</cables>
     <leader_rear_bar status="proposed">driven yaw; pitch joint controlled by a variable-length brace; sliding ring on the telescoping bar</leader_rear_bar>

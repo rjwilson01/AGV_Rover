@@ -145,6 +145,21 @@
        outer = F (s + a) / s, inner = F a / s. See docs/assembly_spec_list.md. -->
   <attachment_bay>
     <position status="design" src="user, 2026-12-09">below the frame, fitted around the axles</position>
+    <!-- Two ways to power an attachment (user, 2026-12-10). Reading of "isolation from chassis common signal ground": the
+         attachment's circuits must not tie the signal ground to the frame (the one star point is on the GPS chassis). To confirm. -->
+    <attachment_power>
+      <type_a_instrument_powered status="design" src="user, 2026-12-10: e.g. the sprayer (pump and controls on the instrument pack)">
+        powered from the instrument pack, so its 0 V is the signal ground; must be isolated from the chassis: insulated mounting, no
+        0 V connection to the attachment frame, heat sinks, sensor housings or enclosures, so it makes no second tie to the frame
+      </type_a_instrument_powered>
+      <type_b_self_contained status="design" src="user, 2026-12-10: e.g. the mower attachment includes its own battery">
+        carries its own battery pack, fully isolated from the instrument side, with its negative to the chassis like the wheel
+        and secondary motor packs; interface to the instrument side is isolated
+      </type_b_self_contained>
+      <instrument_pack_load unit="W" status="tbd"/>
+      <attachment_isolated_interface status="tbd"/>
+      <attachment_estop_input status="tbd"/>
+    </attachment_power>
     <!-- Spray attachment concept (user, 2026-12-09). Details and open questions: docs/assembly_spec_list.md section 13b. -->
     <sprayer>
       <tank_total_volume unit="l" status="design" src="user, 2026-12-09: 100 l is too big to do in one piece below (sim uses 120 l)">100</tank_total_volume>
@@ -163,6 +178,8 @@
       <valve status="tbd"/>
       <spot_spray_cameras status="tbd" src="user, 2026-12-09: individual controls, cameras for spot spraying weeds"/>
       <pump status="tbd"/>
+      <pump_supply status="design" src="user, 2026-12-10: spray pump is on the instrument pack; all packs are the same size, so there is room for the pump and controls">instrument pack</pump_supply>
+      <pump_power unit="W" status="tbd"/>
     </sprayer>
     <envelope_length unit="m" status="tbd"/>
     <envelope_width unit="m" status="tbd"/>
@@ -215,7 +232,7 @@
         <bonding_cable_monitoring status="tbd"/>
       </grounds>
       <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors; 4th pack for the secondary chassis motors">left wheel motor, right wheel motor, instrument, secondary motors</pack_roles>
-      <secondary_motor_pack status="design" src="user, 2026-12-09: own ground and separation">supplies the cable drum motors, bar yaw gearmotors and bar length actuators; spray pump TBD; negative to chassis and opto-isolated from the instrument side (assumed, to confirm)</secondary_motor_pack>
+      <secondary_motor_pack status="design" src="user, 2026-12-09: own ground and separation">supplies the cable drum motors, bar yaw gearmotors and bar length actuators; negative to chassis and opto-isolated from the instrument side (confirmed 2026-12-10); the spray pump is NOT on this pack</secondary_motor_pack>
       <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>
       <!-- Open: how the chassis instrument rails join (diode or ideal-diode OR-ing vs plain paralleling), per-chassis fuse in the
            link, current rating through the drawbar joints, inrush and hot-plug at 54 V, ground-return path and noise. -->

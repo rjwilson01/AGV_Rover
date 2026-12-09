@@ -44,12 +44,12 @@ Assumed: "accel (rotation and velocity)" means 3-axis accelerometer plus 3-axis 
 | GPS x, y, z (RTK, one chassis only; see RTK GPS section) | 3 | Slow kinematics |
 | Camera relative roll, pitch, yaw (ball joint angles; main camera output, 2026-12-08) | 3 | Slow kinematics |
 | Camera relative position x, y, z (cross-check against the bar length sensors) | 3 | Slow kinematics |
-| Battery: 3 x 18 V, 4 sets | 12 | Health |
-| Total | 37 | |
+| Battery voltage, one per 18 V pack (3 x 54 V packs, each 3 x 18 V in series = 9 packs) | 9 | Health |
+| Total | 34 | |
 
 - Kinematics: 16 channels (32 B), plus rolling counter and flags, 8 spare slots, 48 B DLC.
 - Slow kinematics: 9 channels (18 B: GPS xyz, camera roll/pitch/yaw, camera xyz), plus GPS age, camera age and counter + flags (3 words), 24 B DLC.
-- Health: 12 battery voltages plus 13 spare slots for temps, currents, status and faults (25 slots, 50 B).
+- Health: 9 battery voltages (one per 18 V pack) plus 16 spare slots for pack currents (3 x 54 V packs), temps, status and faults (25 slots, 50 B).
 
 ## RTK GPS (one chassis only)
 

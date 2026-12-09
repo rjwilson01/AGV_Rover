@@ -126,7 +126,7 @@ Wheel size, sprocket sizes, gearing and the motor are one set of decisions, not 
    | Pitch dia (mm) | 45.1 | 53.1 | 61.1 | 69.1 | 81.2 | 101.3 | 121.5 | 161.9 |
 
    Upper sprocket: 13T or more preferred (smoother, less chordal action). Lower sprocket: add about 6-7 mm to the pitch radius for the outside diameter, and check it clears the skid plate and the ground (axle height is the wheel radius). Chain pull = torque at the sprocket / pitch radius, so a small upper sprocket carries the most chain load; check against the chain rating (not yet looked up).
-5. **Motor and gearbox.** Pick from torque, speed and power at the chosen reduction, with margin for starts, slopes and stalls. Voltage comes from the 3 x 18 V battery sets (how they connect is TBD). Check shaft size and type, the mount on the slotted plate, and the weight at the top of the drop arm.
+5. **Motor and gearbox.** Pick from torque, speed and power at the chosen reduction, with margin for starts, slopes and stalls. Voltage comes from the 54 V battery packs (3 packs, each 3 x 18 V in series); how the packs connect to each other and to the loads is TBD. Check shaft size and type, the mount on the slotted plate, and the weight at the top of the drop arm.
 6. **Packaging.** Centre distance, drop height and chain length follow from the sprocket sizes and the wheel. The 5-10 mm of set-up play and the 10-15 mm slot must fit, and tension is 1-2 percent of centre distance.
 7. **Holding and braking.** TBD: what holds the train on a slope with power off (the gearbox may back-drive), and what e-stop does to the wheels. This ties to the cable drum brake decision in section 8.
 
@@ -191,9 +191,11 @@ These four are linked, so settle them as one set.
 
 Draw: battery mounts; cabling; voltage and current sensors; fusing and disconnect (inferred).
 
-Specified: 3 x 18 V in a set, 4 sets per chassis (12 voltage channels in the health frame, 10 Hz). **Conflict to resolve:** the chassis layout note of 2026-12-09 says 3 battery packs per chassis. Is that 3 packs in total (so 3 voltage channels, or one per cell group), or 3 packs per set with 4 sets? The CAN health frame and the battery section depend on it.
+Specified (user, 2026-12-09): 3 battery packs per chassis, each pack 54 V, built from 3 x 18 V packs in series, so 9 x 18 V packs per chassis. This replaces the earlier "4 sets of 3 x 18 V" (12 voltage channels): the health frame now has 9 voltage channels, one per 18 V pack, at 10 Hz, with 16 spare slots (pack currents, temperatures, status, faults).
 
-TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the four sets connect (series, parallel or separate loads).
+Cautions to check (mine, general, not verified for your packs): 18 V power-tool packs are normally 5-cell Li-ion, about 21 V full, so a 3 in series string is about 63 V at full charge; motor drives, contactors and the electronics must accept that, and it is over the 60 V touch-safe limit some standards use (check the limit that applies to you). Each pack has its own protection electronics, and most are not designed for series use: when one pack trips (low voltage, over-current or over-temperature) the whole string drops, and an imbalance between packs is not corrected while in series. Charge each pack individually with its own charger, and watch the per-pack voltages (the 9 health channels) for imbalance. Series connection through the packs' own terminals and any adapters, and what the load does when a pack trips, need a design check.
+
+TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the three 54 V packs connect (separate loads, parallel or switched), and the current path to the left motor, right motor and electronics.
 
 ## 10. Control assembly
 

@@ -35,7 +35,7 @@ Drawbar and hitch
 Electrical
 - [ ] Wiring harness and drawbar connector: CAN_H, CAN_L, ENUM, power, ground
 - [ ] Gateway chassis layout: RTK GPS antenna and WiFi antenna placement (clear of drawbar, cables and motors)
-- [ ] Sensor mounting: accelerometer / gyro, camera, drawbar length and angle sensors, wheel speed, 4 batteries x 3 cells (12 channels)
+- [ ] Sensor mounting: accelerometer / gyro, camera, drawbar length and angle sensors, wheel speed, 9 x 18 V battery packs (9 voltage channels, 3 x 54 V packs)
 - [ ] Attachment interface (pump, sprayer, mower): mounting and connector **TBD**
 
 ## 2. Source (buy)
@@ -62,7 +62,7 @@ Electronics
 - [ ] CAN FD controller, one per chassis, with transceiver rated for 5 Mbit/s (SIC if possible); MCU with TDC
 - [ ] 120 ohm switchable termination, drawbar connectors (CAN_H, CAN_L, ENUM, power, ground), 3-bit DIP strap
 - [ ] IMU (BMI088 in the sim), camera, drawbar length and angle sensors, wheel speed sensors, 4-cable strain amplifiers
-- [ ] 4 sets of 3 x 18 V batteries, with voltage sense per cell group
+- [ ] 3 x 54 V packs, each 3 x 18 V in series (9 x 18 V packs), with voltage sense per 18 V pack and current sense per 54 V pack
 - [ ] RTK GPS receiver and antenna (gateway chassis only), WiFi radio and antenna (same chassis)
 - [ ] Skid plate material (aluminium or HDPE strip)
 

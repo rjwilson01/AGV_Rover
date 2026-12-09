@@ -180,9 +180,18 @@
 
   <!-- ===== Main chassis layout: modules per chassis ===== -->
   <chassis_layout>
-    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment. The earlier note was 3 x 18 V,
-         4 sets (12 voltage channels): resolve which is right. -->
-    <battery_packs status="design" src="user, 2026-12-09 (conflicts with 4 sets of 3 x 18 V; to resolve)">3</battery_packs>
+    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment. Clarified 2026-12-09: each
+         pack is 54 V, made of 3 x 18 V packs in series, so 9 x 18 V packs per chassis. Replaces the earlier "4 sets of 3 x 18 V"
+         (12 voltage channels). -->
+    <battery_packs status="design" src="user, 2026-12-09">3</battery_packs>
+    <battery_pack_voltage unit="V" status="design" src="user, 2026-12-09: runs at 54 V using multiple 18 V packs">54</battery_pack_voltage>
+    <battery_18v_packs_per_pack status="design" src="user, 2026-12-09">3</battery_18v_packs_per_pack>
+    <battery_18v_packs_per_chassis status="derived" src="3 x 3">9</battery_18v_packs_per_chassis>
+    <!-- If the 18 V packs are 5-cell Li-ion (assumed, not stated), each is about 21 V full, so a series string is about 63 V at
+         full charge. Motor drives and the electronics must accept that, and it is above 60 V, a common touch-safe limit in IEC
+         standards (check the limit that applies where it is used). -->
+    <battery_pack_voltage_full_charge unit="V" status="assumed">63</battery_pack_voltage_full_charge>
+    <battery_series_pack_bms status="tbd"/>
     <motors status="design" src="user, 2026-12-09">left and right, one per wheel</motors>
     <electronics status="design" src="user, 2026-12-09">junction box with PCBs</electronics>
     <attachment status="design" src="user, 2026-12-09">below and above the frame</attachment>
@@ -405,7 +414,7 @@
       <health base_id="0x400" status="design">
         <rate unit="Hz" status="design" src="user, 2026-12-06">10</rate>
         <dlc unit="byte" status="design">64</dlc>
-        <channels status="design">12 battery voltages (3 x 18 V, 4 sets) + 13 spare for temperatures, currents, status, faults</channels>
+        <channels status="design">9 battery voltages (one per 18 V pack; 3 x 54 V packs of 3 in series) + 16 spare for pack currents, temperatures, status, faults</channels>
       </health>
 
       <command base_id="0x700" status="design">Commands to a chassis (cable / bar setpoints)</command>
@@ -435,8 +444,8 @@
       <link_loss_behaviour status="tbd"/>
     </gateway>
 
-    <!-- Per chassis: 34 channels of the 50 slots budgeted (health 25 + kinematic 25). -->
-    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">37</sensor_count_per_chassis>
+    <!-- Per chassis: 34 channels (kinematics 16, slow 9, health 9) of the 50 + slow slots budgeted. -->
+    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">34</sensor_count_per_chassis>
   </comms>
 
   <!-- ===== Camera: sees the neighbouring chassis' AprilTag prism ===== -->

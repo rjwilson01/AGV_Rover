@@ -16,7 +16,7 @@ Built from `design.xml` (as of 2026-12-08). Tick as you go. Quantities are per u
 Chassis and wheel drive
 - [ ] Chassis frame, 0.9 x 0.5 m, with bar pivots 0.40 m from centre
 - [ ] Drop arm (dropped axle), wide enough to shield one face of the chain; **drop height TBD**
-- [ ] Axle, lower sprocket mount, wheel hub (wheel radius 0.18 m)
+- [ ] Axle, lower sprocket mount, wheel hub (wheel 300 mm diameter; see docs/wheel_size_evaluation.md)
 - [ ] Slotted motor / gearbox mount, 10-15 mm slots along the chain run, jackscrew tab
 - [ ] Skid plate under the lower sprocket
 - [ ] Chain layout: 08B-1, upper and lower sprocket, centre distance, chain length (**TBD**), clearance 6-7 mm over pitch radius

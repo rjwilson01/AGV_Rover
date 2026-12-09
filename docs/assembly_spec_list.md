@@ -59,7 +59,7 @@ TBD: prism height (safe height above the chassis) and depth along the chassis; A
 
 Draw: wheel; axle; lower (axle) sprocket; chain; upper (drive) sprocket; motor and gearbox with its shaft; drop arm and slotted mount; skid plate; chain shield.
 
-Specified: wheel radius 0.18 m (model); dropped axle; 08B-1 chain (pitch 12.7 mm, roller 8.51 mm, inner width 7.75 mm); sprocket tooth thickness 7.2 mm; upper sprocket 13T or more preferred, 11-12T allowed; clearance 6-7 mm over pitch radius; shaft alignment within 1-2 mm; tension 1-2 percent of centre distance by slotted mount (10-15 mm slots, 5-10 mm play); open chain, dry PTFE or wax lube; wheel about 65 rpm at the 1.22 m/s cruise.
+Specified: wheel 300 mm diameter, radius 0.15 m (user, 2026-12-09; the sim still uses 0.18 m); dropped axle; 08B-1 chain (pitch 12.7 mm, roller 8.51 mm, inner width 7.75 mm); sprocket tooth thickness 7.2 mm; upper sprocket 13T or more preferred, 11-12T allowed; clearance 6-7 mm over pitch radius; shaft alignment within 1-2 mm; tension 1-2 percent of centre distance by slotted mount (10-15 mm slots, 5-10 mm play); open chain, dry PTFE or wax lube; wheel about 65 rpm at the 1.22 m/s cruise.
 
 TBD: motor and gearbox; motor shaft size and type, and the gearbox output shaft; upper and lower tooth counts and ratio; centre distance; drop height; chain length; wheel diameter and width, tyre; axle diameter and bearings; wheel speed sensor; drop arm material; torque and power needed (not yet derived); brake or hold when stopped (inferred); mass.
 
@@ -90,7 +90,7 @@ Wheel size, sprocket sizes, gearing and the motor are one set of decisions, not 
 
 1. **Wheel size.** Sets wheel speed and the torque needed for a given push: wheel rpm = speed / (2 pi x radius), torque = thrust x radius. At the 1.22 m/s cruise speed:
 
-   | Wheel radius | 0.10 m | 0.125 m | 0.15 m | 0.18 m (sim) | 0.20 m | 0.25 m |
+   | Wheel radius | 0.10 m | 0.125 m | 0.15 m (current build) | 0.18 m (sim) | 0.20 m | 0.25 m |
    |---|---|---|---|---|---|---|
    | Wheel rpm | 116 | 93 | 78 | 65 | 58 | 47 |
 

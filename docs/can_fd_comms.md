@@ -99,6 +99,7 @@ Node_ID is 1 to N (N up to 15 with this map). Receivers decode by `id & 0xFF` an
   - byte 0: attachment type ID (table below)
   - byte 1: state (absent, idle, running, fault)
   - bytes 2+: type-specific status (flow, pressure, tank level, blade speed, current) and setpoint/enable commands
+- Attachments are powered two ways (2026-12-10): type A from the instrument pack, isolated from the chassis so as not to tie the signal ground to the frame (the sprayer); type B self-contained with its own battery, grounded to the chassis, with an isolated interface to the instrument side (the mower). A type B attachment should have a hard-wired isolated e-stop input as well as the CAN broadcast, and an isolated CAN transceiver or opto-isolated signals. See the assembly spec list, 13b.
 - Spray attachment (2026-12-09): keep the real-time nozzle switching local to a sprayer controller; the attachment frame carries enable and mode, setpoints, tank level, pump status and faults. At 1.22 m/s, 25 mm spatial resolution needs about 49 Hz of switching, so the 10 Hz placeholder is only enough for status and settings. Sending a 64 nozzle mask over CAN at 50 Hz would be about 1.6% of the bus across 6 chassis.
 - Whether attachments are sent from the chassis that carries them or from a separate controller on the bus is TBD. The ID uses the carrying chassis Node_ID, so two attachments on one chassis would need a sub-ID byte.
 

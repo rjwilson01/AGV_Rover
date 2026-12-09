@@ -68,7 +68,7 @@ The tightest case in these tables is 200 rpm with a 15 tooth upper sprocket on a
 ## 4. Ground clearance
 
 Two separate clearances:
-1. Under the lower sprocket, chain, bearing housing and skid plate, from the table above. It grows with the wheel (about 3 to 4 percent of extra clearance per 10 mm of wheel diameter at a fixed gearbox) and is set by the N_u x n_g product.
+1. Under the lower sprocket, chain, bearing housing and skid plate, from the table above. It grows with the wheel (about 3 to 4 mm more clearance for every 10 mm of wheel diameter, in the 150 rpm, 13T example) and is set by the N_u x n_g product.
 2. Under the frame. With a dropped axle, frame underside clearance = wheel radius - D, where D is how far the axle centre sits below the frame underside (the drop height, still TBD; please confirm this is how you define the drop):
 
 | Wheel diameter | D = 0 | D = 50 mm | D = 100 mm | D = 150 mm |

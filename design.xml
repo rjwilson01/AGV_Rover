@@ -192,6 +192,22 @@
          Motor drives and electronics must accept that. Above 60 V is over a common touch-safe limit in IEC standards (check
          the limit that applies where it is used). -->
     <battery_pack_voltage_full_charge unit="V" status="assumed">63</battery_pack_voltage_full_charge>
+    <!-- Power architecture (user, 2026-12-09): the three 54 V packs have isolated positives and a common ground. One is the
+         instrument pack, and it also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse.
+         The other two are taken to be the left and right motor packs (inferred, to confirm). -->
+    <power>
+      <pack_positives status="design" src="user, 2026-12-09">isolated from each other</pack_positives>
+      <ground status="design" src="user, 2026-12-09">common to all three packs</ground>
+      <pack_roles status="assumed" src="inferred from left motor, right motor, instrument">left motor, right motor, instrument</pack_roles>
+      <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>
+      <!-- Open: how the chassis instrument rails join (diode or ideal-diode OR-ing vs plain paralleling), per-chassis fuse in the
+           link, current rating through the drawbar joints, inrush and hot-plug at 54 V, ground-return path and noise. -->
+      <interchassis_link_fuse status="tbd"/>
+      <interchassis_link_current unit="A" status="tbd"/>
+      <instrument_load unit="W" status="tbd"/>
+      <or_ing status="tbd"/>
+      <ground_scheme status="tbd"/>
+    </power>
     <battery_pack_interface status="tbd" src="how the pack switches to 54 V (its terminal arrangement) and whether its protection needs signals from the tool"/>
     <motors status="design" src="user, 2026-12-09">left and right, one per wheel</motors>
     <electronics status="design" src="user, 2026-12-09">junction box with PCBs</electronics>
@@ -415,7 +431,7 @@
       <health base_id="0x400" status="design">
         <rate unit="Hz" status="design" src="user, 2026-12-06">10</rate>
         <dlc unit="byte" status="design">64</dlc>
-        <channels status="design">3 battery voltages (one per 54 V pack) + 22 spare for pack currents, temperatures, status, faults</channels>
+        <channels status="design">3 battery voltages (one per 54 V pack) + 22 spare for pack currents, fuse blown flags (3 packs plus the inter-chassis link in and out), inter-chassis feed present, temperatures, status, faults</channels>
       </health>
 
       <command base_id="0x700" status="design">Commands to a chassis (cable / bar setpoints)</command>
@@ -429,7 +445,7 @@
       <method status="design" src="docs/can_fd_comms.md">daisy-chain enumeration on an ENUM wire</method>
       <fallback status="design">3-bit DIP strap; fault on 0x00x if IDs duplicate or chain length disagrees</fallback>
       <termination status="design">120 ohm switched by firmware on the two end chassis only</termination>
-      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, power, ground</drawbar_connector>
+      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, instrument +54 V (emergency supply, user 2026-12-09), ground</drawbar_connector>
     </node_id>
 
     <!-- Fixed by hardware, not by train position. Same firmware: both roles are config options (boot detect or

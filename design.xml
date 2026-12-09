@@ -180,10 +180,11 @@
 
   <!-- ===== Main chassis layout: modules per chassis ===== -->
   <chassis_layout>
-    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment. Clarified 2026-12-09: each
+    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment; a 4th pack was added the same day for the
+         secondary chassis motors (own ground and separation). Clarified 2026-12-09: each
          pack is a dual-voltage 18 V / 54 V pack that runs at 54 V here (corrected 2026-12-09: not 3 x 18 V packs in series).
-         So 3 packs per chassis, not 9. Replaces the earlier "4 sets of 3 x 18 V" (12 voltage channels). -->
-    <battery_packs status="design" src="user, 2026-12-09">3</battery_packs>
+         So 4 packs per chassis (was 3), not 9. Replaces the earlier "4 sets of 3 x 18 V" (12 voltage channels). -->
+    <battery_packs status="design" src="user, 2026-12-09: 4th pack added for the secondary chassis motors">4</battery_packs>
     <battery_pack_voltage unit="V" status="design" src="user, 2026-12-09: runs at 54 V using multiple 18 V packs">54</battery_pack_voltage>
     <battery_pack_type status="design" src="user, 2026-12-09">dual-voltage 18 V / 54 V pack, used at 54 V</battery_pack_type>
     <battery_pack_model status="tbd"/>
@@ -192,7 +193,7 @@
          Motor drives and electronics must accept that. Above 60 V is over a common touch-safe limit in IEC standards (check
          the limit that applies where it is used). -->
     <battery_pack_voltage_full_charge unit="V" status="assumed">63</battery_pack_voltage_full_charge>
-    <!-- Power architecture (user, 2026-12-09): the three 54 V packs have isolated positives. One is the instrument pack, and it
+    <!-- Power architecture (user, 2026-12-09): the four 54 V packs have isolated positives. One is the instrument pack, and it
          also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse. The other two are the left
          and right motor packs, used only for the motors (confirmed 2026-12-09).
          Grounds (decided by the user, 2026-12-09): one star point only, on the GPS (gateway) chassis. The chassis frames are
@@ -209,9 +210,12 @@
         <motor_to_instrument_isolation status="design">opto-isolated; no other common ground</motor_to_instrument_isolation>
         <drawbar_bonding_straps status="tbd"/>
         <isolated_signals status="tbd"/>
-        <other_motor_supply status="tbd" src="what powers the cable drum motors, yaw drives, bar length actuators and spray pump"/>
+        <other_motor_supply status="design" src="user, 2026-12-09: a 4th battery pack">secondary motor pack</other_motor_supply>
+        <bonding_cable status="design" src="user, 2026-12-09 proposal: a cable between chassis instead of straps at each joint; to be rated for the instrument-rail fault current and monitored or duplicated"/>
+        <bonding_cable_monitoring status="tbd"/>
       </grounds>
-      <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors">left motor, right motor, instrument</pack_roles>
+      <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors; 4th pack for the secondary chassis motors">left wheel motor, right wheel motor, instrument, secondary motors</pack_roles>
+      <secondary_motor_pack status="design" src="user, 2026-12-09: own ground and separation">supplies the cable drum motors, bar yaw gearmotors and bar length actuators; spray pump TBD; negative to chassis and opto-isolated from the instrument side (assumed, to confirm)</secondary_motor_pack>
       <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>
       <!-- Open: how the chassis instrument rails join (diode or ideal-diode OR-ing vs plain paralleling), per-chassis fuse in the
            link, current rating through the drawbar joints, inrush and hot-plug at 54 V, ground-return path and noise. -->
@@ -444,7 +448,7 @@
       <health base_id="0x400" status="design">
         <rate unit="Hz" status="design" src="user, 2026-12-06">10</rate>
         <dlc unit="byte" status="design">64</dlc>
-        <channels status="design">3 battery voltages (one per 54 V pack) + 22 spare for pack currents, fuse blown flags (3 packs plus the inter-chassis link in and out), inter-chassis feed present, temperatures, status, faults</channels>
+        <channels status="design">4 battery voltages (one per 54 V pack) + 21 spare for pack currents, fuse blown flags (4 packs plus the inter-chassis link in and out), inter-chassis feed present, temperatures, status, faults</channels>
       </health>
 
       <command base_id="0x700" status="design">Commands to a chassis (cable / bar setpoints)</command>
@@ -474,8 +478,8 @@
       <link_loss_behaviour status="tbd"/>
     </gateway>
 
-    <!-- Per chassis: 28 channels (kinematics 16, slow 9, health 3) of the 50 + slow slots budgeted. -->
-    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">28</sensor_count_per_chassis>
+    <!-- Per chassis: 29 channels (kinematics 16, slow 9, health 4) of the 50 + slow slots budgeted. -->
+    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">29</sensor_count_per_chassis>
   </comms>
 
   <!-- ===== Camera: sees the neighbouring chassis' AprilTag prism ===== -->

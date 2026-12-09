@@ -548,6 +548,24 @@
     <yaw_limit_for_roll unit="deg" status="tbd"/>
   </hitch_concept_b>
 
+  <!-- ===== Operating modes: direction and recovery (user, 2026-12-10) ===== -->
+  <!-- Always pull, except for very limited stuck recovery. Reverse is by lead swap (the caboose leads), still pulling. With hitch
+       concept B the train is not a mirror image, so control gains and roles are kept per direction. On a stuck push, abandon and
+       take a default: ask for help, or lead swap and retrace (to decide). See docs/hitch_brace_concept.md. -->
+  <operating_modes>
+    <always_pull status="design" src="user, 2026-12-10">pull except for very limited stuck recovery</always_pull>
+    <reverse status="design" src="user, 2026-12-10; handoff open item 3">lead swap to the caboose, still pulling</reverse>
+    <control_tables_per_direction status="design" src="user, 2026-12-10: reversing is not a mirror image">true</control_tables_per_direction>
+    <push_recovery status="design" src="user, 2026-12-10">very limited</push_recovery>
+    <push_speed_limit unit="m/s" status="tbd"/>
+    <push_distance_limit unit="m" status="tbd"/>
+    <push_compression_limit unit="N" status="tbd"/>
+    <push_time_limit unit="s" status="tbd"/>
+    <abandon_default status="tbd" src="user, 2026-12-10: abandon and either reverse or ask for help as default">ask for help (suggested)</abandon_default>
+    <direction_flag_in_can status="tbd"/>
+    <gps_chassis_not_lead_after_swap status="design">lead position from the GPS chassis plus the chain measurements</gps_chassis_not_lead_after_swap>
+  </operating_modes>
+
   <!-- ===== Simulator notes ===== -->
   <sim>
     <reverse_wheel_sign_fixed status="design" src="handoff_2026-11-22">true</reverse_wheel_sign_fixed>

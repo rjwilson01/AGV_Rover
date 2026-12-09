@@ -191,7 +191,7 @@ These four are linked, so settle them as one set.
 
 Draw: battery mounts; cabling; voltage and current sensors; fusing and disconnect (inferred).
 
-Specified: 3 x 18 V in a set, 4 sets per chassis (12 voltage channels in the health frame, 10 Hz).
+Specified: 3 x 18 V in a set, 4 sets per chassis (12 voltage channels in the health frame, 10 Hz). **Conflict to resolve:** the chassis layout note of 2026-12-09 says 3 battery packs per chassis. Is that 3 packs in total (so 3 voltage channels, or one per cell group), or 3 packs per set with 4 sets? The CAN health frame and the battery section depend on it.
 
 TBD: battery type, capacity and mass; mounting and retention; current sensors (location, range, rate; the health frame has spare slots for them); fusing; charging method; connector; wiring gauge; protection and temperature sensing; how the four sets connect (series, parallel or separate loads).
 
@@ -218,6 +218,53 @@ Draw: harness inside each chassis from the junction box to sensors, motors, batt
 Specified: none.
 
 TBD: harness layout; connector family; wire sizes per motor and battery; sensor cables and shielding; segregating power and signals; routing in the drop arm; grommets and sealing.
+
+## 13a. Main chassis layout (user, 2026-12-09)
+
+Modules on each chassis: 3 battery packs, a left motor, a right motor, the electronics (junction box with PCBs) and the attachment. Positions are TBD for all of them. What the layout has to balance:
+- **Weight low and central:** battery packs and any water are the heavy items; the lower they sit, and the nearer the axle line and the centre, the lower the centre of mass.
+- **Axle intrusions:** the bearings, drop arms, chain and sprockets take space at the sides of the lower bay.
+- **Motors:** left and right motors sit on the frame above their drop arms (the chain runs down to the axle sprocket), one per side.
+- **Electronics:** dry, accessible and away from spray, with short runs to the motors and batteries; the junction box also takes the drawbar and sensor cabling.
+- **Attachment:** below the frame and above it (see the spray attachment below); it must not block the bar swing, the cable hitch points or the camera's view of the prism.
+- **Independent stub axles:** left and right wheels each have their own motor, so each wheel can have its own stub axle and bearings. That leaves a clear central bay between the inner bearings for the lower tank, instead of a shared axle running through it. (Proposal; the one-or-two bearings per axle question is still open.)
+
+## 13b. Spray attachment (user, 2026-12-09)
+
+Concept: a sprayer for weeds, with a spray boom underneath the chassis and out to the sides, individual sprayer widths and controls, and cameras for spot spraying.
+
+Tank:
+- A 100 L tank is too big to fit in one piece below the frame, so use two: one above the frame and one below. The sim currently uses 120 L per trailer; 100 L is the figure to use unless you say otherwise.
+- Both are membrane (bladder) tanks, with a plate to reduce splash. A full bladder has no free surface to slosh; the plate presses on the membrane so it stays compact and the contents cannot surge as it empties. Plate guiding, weight or spring loading, and bladder sag when partly empty are TBD.
+- **Axle intrusions:** the lower tank must fit around the bearings, drop arms and chain. A bladder can take an irregular shape, which helps. Options: a central lower tank between independent stub axles; two lobes either side of the axle line joined by a hose; or a saddle shape. Which one fits depends on bearing positions (see the attachment bay and axle layout section).
+- **Drain order and stability:** if the upper tank gravity-feeds the lower one and the pump draws from the lower, the upper empties first and the centre of mass drops as the tank empties. If the upper and lower are drawn the other way round, the centre of mass stays higher for longer. Decide the order; it also sets which tank's level is the main level signal.
+- Also TBD: tank volumes (the split of the 100 L), vent or air path as the bladder empties, filling and draining points, chemical compatibility and UV for the membrane, filter and strainer, pump suction at the lowest point, level sensor (a health-frame channel), mixing (a bladder tank is hard to agitate), cleaning and flushing.
+
+Boom and nozzles:
+- The boom sits underneath and extends to the sides; its width must clear the wheels, the drawbars and the cable hitch swing, and it has to keep nozzle height above the ground within the frame ground clearance.
+- **Individual sprayer widths to investigate.** Ideal fan width on the ground = 2 x height x tan(fan angle / 2); real patterns taper at the edges and overlap, so this is only a first guide:
+
+| Nozzle height | 40 deg fan | 80 deg fan | 110 deg fan |
+|---|---|---|---|
+| 0.2 m | 0.15 m | 0.34 m | 0.57 m |
+| 0.3 m | 0.22 m | 0.50 m | 0.86 m |
+| 0.5 m | 0.36 m | 0.84 m | 1.43 m |
+
+  The nozzle spacing and fan width set the smallest weed patch you can treat, how much off-target spray falls on the ground beside it, and the number of nozzles and valves. Narrow fans and tight spacing give precision at the cost of more nozzles, valves and cameras.
+- **Individual nozzle controls:** one valve per nozzle (or per small group) so each can switch on and off. Valve type and response time TBD.
+- **Spot spraying:** cameras find weeds and switch the nozzles under them. Open questions: one camera per boom section or per nozzle group, or a wide camera over several; green-on-brown (weeds on bare soil) or green-on-green (weeds among grass or crop) detection, which is much harder; lighting (shade, sun, night), and a hood. This is separate from the AprilTag camera and is TBD.
+- **Timing:** nozzle switching lead distance = speed x (image processing time + valve delay + droplet flight time). At 1.22 m/s every 100 ms of delay is 122 mm. The camera must look ahead of the nozzle by at least that distance.
+- **Switching rate:** to treat patches with a spatial resolution d along the track the nozzles must update at about v / d: 12 Hz at 100 mm, 24 Hz at 50 mm, 49 Hz at 25 mm (at 1.22 m/s).
+
+Control and CAN:
+- Keep the real-time nozzle switching local to a sprayer controller (camera to nozzle valves) rather than going over the chassis CAN bus. The bus carries enable and mode, spot or broadcast, flow or pressure setpoint, tank level, pump status, faults and the e-stop.
+- The attachment frame placeholder of 10 Hz is therefore adequate for status and settings. If per-nozzle commands were sent over CAN instead, 50 Hz at about 52 us per 8 byte frame is about 1.6 percent of the bus across 6 chassis, which would still fit; the 8 bytes carry a 64 nozzle mask. Decision needed.
+- The e-stop must close the valves and stop the pump on the 0x00x broadcast.
+
+Sim:
+- The tank model (`water_liters_per_trailer`, `slosh_mass_fraction`, `slosh_pendulum_len_m`, roll and pitch stiffness and damping) describes a free-surface tank. A membrane tank with a splash plate has much less slosh, but the water mass and its height still matter. Set the 100 L split into two masses at two heights; the `battery_z_m` and `slosh_pivot_z_m` parameters exist for heights. The slosh values for a bladder and plate are TBD; measure or bound them rather than reuse the free-surface values.
+
+TBD: tank volumes and shapes, boom width and height, nozzle type, count, spacing and fan angle, valve type, pump, camera count and type, detection method, plumbing, level sensing, mixing, and the sprayer controller.
 
 ## 13. WiFi and GPS mounts (gateway chassis only)
 

@@ -145,6 +145,25 @@
        outer = F (s + a) / s, inner = F a / s. See docs/assembly_spec_list.md. -->
   <attachment_bay>
     <position status="design" src="user, 2026-12-09">below the frame, fitted around the axles</position>
+    <!-- Spray attachment concept (user, 2026-12-09). Details and open questions: docs/assembly_spec_list.md section 13b. -->
+    <sprayer>
+      <tank_total_volume unit="l" status="design" src="user, 2026-12-09: 100 l is too big to do in one piece below (sim uses 120 l)">100</tank_total_volume>
+      <tank_count status="design" src="user, 2026-12-09">2</tank_count>
+      <tank_positions status="design" src="user, 2026-12-09">one above the frame, one below</tank_positions>
+      <tank_type status="design" src="user, 2026-12-09">membrane (bladder) with a plate to reduce splash</tank_type>
+      <tank_split unit="l" status="tbd"/>
+      <drain_order status="tbd"/>
+      <boom_position status="design" src="user, 2026-12-09">underneath and out to the sides</boom_position>
+      <boom_width unit="m" status="tbd"/>
+      <nozzle_count status="tbd"/>
+      <nozzle_spacing unit="m" status="tbd"/>
+      <nozzle_fan_angle unit="deg" status="tbd"/>
+      <nozzle_height unit="m" status="tbd"/>
+      <individual_nozzle_control status="design" src="user, 2026-12-09: to investigate">one valve per nozzle or group</individual_nozzle_control>
+      <valve status="tbd"/>
+      <spot_spray_cameras status="tbd" src="user, 2026-12-09: individual controls, cameras for spot spraying weeds"/>
+      <pump status="tbd"/>
+    </sprayer>
     <envelope_length unit="m" status="tbd"/>
     <envelope_width unit="m" status="tbd"/>
     <envelope_height unit="m" status="tbd"/>
@@ -158,6 +177,17 @@
     <bearing_spacing unit="m" status="tbd"/>
     <wheel_overhang unit="m" status="tbd"/>
   </attachment_bay>
+
+  <!-- ===== Main chassis layout: modules per chassis ===== -->
+  <chassis_layout>
+    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment. The earlier note was 3 x 18 V,
+         4 sets (12 voltage channels): resolve which is right. -->
+    <battery_packs status="design" src="user, 2026-12-09 (conflicts with 4 sets of 3 x 18 V; to resolve)">3</battery_packs>
+    <motors status="design" src="user, 2026-12-09">left and right, one per wheel</motors>
+    <electronics status="design" src="user, 2026-12-09">junction box with PCBs</electronics>
+    <attachment status="design" src="user, 2026-12-09">below and above the frame</attachment>
+    <module_positions status="tbd"/>
+  </chassis_layout>
 
   <!-- ===== Drawbar: a tube that yaws on a vertical pivot at the trailer edge, with a linear actuator inside. ===== -->
   <drawbar>

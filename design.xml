@@ -192,13 +192,21 @@
          Motor drives and electronics must accept that. Above 60 V is over a common touch-safe limit in IEC standards (check
          the limit that applies where it is used). -->
     <battery_pack_voltage_full_charge unit="V" status="assumed">63</battery_pack_voltage_full_charge>
-    <!-- Power architecture (user, 2026-12-09): the three 54 V packs have isolated positives and a common ground. One is the
-         instrument pack, and it also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse.
-         The other two are taken to be the left and right motor packs (inferred, to confirm). -->
+    <!-- Power architecture (user, 2026-12-09): the three 54 V packs have isolated positives. One is the instrument pack, and it
+         also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse. The other two are the left
+         and right motor packs, used only for the motors (confirmed 2026-12-09).
+         Grounds: the "common ground" was an assumption, withdrawn. The user recalls an earlier discussion of three grounds
+         (chassis, motor, signal); I cannot find that discussion in this conversation or the project docs, so the three-ground
+         scheme below is recorded from the user's recollection and its tie points are TBD. -->
     <power>
       <pack_positives status="design" src="user, 2026-12-09">isolated from each other</pack_positives>
-      <ground status="design" src="user, 2026-12-09">common to all three packs</ground>
-      <pack_roles status="assumed" src="inferred from left motor, right motor, instrument">left motor, right motor, instrument</pack_roles>
+      <grounds status="design" src="user, 2026-12-09 recollection: chassis, motor, signal">
+        <chassis_ground status="design">frame; bonded at one defined point, not used as a return conductor (suggested)</chassis_ground>
+        <motor_ground status="design">return of the two motor packs, local to each chassis</motor_ground>
+        <signal_ground status="design">return of the instrument pack, electronics, sensors and CAN; the only ground that crosses between chassis (suggested)</signal_ground>
+        <tie_points status="tbd"/>
+      </grounds>
+      <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors">left motor, right motor, instrument</pack_roles>
       <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>
       <!-- Open: how the chassis instrument rails join (diode or ideal-diode OR-ing vs plain paralleling), per-chassis fuse in the
            link, current rating through the drawbar joints, inrush and hot-plug at 54 V, ground-return path and noise. -->
@@ -445,7 +453,7 @@
       <method status="design" src="docs/can_fd_comms.md">daisy-chain enumeration on an ENUM wire</method>
       <fallback status="design">3-bit DIP strap; fault on 0x00x if IDs duplicate or chain length disagrees</fallback>
       <termination status="design">120 ohm switched by firmware on the two end chassis only</termination>
-      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, instrument +54 V (emergency supply, user 2026-12-09), ground</drawbar_connector>
+      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, instrument +54 V (emergency supply, user 2026-12-09), signal ground</drawbar_connector>
     </node_id>
 
     <!-- Fixed by hardware, not by train position. Same firmware: both roles are config options (boot detect or

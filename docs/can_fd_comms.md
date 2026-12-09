@@ -134,7 +134,7 @@ Back it with a 3-bit DIP strap as a fallback/override, and a check: if two nodes
 Wiring consequences:
 
 - Bus termination: only the two end chassis should be terminated. Make termination switchable by firmware (a node with no ENUM-in or no ENUM-out neighbour enables its 120 ohm). Changing the train length then needs no hardware change.
-- Drawbar connector carries CAN_H, CAN_L, ENUM, the instrument pack's 54 V positive (the emergency inter-chassis supply, 2026-12-09) and the common ground. Health frame spare slots should carry fuse blown flags and whether the inter-chassis feed is present. A shared ground needs care with the CAN reference and motor return currents (see the assembly spec list, section 11). Keep stub lengths short and use a daisy-chain, not a star, at 5 Mbit/s.
+- Drawbar connector carries CAN_H, CAN_L, ENUM, the instrument pack's 54 V positive (the emergency inter-chassis supply, 2026-12-09) and the signal ground (separate motor and chassis grounds do not cross between chassis). Health frame spare slots should carry fuse blown flags and whether the inter-chassis feed is present. Ground scheme: see the assembly spec list, section 11. Keep stub lengths short and use a daisy-chain, not a star, at 5 Mbit/s.
 - Re-enumerate on any connector disconnect (ENUM-in drops) and stop the train if it fails.
 
 ## Open items / to verify

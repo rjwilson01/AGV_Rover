@@ -1,0 +1,74 @@
+# Hitch concept B: no cables, yaw drives plus a pitch brace
+
+Proposed by the user 2026-12-10. This is my reading of it, an evaluation, and a list of what to confirm. Nothing is modelled or built, and `design.xml` keeps the four-cable design until you decide.
+
+## My reading (please check)
+
+Between a front chassis (leader) and the chassis behind it (follower), with the four cables removed:
+
+```
+ leader chassis ---[yaw pivot, driven]---[ leader's rear bar ]---(pitch joint)---[ follower's front bar ]---[yaw pivot, driven + roll freedom]--- follower chassis
+                                              |                                       (rolls about its own axis)
+                              variable-length brace (pitch actuator), attached to the bar by a sliding ring
+```
+
+- Leader's rear bar: yaw is controlled (driven pivot on the leader chassis). It has a pitch joint, and a variable-length brace controls the pitch. The bar is telescoping and the brace attaches through a sliding ring, so the bar can change length without the brace getting in the way.
+- Follower's front bar: yaw is controlled (driven pivot on the follower chassis). Pitch is fixed. It can rotate about its own long axis, which is how roll is accommodated.
+- The two bars meet at the joint on the leader's bar, through the pitch joint.
+
+To confirm: (1) the only joint between the two bars is the pitch hinge (no yaw or roll between them); (2) the brace runs from the leader chassis to the leader's bar; (3) where the sliding ring rides (on the outer tube or the moving tube); (4) the follower's bar length is also controlled, or only the leader's.
+
+## Why it can work
+
+A two-wheeled chassis is held in roll by its wheels on the ground, so the hitch should let it roll freely. Pitch it cannot hold itself (it would tip about its axle), so the hitch must hold pitch. Yaw is the controlled steering. So controlled yaw, held pitch and free roll is the right set. The earlier cable design held all of them with four cables.
+
+## The roll, yaw and pitch coupling you described
+
+The follower's bar rolls about its own axis, which is yawed by an angle psi from the follower chassis axis. A roll about that axis acts on the chassis as a roll of rho x cos(psi) plus a pitch of rho x sin(psi). To give the chassis the roll phi the ground demands, the bar must roll by rho, where sin(rho) = sin(phi) / cos(psi). That also tilts the chassis in pitch by asin(tan(psi) x sin(phi)), and the brace must change the pitch by that much to hold pitch. This is the effect you described, worked out (my calculation, first principles, not checked against a model):
+
+| Hitch yaw psi | Chassis roll 5 deg: bar roll needed, brace pitch change | Chassis roll 10 deg: bar roll needed, brace pitch change |
+|---|---|---|
+| 0 | 5.0, 0.0 deg | 10.0, 0.0 deg |
+| 20 | 5.3, 1.8 | 10.6, 3.6 |
+| 40 | 6.5, 4.2 | 13.1, 8.4 |
+| 60 | 10.0, 8.7 | 20.3, 17.5 |
+| 70 | 14.8, 13.9 | 30.5, 28.5 |
+| 75 | 19.7, 19.0 | 42.1, 40.4 |
+| 80 | 30.1, 29.6 | not possible |
+| 85 | not possible | not possible |
+
+Consequences:
+- Roll freedom needs cos(psi) larger than sin(roll). A 5 degree roll is impossible near 85 degrees of yaw, and 10 degrees fails past 80 degrees. At 90 degrees of yaw the bar axis is across the chassis and rolling about it is a pure pitch, so there is no roll freedom left.
+- The brace has to keep up. A rough stroke: brace length change is about the lever arm times the pitch change. For a 0.3 m lever, 8.7 deg of pitch (40 to 60 deg yaw, 5 deg of roll) is about 46 mm, and 15 deg is about 79 mm. The lever arm is TBD, so these are only examples.
+- So either the yaw range for hitches on rough ground is limited (the planner already uses +40 to 50 deg allowed hitch yaw, where the coupling is small: under 5 degrees of pitch for 5 degrees of roll), or the roll joint is moved so the coupling goes, for example a second roll freedom at the leader end. Tight U-turns on rough ground are where it matters.
+
+## What it removes and adds
+
+Removes (if adopted): the four cables per hitch, the drum, drum motor and brake per cable, the fairlead pivots, redirect pulleys, in-cable strain gauges, the shock absorber, the cable error review (`docs/sim_review_cable_error.md`) and the drum decisions in the spec list section 8. The cable drum motors leave the secondary pack's load.
+
+Adds: the brace and its actuator (with a position or load sensor), the sliding ring, a roll bearing on the follower's bar (with an angle sensor), a pitch hinge.
+
+Keeps: the two bar yaw drives (sector gear, 10:1 planetary), the telescoping length actuator, the AprilTag camera (now mostly a cross-check; fewer unmeasured angles), bonding cable.
+
+## Points to settle (mine, general)
+
+1. **Compression and reverse.** The cables kept the hitch in tension. Without them the bars alone carry compression, which means column buckling of the telescoping bar and the length actuator, and the jackknife instability noted earlier (critical force about the lateral stiffness divided by the length). A reverse or braking push needs the yaw drives to hold the bars straight. Needs a stability check before committing.
+2. **Pitch stiffness.** The brace is one strut carrying the pitch moment (tongue weight, acceleration and braking). The earlier note says a short pivot bearing span multiplies a tip load 8 to 15 times. Check the brace attachment geometry, the bar's bending (a brace pushing sideways on a telescoping tube loads its bushes), and the clearance sag.
+3. **Sliding ring.** A ring that slides along a loaded bar has friction proportional to the brace force; the length actuator must overcome it. It can bind or stick under side load, so a roller ring or a linear bearing is safer than a plain ring.
+4. **Yaw loads.** With the cables gone the two yaw drives take all the lateral hitch force. Their stiffness, backlash and holding torque (about 128 N.m at the bar) must be checked against that load. Two drives in series add backlash.
+5. **Power loss and e-stop.** What holds yaw and pitch with the power off? A self-locking brace screw and brakes on the yaw drives are the options. The brace holding pitch on power loss is a safety item.
+6. **Sensing.** Yaw: the two pivot angle sensors. Pitch: the brace length (check the geometry) or a pitch angle sensor. Roll: a new angle sensor on the bar roll bearing. Length: the telescoping sensor. Add a load cell in the brace and in the length actuator, because the strain gauges go.
+7. **Control.** The old controller computed cable lengths from the measured bar yaws. The new one commands yaw directly, holds brace length for pitch with a roll feedforward from the table above, and keeps the length. The planner's hitch angle limits (about +40 to 50 deg) still apply. Whether the brace pitch is open loop (roll sensed) or closed loop on the chassis pitch (IMU) is TBD.
+8. **Simulator.** The tendon cables and their actuators go. A new hitch model is needed with the roll hinge, pitch hinge, the brace and the ring, then tests: roll with yaw coupling, rough ground, braking, and compression or reverse.
+
+## Proposed changes to the CAN and electrical design if adopted (not applied)
+
+- Kinematics frame: replace the four cable strain channels with brace length, brace load, bar roll angle and length actuator load (4 to 5 channels).
+- Secondary pack: drops the cable drum motors, adds the brace actuators.
+- Spare health slots absorb any extra current or temperature channels.
+
+## Questions for you
+
+- Is my reading of the layout right (the diagram above)?
+- Would you accept a limit on yaw where roll is needed, or do you want the roll freedom to hold at the largest yaw (which needs a different roll joint)?
+- Is reverse driving, or pushing the train, needed (it changes how hard the compression issue is)?

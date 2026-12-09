@@ -531,6 +531,23 @@
     <frame_material status="tbd"/>
   </alignment_targets>
 
+  <!-- ===== Hitch concept B (proposed 2026-12-10, not adopted): no cables ===== -->
+  <!-- Both bars have driven yaw. The follower's front bar can roll about its own axis and has fixed pitch. The leader's rear bar has
+       a pitch joint controlled by a variable-length brace with a sliding ring on the telescoping bar. Roll with non-zero yaw needs a
+       brace pitch change of asin(tan(yaw) x sin(roll)). The four-cable design above stays in force until the user decides.
+       See docs/hitch_brace_concept.md. -->
+  <hitch_concept_b status="proposed" src="user, 2026-12-10">
+    <cables status="proposed">removed</cables>
+    <leader_rear_bar status="proposed">driven yaw; pitch joint controlled by a variable-length brace; sliding ring on the telescoping bar</leader_rear_bar>
+    <follower_front_bar status="proposed">driven yaw; pitch fixed; free roll about its own axis</follower_front_bar>
+    <brace_lever_arm unit="m" status="tbd"/>
+    <brace_stroke unit="m" status="tbd"/>
+    <brace_actuator status="tbd"/>
+    <roll_sensor status="tbd"/>
+    <brace_load_cell status="tbd"/>
+    <yaw_limit_for_roll unit="deg" status="tbd"/>
+  </hitch_concept_b>
+
   <!-- ===== Simulator notes ===== -->
   <sim>
     <reverse_wheel_sign_fixed status="design" src="handoff_2026-11-22">true</reverse_wheel_sign_fixed>

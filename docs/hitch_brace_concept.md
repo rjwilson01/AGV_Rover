@@ -39,6 +39,19 @@ The follower's bar rolls about its own axis, which is yawed by an angle psi from
 | 80 | 30.1, 29.6 | not possible |
 | 85 | not possible | not possible |
 
+**Correction after modelling (2026-12-11).** I checked the table above against the FreeCAD macro's kinematics (`Subdesigns/hitch_brace/hitch_brace.fcmacro`, solved in plain Python, not yet run in FreeCAD). The "brace pitch change" column above is only the pitch the chassis picks up if the brace is left alone (rolling the bar by asin(sin(phi)/cos(psi)) with the brace fixed). It matches the macro for that case (40 deg yaw, 5 deg roll: 4.2 deg; 10 deg roll: 8.4 deg). It is not the brace movement needed to hold the chassis level, because the bar's own pitch also tilts the chassis through the yaw angles. The macro solves the full chain so that the follower chassis gets the demanded roll and zero pitch in the world frame (the formula sin(pitch) = sin(theta)/cos(psi) - tan(psi) x sin(phi) was verified against the frame composition to rounding). Results, with psi the follower-end yaw, all in degrees, treat as the working numbers:
+
+| Hitch yaw psi | Roll 5: bar roll, brace pitch change | Roll 10: bar roll, brace pitch change | Brace force multiplier 1/cos(psi) |
+|---|---|---|---|
+| 0 | 5.0, 0.0 | 10.0, 0.0 | 1.0 |
+| 20 | 4.7, 1.7 | 9.4, 3.4 | 1.06 |
+| 40 | 3.8, 3.2 | 7.7, 6.4 | 1.31 |
+| 60 | 2.5, 4.3 | 5.0, 8.7 | 2.0 |
+| 75 | 1.3, 4.8 | 2.6, 9.7 | 3.9 |
+| 85 | 0.4, 5.0 | 0.9, 10.0 | 11.5 |
+
+So with the full chain the brace pitch change is smaller than the first estimate, and the bar roll shrinks as yaw grows (the sign convention is that the bar roll is opposite to the chassis roll; magnitudes shown). The roll freedom limit near 85 to 90 degrees still stands: the bar roll goes to zero and the brace takes all of the tilt. I have not found the cause of the first table's different bar roll column; the macro definition is the one I would trust, but please check it against the model in FreeCAD.
+
 Consequences:
 - Roll freedom needs cos(psi) larger than sin(roll). A 5 degree roll is impossible near 85 degrees of yaw, and 10 degrees fails past 80 degrees. At 90 degrees of yaw the bar axis is across the chassis and rolling about it is a pure pitch, so there is no roll freedom left.
 - The brace has to keep up. A rough stroke: brace length change is about the lever arm times the pitch change. For a 0.3 m lever, 8.7 deg of pitch (40 to 60 deg yaw, 5 deg of roll) is about 46 mm, and 15 deg is about 79 mm. The lever arm is TBD, so these are only examples.
@@ -107,3 +120,11 @@ With this hitch the train is no longer a mirror image: each chassis has a front 
 - Would you accept a limit on yaw where roll is needed, or do you want the roll freedom to hold at the largest yaw (which needs a different roll joint)?
 - Recovery default: "ask for help" or "lead swap and retrace" as the default after abandoning a push?
 - Do you want cameras and tag prisms at both ends of every chassis so the sensing works in either direction?
+
+## Pitch hinge location and FreeCAD model (2026-12-11)
+
+Your answer: the pitch joint c1rdbp is at the root of c1rdb, on c1 above the yaw pivot. The brace c1bb runs from c1 to a ring on c1rdb and sets the elevation of the bar. c2fdb joins at the tip of c1rdb; I assumed that tip coupling is rigid (confirm). That gives five relative freedoms: c1rdby, c1rdbp, c2fdby, c2fdbo, and the c1bb length.
+
+Model: `Subdesigns/hitch_brace/hitch_brace.fcmacro` builds c1, c2, c1rdb, c2fdb, the coupling, the pivots, c1bb_mast, c1bb and c1bb_ring from editable parameters at the top (hitch yaw, roll, bar length, chassis size, brace mount). It has not been run in FreeCAD (not installed here); only the maths block was tested.
+
+Brace results from the maths block (mast on the bar's yaw axis, height 400 mm, ring 450 mm along the bar): brace length 675 mm at -15 deg pitch, 602 mm at 0, 519 mm at +15 deg, so about 156 mm of stroke for +/-15 deg. With a top mount fixed on the chassis 150 mm off the yaw axis, the length changes with yaw alone (721 mm at 0, 639 mm at 80 deg yaw) and the brace is out of plane by 4 to 13 deg, so the side load on the yaw drive is brace force x 0.07 to 0.23. This agrees with your point: a linear bearing only works if the brace top rotates with the bar on the yaw axis.

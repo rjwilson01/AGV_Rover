@@ -128,3 +128,9 @@ Your answer: the pitch joint c1rdbp is at the root of c1rdb, on c1 above the yaw
 Model: `Subdesigns/hitch_brace/hitch_brace.fcmacro` builds c1, c2, c1rdb, c2fdb, the coupling, the pivots, c1bb_mast, c1bb and c1bb_ring from editable parameters at the top (hitch yaw, roll, bar length, chassis size, brace mount). It has not been run in FreeCAD (not installed here); only the maths block was tested.
 
 Brace results from the maths block (mast on the bar's yaw axis, height 400 mm, ring 450 mm along the bar): brace length 675 mm at -15 deg pitch, 602 mm at 0, 519 mm at +15 deg, so about 156 mm of stroke for +/-15 deg. With a top mount fixed on the chassis 150 mm off the yaw axis, the length changes with yaw alone (721 mm at 0, 639 mm at 80 deg yaw) and the brace is out of plane by 4 to 13 deg, so the side load on the yaw drive is brace force x 0.07 to 0.23. This agrees with your point: a linear bearing only works if the brace top rotates with the bar on the yaw axis.
+
+## Decisions confirmed 2026-12-11
+
+- Tip coupling c1rdb to c2fdb is rigid. c1bb acts on both at its point of action when c1rdb is fully retracted, and its mount is high on c1.
+- Letters and nomenclature as I read them are right.
+- Recovery ladder (it got stuck going forward, so try the low levels first): 1) lower-level recovery while pulling forward: wheel slip, motor over-strain, others tba; 2) lead swap and retrace; 3) ask for help. Limited push recovery stays a separate, very limited option. Recorded in `design.xml` under `stuck_forward_ladder`.

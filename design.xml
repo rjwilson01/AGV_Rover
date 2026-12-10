@@ -544,6 +544,9 @@
     <cables status="proposed">removed</cables>
     <leader_rear_bar status="proposed">driven yaw; pitch joint controlled by a variable-length brace; sliding ring on the telescoping bar</leader_rear_bar>
     <follower_front_bar status="proposed">driven yaw; pitch fixed; free roll about its own axis</follower_front_bar>
+    <tip_coupling status="design" src="user, 2026-12-11">c1rdb and c2fdb are rigidly fixed together at the tip; c1bb acts on both</tip_coupling>
+    <pitch_hinge status="design" src="user, 2026-12-10">c1rdbp at the root of c1rdb, on c1 above the yaw pivot</pitch_hinge>
+    <brace_mount status="design" src="user, 2026-12-11">c1bb mount point high on c1; acts at the c1rdb ring (c1rdb fully retracted: the point of action is at the rigid c1rdb/c2fdb joint)</brace_mount>
     <brace_lever_arm unit="m" status="tbd"/>
     <brace_stroke unit="m" status="tbd"/>
     <brace_actuator status="tbd"/>
@@ -565,7 +568,13 @@
     <push_distance_limit unit="m" status="tbd"/>
     <push_compression_limit unit="N" status="tbd"/>
     <push_time_limit unit="s" status="tbd"/>
-    <abandon_default status="tbd" src="user, 2026-12-10: abandon and either reverse or ask for help as default">ask for help (suggested)</abandon_default>
+    <abandon_default status="design" src="user, 2026-12-11: lead swap, with further fallback to ask for help">lead swap and retrace; if that fails, ask for help</abandon_default>
+    <stuck_forward_ladder status="design" src="user, 2026-12-11: it got stuck forward, so try lower-level recovery before giving up">
+      <level n="1">lower-level recovery while still pulling forward: wheel slip (reduce torque/traction control), motor over-strain (current limit, back off and retry); other causes tba</level>
+      <level n="2">lead swap and retrace the path, pulling</level>
+      <level n="3">ask for help (stop, hold, alert base via the gateway)</level>
+      <level n="4" status="tbd">limited push recovery (see push limits)</level>
+    </stuck_forward_ladder>
     <direction_flag_in_can status="tbd"/>
     <gps_chassis_not_lead_after_swap status="design">lead position from the GPS chassis plus the chain measurements</gps_chassis_not_lead_after_swap>
   </operating_modes>

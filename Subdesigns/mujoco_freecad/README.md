@@ -28,6 +28,9 @@ sa2 = p5 p6 p7 p8 (one rotating body). sa3 = sa2 + 2 x p9 + 2 x p10 (one per sid
 - Hitch ball joints here have a 40 degree limit and no pitch lock (the real hitch fixes pitch). With `--gravity` the train will not stand on its own, so use the zero-gravity default for the link test.
 - Next: map the real hitch concept B joints (yaw, pitch, brace) into the same scheme.
 
+## Parts catalogue
+See `PARTS.md` (P1 to P10, SA1 to SA4). `make parts` writes one .FCStd per part and sub-assembly, and a copy of the README, to the `parts` folder of the OneDrive mirror.
+
 ## Where files go
 `agv_paths.py` keeps binaries out of git. `freecad_build_train.fcmacro` saves `train3.FCStd` to the OneDrive mirror of this folder:
 `<OneDrive>\Documents\` + this folder's path below `<USERPROFILE>\LocalDocuments`

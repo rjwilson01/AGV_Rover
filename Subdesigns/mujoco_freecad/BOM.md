@@ -25,6 +25,12 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X7 | Motor | 6 | buy | TBD | not modelled |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | make | TBD | not modelled |
 | X9 | Motor shaft bearing / pillow block (on the slotted plate) | 6 | buy | TBD | not modelled |
+| X10 | Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected) | 48 | buy | TBD | not modelled |
+| X11 | Nut for UCF205 bolt (or tap the plate instead) | 48 | buy | TBD | not modelled |
+| X12 | Lock washer for UCF205 bolt | 48 | buy | TBD | not modelled |
+| X13 | M8 bolt, drop plate to 4080 rail | 24 | buy | TBD | not modelled |
+| X14 | M8 T-nut for 4080 slot | 24 | buy | TBD | not modelled |
+| X15 | M8 lock/spring washer | 24 | buy | TBD | not modelled |
 
 ## Manufacture list (make, and bought stock that needs machining)
 
@@ -59,5 +65,11 @@ Stock items are ordered as stock, not as the cut parts, so the order quantity ca
 | X6 | each | 6 | 6 | TBD |  |
 | X7 | each | 6 | 6 | TBD |  |
 | X9 | each | 6 | 6 | TBD |  |
+| X10 | each | 48 | 48 | TBD |  |
+| X11 | each | 48 | 48 | TBD |  |
+| X12 | each | 48 | 48 | TBD |  |
+| X13 | each | 24 | 24 | TBD |  |
+| X14 | each | 24 | 24 | TBD |  |
+| X15 | each | 24 | 24 | TBD |  |
 
 UCF205: one unit per P10 (P9 comes with it), so 12 units.

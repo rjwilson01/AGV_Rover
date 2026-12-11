@@ -21,32 +21,51 @@ import fc_shapes
 from fc_shapes import make_shape, V
 
 
-def make_doc():
-    doc = App.newDocument("train%d" % N_CHASSIS)
+def ensure(o, ptype, name, group, value):
+    if name not in o.PropertiesList:
+        o.addProperty(ptype, name, group)
+    setattr(o, name, value)
+
+
+def make_doc(path):
+    """Open the saved train document if it exists and update it IN PLACE, so hand-made work survives.
+    Generated objects (property Generated = True) are rebuilt or removed; any other object is left alone."""
+    import re as _re
+    if os.path.exists(path):
+        doc = App.openDocument(path)
+    else:
+        doc = App.newDocument("train%d" % N_CHASSIS)
     spec = train_spec.build(N_CHASSIS)
-    groups = {}
+    names = set(p["name"] for p in spec["parts"])
     for p in spec["parts"]:
         g = p["group"]
-        if g not in groups:
-            groups[g] = doc.addObject("App::DocumentObjectGroup", "G_" + g)
-            groups[g].Label = g
-        o = doc.addObject("Part::Feature", p["name"])
-        o.Label = p["name"]
+        grp = doc.getObject("G_" + g)
+        if grp is None:
+            grp = doc.addObject("App::DocumentObjectGroup", "G_" + g)
+            grp.Label = g
+        o = doc.getObject(p["name"])
+        if o is None:
+            o = doc.addObject("Part::Feature", p["name"])
+            o.Label = p["name"]
         o.Shape = make_shape(p)
-        o.addProperty("App::PropertyString", "MjBody", "Mujoco").MjBody = p["body"]
-        import re as _re
-        _m = _re.search(r"_p(\d+)", p["name"])
-        o.addProperty("App::PropertyString", "PartId", "BOM").PartId = ("P" + _m.group(1)) if _m else ""
-        o.addProperty("App::PropertyPlacement", "MjBodyPlacement0", "Mujoco")
-        bp = spec["bodies"][p["body"]]["pos"]
-        o.MjBodyPlacement0 = App.Placement(V(*bp), App.Rotation())
-        groups[g].addObject(o)
+        o.Placement = App.Placement()            # shapes are built in world coordinates at the build pose
+        m = _re.search(r"_p(\d+)", p["name"])
+        ensure(o, "App::PropertyBool", "Generated", "Mujoco", True)
+        ensure(o, "App::PropertyString", "MjBody", "Mujoco", p["body"])
+        ensure(o, "App::PropertyString", "PartId", "BOM", ("P" + m.group(1)) if m else "")
+        ensure(o, "App::PropertyPlacement", "MjBodyPlacement0", "Mujoco", App.Placement(V(*spec["bodies"][p["body"]]["pos"]), App.Rotation()))
+        ensure(o, "App::PropertyPlacement", "MjBuildPlacement", "Mujoco", App.Placement())
+        if o not in grp.Group:
+            grp.addObject(o)
+    for o in list(doc.Objects):                  # generated objects no longer in the spec
+        if "Generated" in o.PropertiesList and o.Generated and o.Name not in names:
+            doc.removeObject(o.Name)
     doc.recompute()
     return doc
 
 
-doc = make_doc()
 FCSTD = agv_paths.binary_path("train%d.FCStd" % N_CHASSIS, SPEC_DIR)
+doc = make_doc(FCSTD)
 doc.saveAs(FCSTD)          # build pose is saved before any animation moves the parts
 App.Console.PrintMessage("saved %s\n" % FCSTD)
 try:

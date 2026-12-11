@@ -23,6 +23,8 @@ else:
     objs = {}     # body -> list of (object, build placement)
     for o in doc.Objects:
         if hasattr(o, "MjBody") and hasattr(o, "MjBodyPlacement0"):
+            if "MjBuildPlacement" in o.PropertiesList:      # the placement it has in the build pose, even if the file was saved mid-animation
+                o.Placement = App.Placement(o.MjBuildPlacement)
             objs.setdefault(o.MjBody, []).append((o, App.Placement(o.Placement), App.Placement(o.MjBodyPlacement0)))
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", PORT))

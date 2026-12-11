@@ -15,14 +15,11 @@ assert len(names) == len(set(names)), "object names must be unique"
 assert all(p["body"] in sp["bodies"] for p in sp["parts"])
 for b in sp["bodies"]:
     assert any(p["body"] == b for p in sp["parts"]) or True
-# hitch geometry: the second ball of each hitch coincides with the c_j joint pivot
+# the ball sits half way between the chassis centres and is the joint pivot of c_j
 for i in range(1, S.N_CHASSIS):
-    h = sp["bodies"][f"h{i}{i+1}"]["pos"][0]
-    cj = sp["bodies"][f"c{i+1}"]["pos"][0]
-    pivot_world = cj - S.BALL_OFF
-    ball_b = [p for p in sp["parts"] if p["name"] == f"h{i}{i+1}_p1_b"][0]["center"][0]
-    assert abs(pivot_world - ball_b) < 1e-9
-    assert abs(sp["bodies"][f"c{i}"]["pos"][0] + S.BALL_OFF - h) < 1e-9
+    ball = [p for p in sp["parts"] if p["name"] == f"h{i}{i+1}_p1"][0]["center"][0]
+    assert abs(ball - (sp["bodies"][f"c{i+1}"]["pos"][0] - S.BALL_OFF)) < 1e-9
+    assert abs(ball - (sp["bodies"][f"c{i}"]["pos"][0] + S.BALL_OFF)) < 1e-9
 # the receiver's placement math, with numpy: a body yawed 90 deg about z at the world origin
 b0 = np.array([100.0, 0, 0]); p_obj = np.array([150.0, 0, 0])      # object 50 mm ahead of the body origin
 Rb = quat_mat(np.cos(np.pi/4), 0, 0, np.sin(np.pi/4)); tb = np.array([0.0, 500.0, 0])

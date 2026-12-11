@@ -63,7 +63,24 @@ FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
 SIM_SCRIPT := .\Subdesigns\mujoco_freecad\simulate.py
 SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
 
+
+train:gen_mjcf.py 
+
 animate:
-	cmd /c start "" "$(FREECAD)" "$(SIM_SCRIPT)"
-	timeout /t 4 /nobreak > nul
-	uv run "$(SENDER_SCRIPT)"
+FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
+SIM_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
+SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
+
+FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
+ANIMATE_PS1 := .\Subdesigns\mujoco_freecad\animate.ps1
+ANIMATE_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
+SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
+
+.PHONY: animate
+
+animate:
+	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)" \
+		-FreeCadPath "$(FREECAD)" \
+		-AnimateScript "$(ANIMATE_SCRIPT)" \
+		-SenderScript "$(SENDER_SCRIPT)"
+

@@ -1,0 +1,77 @@
+# FreeCAD macro: build the test train (sa4, sa1, sa4, sa1, sa4) from train_spec.py.
+# Every object gets properties MjBody (name of the MuJoCo body that moves it) and
+# MjBodyPlacement0 (that body's build-pose placement), so the receiver macro needs no other data.
+# UNTESTED in FreeCAD (not available where this was written).
+import os, sys
+import FreeCAD as App
+import Part
+
+SPEC_DIR = r"C:\path\to\AGV_Rover\Subdesigns\mujoco_freecad"   # <-- set to this folder
+N_CHASSIS = 3
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec
+importlib.reload(train_spec)
+V = App.Vector
+AX = {"x": V(1, 0, 0), "y": V(0, 1, 0), "z": V(0, 0, 1)}
+
+
+def cyl(center, axis, dia, length):
+    a = AX[axis]
+    return Part.makeCylinder(dia / 2.0, length, V(*center) - a * (length / 2.0), a)
+
+
+def make_shape(p):
+    k = p["kind"]
+    c = V(*p["center"])
+    if k == "box":
+        sx, sy, sz = p["size"]
+        sh = Part.makeBox(sx, sy, sz, c - V(sx / 2, sy / 2, sz / 2))
+    elif k == "cyl":
+        sh = cyl(p["center"], p["axis"], p["dia"], p["length"])
+    elif k == "tube":
+        sh = cyl(p["center"], p["axis"], p["od"], p["length"]).cut(cyl(p["center"], p["axis"], p["id"], p["length"] + 2))
+    elif k == "sphere":
+        sh = Part.makeSphere(p["dia"] / 2.0, c)
+    elif k == "cup":
+        shell = Part.makeSphere(p["ro"], c).cut(Part.makeSphere(p["ri"], c))
+        d = V(*p["keep"])
+        big = 4 * p["ro"]
+        half = Part.makeBox(big, big, big, c - V(big / 2, big / 2, big / 2) + d * (big / 2))   # half space on the kept side
+        sh = shell.common(half)
+    else:
+        raise ValueError(k)
+    for (pt, d, dia, depth) in p.get("holes", []):
+        dv = V(*d)
+        sh = sh.cut(Part.makeCylinder(dia / 2.0, depth, V(*pt) - dv * 0.5, dv))   # start 0.5 mm outside the face
+    return sh
+
+
+def make_doc():
+    doc = App.newDocument("train%d" % N_CHASSIS)
+    spec = train_spec.build(N_CHASSIS)
+    groups = {}
+    for p in spec["parts"]:
+        g = p["group"]
+        if g not in groups:
+            groups[g] = doc.addObject("App::DocumentObjectGroup", "G_" + g)
+            groups[g].Label = g
+        o = doc.addObject("Part::Feature", p["name"])
+        o.Label = p["name"]
+        o.Shape = make_shape(p)
+        o.addProperty("App::PropertyString", "MjBody", "Mujoco").MjBody = p["body"]
+        o.addProperty("App::PropertyPlacement", "MjBodyPlacement0", "Mujoco")
+        bp = spec["bodies"][p["body"]]["pos"]
+        o.MjBodyPlacement0 = App.Placement(V(*bp), App.Rotation())
+        groups[g].addObject(o)
+    doc.recompute()
+    return doc
+
+
+doc = make_doc()
+try:
+    import FreeCADGui
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+except Exception:
+    pass
+App.Console.PrintMessage("train built: %d objects\n" % len(doc.Objects))

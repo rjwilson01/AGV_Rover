@@ -1,0 +1,91 @@
+"""Generate the MuJoCo model of the test train from train_spec.py.
+usage: python gen_mjcf.py [n_chassis] [--gravity] > train.xml
+Default is zero gravity and no ground, a motion test for the FreeCAD link."""
+import sys
+import xml.etree.ElementTree as ET
+import train_spec as S
+
+M = 1e-3
+
+
+def fmt(v):
+    return " ".join(f"{x * M:.6g}" for x in v)
+
+
+def sub(a, b):
+    return [x - y for x, y in zip(a, b)]
+
+
+def geom_for(p, bpos, collide):
+    c = sub(p["center"] if "center" in p else (0, 0, 0), bpos)
+    k = p["kind"]
+    attrs = {"name": p["name"]}
+    if not collide:
+        attrs.update(contype="0", conaffinity="0")
+    if k == "box":
+        attrs.update(type="box", pos=fmt(c), size=fmt([s / 2 for s in p["size"]]))
+    elif k in ("cyl", "tube"):
+        d = p["dia"] if k == "cyl" else p["od"]
+        h = p["length"] / 2
+        ax = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[p["axis"]]
+        a = [c[i] - ax[i] * h for i in range(3)]
+        b = [c[i] + ax[i] * h for i in range(3)]
+        attrs.update(type="cylinder", fromto=f"{fmt(a)} {fmt(b)}", size=f"{d / 2 * M:.6g}")
+    elif k == "sphere":
+        attrs.update(type="sphere", pos=fmt(c), size=f"{p['dia'] / 2 * M:.6g}")
+    else:
+        return None   # cups: drawing only
+    return attrs
+
+
+def main(n=S.N_CHASSIS, gravity=False):
+    sp = S.build(n)
+    B = sp["bodies"]
+    kids = {}
+    for name in sp["order"]:
+        kids.setdefault(B[name]["parent"], []).append(name)
+    root = ET.Element("mujoco", model=f"train{n}")
+    ET.SubElement(root, "compiler", angle="degree", autolimits="true")
+    ET.SubElement(root, "option", timestep="0.002", gravity="0 0 -9.81" if gravity else "0 0 0")
+    wb = ET.SubElement(root, "worldbody")
+    if gravity:
+        ET.SubElement(wb, "geom", name="floor", type="plane", size="20 20 0.1")
+    by_body = {}
+    for p in sp["parts"]:
+        by_body.setdefault(p["body"], []).append(p)
+
+    def emit(parent_el, name, parent_pos):
+        b = B[name]
+        e = ET.SubElement(parent_el, "body", name=name, pos=fmt(sub(b["pos"], parent_pos)))
+        j = b["joint"]
+        if j == "free":
+            ET.SubElement(e, "freejoint", name=f"{name}_free")
+        elif j == "ball":
+            ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", range="0 40", damping="0.5")
+        elif j == "hitch_end":   # pivot at the ball at the front end of this chassis
+            ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", pos=fmt((-S.BALL_OFF, 0, 0)),
+                          range="0 40", damping="0.5")
+        elif j == "wheel":
+            ET.SubElement(e, "joint", name=f"{name}_spin", type="hinge", axis="0 1 0", damping="0.05", armature="0.01")
+        for p in by_body.get(name, []):
+            collide = gravity and (p["name"].endswith("_p4") or p["name"].endswith("_p6"))
+            g = geom_for(p, b["pos"], collide)
+            if g:
+                ET.SubElement(e, "geom", **g)
+        for ch in kids.get(name, []):
+            emit(e, ch, b["pos"])
+        return e
+
+    for top in kids.get(None, []):
+        emit(wb, top, [0, 0, 0])
+    act = ET.SubElement(root, "actuator")
+    for name in sp["order"]:
+        if B[name]["joint"] == "wheel":
+            ET.SubElement(act, "velocity", name=f"{name}_drive", joint=f"{name}_spin", kv="2")
+    ET.indent(root)
+    return ET.tostring(root, encoding="unicode")
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    print(main(int(args[0]) if args else S.N_CHASSIS, "--gravity" in sys.argv))

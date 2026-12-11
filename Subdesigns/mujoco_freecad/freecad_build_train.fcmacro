@@ -5,8 +5,7 @@
 import os, sys
 import FreeCAD as App
 import Part
-
-SPEC_DIR = r"C:\path\to\AGV_Rover\Subdesigns\mujoco_freecad"   # <-- set to this folder
+SPEC_DIR = r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"   
 N_CHASSIS = 3
 if os.path.isdir(SPEC_DIR):
     sys.path.insert(0, SPEC_DIR)

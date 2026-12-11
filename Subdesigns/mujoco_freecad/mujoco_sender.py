@@ -38,8 +38,8 @@ def main():
     wheel_rate = abs(a.v) / 0.15 * (1 if a.v < 0 else -1)
     viewer = None
     if a.viewer:
-        import mujoco.viewer
-        viewer = mujoco.viewer.launch_passive(model, data)
+        from mujoco import viewer as mjviewer
+        viewer = mjviewer.launch_passive(model, data)
     seq, t_next, wall0 = 0, 0.0, time.time()
     print(f"[sender] streaming {len(ids)} bodies to {addr}")
     try:

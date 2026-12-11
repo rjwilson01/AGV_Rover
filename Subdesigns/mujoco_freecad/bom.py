@@ -33,6 +33,13 @@ ITEMS = {
  "X7": dict(name="Motor", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Motor and gearbox TBD."),
  "X8": dict(name="Motor mounting plate with slots (tensioning)", source="make", per="wheel", supplier="", material="TBD", ops=["design and make: slotted so the motor can move to tension the chain"], notes="Motor, shaft and sprocket slide on slots."),
  "X9": dict(name="Motor shaft bearing / pillow block (on the slotted plate)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="One or two, TBD."),
+ # fasteners (counts are assumptions until the drawings exist)
+ "X10": dict(name="Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected)", source="buy", per="p10", mult=4, supplier="TBD", material="", ops=[], notes="4 per UCF205. Plate is drilled to the UCF205 pattern."),
+ "X11": dict(name="Nut for UCF205 bolt (or tap the plate instead)", source="buy", per="p10", mult=4, supplier="TBD", material="", ops=[], notes="Drop these if the plate is tapped."),
+ "X12": dict(name="Lock washer for UCF205 bolt", source="buy", per="p10", mult=4, supplier="TBD", material="", ops=[], notes=""),
+ "X13": dict(name="M8 bolt, drop plate to 4080 rail", source="buy", per="x4", mult=4, supplier="TBD", material="", ops=[], notes="Count per plate assumed 4; length TBD."),
+ "X14": dict(name="M8 T-nut for 4080 slot", source="buy", per="x4", mult=4, supplier="TBD", material="", ops=[], notes="Slot size to confirm against the chosen 4080 profile."),
+ "X15": dict(name="M8 lock/spring washer", source="buy", per="x4", mult=4, supplier="TBD", material="", ops=[], notes=""),
 }
 
 
@@ -44,8 +51,12 @@ def count_ids(ids, n_wheels, n_chassis, n_hitch):
     rows = []
     for k, it in ITEMS.items():
         if "per" in it:
-            q = {"wheel": n_wheels, "chassis": n_chassis, "hitch": n_hitch}[it["per"]]
-            status = "not modelled"
+            base = {"wheel": n_wheels, "chassis": n_chassis, "hitch": n_hitch,
+                    "p10": cnt.get("P10", 0), "x4": n_wheels}[it["per"]]
+            rule = base * it.get("mult", 1)
+            drawn = cnt.get(k, 0)               # objects of this item already drawn and tagged in FreeCAD
+            q = max(rule, drawn)                # never order less than the rule says; drawn ones are not added on top
+            status = "not modelled" if not drawn else ("modelled" if drawn >= rule else "partly modelled (%d of %d)" % (drawn, rule))
         else:
             q = cnt.get(k, 0)
             status = "modelled"

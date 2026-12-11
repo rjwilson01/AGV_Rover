@@ -1,7 +1,8 @@
 # FreeCAD macro: save every part (P1..P10) and sub-assembly (SA1..SA4) as its own .FCStd, plus a README,
 # into <mirror>/parts/ (the OneDrive mirror of this folder, see agv_paths.py).  Works in FreeCAD or FreeCADCmd.
+# Rebuilds everything every run (make decides when to run it, see the Makefile); an existing file is kept as .old.
 # Definitions come from train_spec.PARTS / ASSEMBLIES.  UNTESTED in FreeCAD.
-import hashlib, json, os, re, shutil, sys
+import os, re, shutil, sys
 import FreeCAD as App
 
 SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
@@ -15,7 +16,7 @@ from fc_shapes import make_shape, V
 
 spec = train_spec.build(train_spec.N_CHASSIS)
 byname = {p["name"]: p for p in spec["parts"]}
-OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")
+OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")      # = <repo folder>/_binary/parts through the junction
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -36,47 +37,14 @@ def add_part(doc, p, origin, label, group=None):
     return o
 
 
-HASH_FILE = os.path.join(OUT, ".hashes.json")
-try:
-    with open(HASH_FILE) as f:
-        HASHES = json.load(f)
-except Exception:
-    HASHES = {}
-
-
-with open(os.path.join(SPEC_DIR, "fc_shapes.py"), "rb") as _f:
-    CODE = hashlib.sha1(_f.read()).hexdigest()      # a change to the geometry code rebuilds everything
-
-
-def shape_key(p, origin=None):
-    """What defines the shape: kind and sizes, holes and position relative to the part's own centre
-    (and, for an assembly, the part's position relative to the assembly origin). Names and world position do not matter."""
-    c = p["center"]
-    k = {a: v for a, v in p.items() if a not in ("name", "body", "group", "center", "holes")}
-    k["holes"] = [[[pt[i] - c[i] for i in range(3)], d, dia, dep] for (pt, d, dia, dep) in p.get("holes", [])]
-    if origin is not None:
-        k["at"] = [c[i] - origin[i] for i in range(3)]
-    return k
-
-
-def digest(*things):
-    return hashlib.sha1(json.dumps([CODE] + list(things), sort_keys=True, default=str).encode()).hexdigest()
-
-
-def up_to_date(fname, h):
-    """True when the file exists and was built from exactly these inputs, so it is left alone (manual edits kept)."""
-    return HASHES.get(fname) == h and os.path.exists(os.path.join(OUT, fname + ".FCStd"))
-
-
-def save(doc, fname, h):
+def save(doc, fname):
     doc.recompute()
     path = os.path.join(OUT, fname + ".FCStd")
     if os.path.exists(path):                  # inputs changed: keep the old file as a backup, then rebuild
         shutil.copyfile(path, path + ".old")
-        App.Console.PrintWarning("%s rebuilt (inputs changed); previous copy kept as %s.old\n" % (fname, fname))
+        App.Console.PrintWarning("%s rebuilt; previous copy kept as %s.FCStd.old\n" % (fname, fname))
     doc.saveAs(path)
     App.closeDocument(doc.Name)
-    HASHES[fname] = h
     App.Console.PrintMessage("saved %s\n" % path)
 
 
@@ -84,25 +52,16 @@ def save(doc, fname, h):
 for pid, nm, desc, inst in train_spec.PARTS:
     p = byname[inst]
     fname = "%s_%s" % (pid, nm)
-    h = digest(shape_key(p), desc)
-    if up_to_date(fname, h):
-        App.Console.PrintMessage("%s unchanged, skipped\n" % fname)
-        continue
     doc = App.newDocument(pid)
     o = add_part(doc, p, p["center"], pid)
     o.addProperty("App::PropertyString", "Description", "Parts").Description = desc
-    save(doc, fname, h)
+    save(doc, fname)
 
 # ---- sub-assemblies: train_spec.sa_local(id) is the one definition the train also uses ----
 ZERO = (0.0, 0.0, 0.0)
 for sid, nm, desc in train_spec.ASSEMBLIES:
     sub_parts = train_spec.sa_local(sid)
     fname = "%s_%s" % (sid, nm)
-    # an assembly depends on the data of every part it contains (so a change to P8 rebuilds P8, SA2, SA3, SA4, not P1)
-    h = digest(desc, [[shape_key(p, ZERO), list(p["path"])] for p in sub_parts])
-    if up_to_date(fname, h):
-        App.Console.PrintMessage("%s unchanged, skipped\n" % fname)
-        continue
     doc = App.newDocument(sid)
     counts = {}
     groups = {}
@@ -120,10 +79,8 @@ for sid, nm, desc in train_spec.ASSEMBLIES:
         add_part(doc, p, ZERO, "%s_%d" % (base, counts[base]), grp)
     g = doc.addObject("App::DocumentObjectGroup", "Description")
     g.Label = desc[:200]
-    save(doc, fname, h)
+    save(doc, fname)
 
-with open(HASH_FILE, "w") as f:
-    json.dump(HASHES, f, indent=1)
 with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n") as f:
     f.write(train_spec.parts_markdown())
 App.Console.PrintMessage("parts written to %s\n" % OUT)

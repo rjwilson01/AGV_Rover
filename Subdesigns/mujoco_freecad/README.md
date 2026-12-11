@@ -38,3 +38,6 @@ See `PARTS.md` (P1 to P10, SA1 to SA4). `make parts` writes one .FCStd per part 
 
 ## Sub-assemblies are defined once
 `train_spec.py` has one function per sub-assembly (`sa1`, `sa2`, `sa3`, `sa4`), each returning its parts in its own local frame (with the labels of the sub-assemblies they sit in). `build()` places instances of them to make the train, and `sa_local()` returns the same definitions for the SA files, so a change to a sub-assembly shows up in both. Add a part to a sub-assembly by editing its function only.
+
+## Make and the junction
+`make parts` creates (once) a directory junction `Subdesigns/mujoco_freecad/_binary` pointing at the OneDrive mirror folder (git-ignored; `python agv_paths.py --link` does it by hand), so make sees the binaries by relative paths with no spaces. All part and sub-assembly files are rebuilt together when `train_spec.py`, `fc_shapes.py`, `agv_paths.py` or the macro is newer than `_binary/parts/README.md` (written last, so it is the marker). `make -B parts` forces it; deleting the `parts` folder or its README.md also triggers it. An existing file is saved as `.FCStd.old` before being replaced. There are no hash files.

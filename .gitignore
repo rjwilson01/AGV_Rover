@@ -18,3 +18,4 @@ sim_view_log.csv
 Subdesigns/mujoco_freecad/mjmodel.xml
 *.FCStd
 *.FCStd1
+Subdesigns/mujoco_freecad/_binary

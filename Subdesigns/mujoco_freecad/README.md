@@ -27,3 +27,8 @@ sa2 = p5 p6 p7 p8 (one rotating body). sa3 = sa2 + 2 x p9 + 2 x p10 (one per sid
 - Objects must not be driven by Assembly joints; plain `Part::Feature` objects are used.
 - Hitch ball joints here have a 40 degree limit and no pitch lock (the real hitch fixes pitch). With `--gravity` the train will not stand on its own, so use the zero-gravity default for the link test.
 - Next: map the real hitch concept B joints (yaw, pitch, brace) into the same scheme.
+
+## Where files go
+`agv_paths.py` keeps binaries out of git. `freecad_build_train.fcmacro` saves `train3.FCStd` to the OneDrive mirror of this folder:
+`<OneDrive>\Documents\` + this folder's path below `<USERPROFILE>\LocalDocuments`
+(for example `C:\OneDrive\Documents\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad\train3.FCStd`). Nothing is tied to where the clone is, so moving it up a level under `LocalDocuments` works; the mirror folders are created as needed. Override with env vars `AGV_LOCAL_HEAD` and `AGV_BIN_HEAD`. `python agv_paths.py` prints the target path.

@@ -20,7 +20,7 @@ ITEMS = {
  "P6": dict(name="Tyre", source="buy", supplier="TBD", material="", ops=[], notes=""),
  "P7": dict(name="Axle sprocket (08B-1)", source="buy+machine", supplier="TBD", material="steel", ops=["bore/keyway check 25 mm, 8 x 7 key"], notes="Keyed; teeth TBD (3:1 with motor sprocket)."),
  "P8": dict(name="Axle (stub), 25 mm keyed bright mild steel", source="buy+machine", supplier="Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7",
-            material="bright mild steel", ops=["cut from 1 m stock to ~200-250", "bevel ends", "grind flat / dimple under the bearing grub screws", "cross-drill 6 mm for wheel pin"], notes="Four cut lengths per 1 m bar."),
+            material="bright mild steel", ops=["cut from 1 m stock to ~200-250", "bevel ends", "grind flat / dimple under the bearing grub screws", "cross-drill 6 mm for wheel pin"], notes="Cut from stock: see stock lines.", stock=dict(name="25 mm keyed bright mild steel shaft, 1 m length", length_mm=1000, cut_mm=250)),
  "P9": dict(name="Bearing (UCF205 insert)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P10", material="", ops=[], notes="UCF205 is bought as one unit: P9 + P10 = one UCF205."),
  "P10": dict(name="Bearing housing (UCF205 flange)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P9", material="", ops=[], notes="Placeholder pillow block drawn; the real UCF205 is a 4-bolt flange."),
  # not yet modelled in FreeCAD / MuJoCo
@@ -49,10 +49,10 @@ def count_ids(ids, n_wheels, n_chassis, n_hitch):
         else:
             q = cnt.get(k, 0)
             status = "modelled"
-        rows.append(dict(id=k, qty=q, status=status, **{f: it[f] for f in ("name", "source", "supplier", "material", "ops", "notes")}))
+        rows.append(dict(id=k, qty=q, status=status, stock=it.get("stock"), **{f: it[f] for f in ("name", "source", "supplier", "material", "ops", "notes")}))
     unknown = {k: v for k, v in cnt.items() if k not in ITEMS}
     for k, v in unknown.items():
-        rows.append(dict(id=k or "(none)", qty=v, status="unclassified", name="object without a known part id", source="?", supplier="", material="", ops=[], notes=""))
+        rows.append(dict(id=k or "(none)", qty=v, stock=None, status="unclassified", name="object without a known part id", source="?", supplier="", material="", ops=[], notes=""))
     return rows
 
 
@@ -66,12 +66,24 @@ def rows_from_spec(n=S.N_CHASSIS):
     return count_ids(ids, nw, n, n - 1)
 
 
+def buy_qty(r):
+    """(quantity to order, unit text, remark). Stock items are ordered as bars, not as cut parts."""
+    st = r.get("stock")
+    if st and r["qty"]:
+        per = st["length_mm"] // st["cut_mm"]
+        bars = math.ceil(r["qty"] / per)
+        spare = bars * per - r["qty"]
+        return bars, st["name"], f"{r['qty']} cuts of {st['cut_mm']} mm needed, {per} per bar, {bars * per} available, {spare} spare"
+    return r["qty"], "each", ""
+
+
 def to_csv(rows):
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
-    w.writerow(["id", "name", "qty", "source", "supplier/part no", "material", "manufacture operations", "status", "notes"])
+    w.writerow(["id", "name", "qty", "source", "supplier/part no", "material", "manufacture operations", "status", "notes", "order qty", "order unit", "order remark"])
     for r in rows:
-        w.writerow([r["id"], r["name"], r["qty"], r["source"], r["supplier"], r["material"], "; ".join(r["ops"]), r["status"], r["notes"]])
+        bq, bu, br = buy_qty(r)
+        w.writerow([r["id"], r["name"], r["qty"], r["source"], r["supplier"], r["material"], "; ".join(r["ops"]), r["status"], r["notes"], bq if r["source"] != "make" else "", bu if r["source"] != "make" else "", br])
     return out.getvalue()
 
 
@@ -91,12 +103,11 @@ def to_markdown(rows, n_chassis=S.N_CHASSIS):
     L += ["", "## Manufacture list (make, and bought stock that needs machining)", ""]
     L += tbl(mk, [("ID", lambda r: r["id"]), ("Item", lambda r: r["name"]), ("Qty", lambda r: r["qty"]), ("Operations", lambda r: "; ".join(r["ops"]) or "TBD")])
     bym = [r for r in rows if r["source"] in ("buy", "buy+machine") and r["qty"] and r["id"] != "P9"]   # P9 comes with P10
-    ax = next((r for r in rows if r["id"] == "P8"), None)
-    L += ["", "## Purchase list", ""]
-    L += tbl(bym, [("ID", lambda r: r["id"]), ("Item", lambda r: r["name"]), ("Qty", lambda r: r["qty"]), ("Supplier / part", lambda r: r["supplier"] or "TBD")])
-    if ax and ax["qty"]:
-        L += ["", f"Stock: axle bar. {ax['qty']} axles at ~250 mm need {math.ceil(ax['qty'] / 4)} x 1 m lengths of 25 mm keyed bright mild steel (four cuts per metre).",
-              "UCF205: one unit per P10 (P9 comes with it), so " + str(next((r['qty'] for r in rows if r['id'] == 'P10'), 0)) + " units."]
+    L += ["", "## Purchase list (what is ordered)", "",
+          "Stock items are ordered as stock, not as the cut parts, so the order quantity can differ from the BOM quantity.", ""]
+    L += tbl(bym, [("ID", lambda r: r["id"]), ("Order", lambda r: buy_qty(r)[1]), ("Order qty", lambda r: buy_qty(r)[0]),
+                   ("For BOM qty", lambda r: r["qty"]), ("Supplier / part", lambda r: r["supplier"] or "TBD"), ("Remark", lambda r: buy_qty(r)[2])])
+    L += ["", "UCF205: one unit per P10 (P9 comes with it), so " + str(next((r['qty'] for r in rows if r['id'] == 'P10'), 0)) + " units."]
     return "\n".join(L) + "\n"
 
 

@@ -40,23 +40,24 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X5 | Chain 08B-1 | 6 | cut to links, fit joiner link |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | design and make: slotted so the motor can move to tension the chain |
 
-## Purchase list
+## Purchase list (what is ordered)
 
-| ID | Item | Qty | Supplier / part |
-|---|---|---|---|
-| P3 | Rod | 4 | TBD |
-| P5 | Wheel | 6 | TBD |
-| P6 | Tyre | 6 | TBD |
-| P7 | Axle sprocket (08B-1) | 6 | TBD |
-| P8 | Axle (stub), 25 mm keyed bright mild steel | 6 | Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7 |
-| P10 | Bearing housing (UCF205 flange) | 12 | UCF205 4-bolt flange unit, bought with P9 |
-| X1 | Wheel hub, keyed 25 mm | 6 | TBD |
-| X2 | M6 high-tensile bolt + nyloc nut (wheel retaining pin) | 6 | TBD |
-| X3 | 25 mm split shaft collar (sprocket retaining) | 6 | TBD |
-| X5 | Chain 08B-1 | 6 | TBD |
-| X6 | Motor sprocket (08B-1) | 6 | TBD |
-| X7 | Motor | 6 | TBD |
-| X9 | Motor shaft bearing / pillow block (on the slotted plate) | 6 | TBD |
+Stock items are ordered as stock, not as the cut parts, so the order quantity can differ from the BOM quantity.
 
-Stock: axle bar. 6 axles at ~250 mm need 2 x 1 m lengths of 25 mm keyed bright mild steel (four cuts per metre).
+| ID | Order | Order qty | For BOM qty | Supplier / part | Remark |
+|---|---|---|---|---|---|
+| P3 | each | 4 | 4 | TBD |  |
+| P5 | each | 6 | 6 | TBD |  |
+| P6 | each | 6 | 6 | TBD |  |
+| P7 | each | 6 | 6 | TBD |  |
+| P8 | 25 mm keyed bright mild steel shaft, 1 m length | 2 | 6 | Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7 | 6 cuts of 250 mm needed, 4 per bar, 8 available, 2 spare |
+| P10 | each | 12 | 12 | UCF205 4-bolt flange unit, bought with P9 |  |
+| X1 | each | 6 | 6 | TBD |  |
+| X2 | each | 6 | 6 | TBD |  |
+| X3 | each | 6 | 6 | TBD |  |
+| X5 | each | 6 | 6 | TBD |  |
+| X6 | each | 6 | 6 | TBD |  |
+| X7 | each | 6 | 6 | TBD |  |
+| X9 | each | 6 | 6 | TBD |  |
+
 UCF205: one unit per P10 (P9 comes with it), so 12 units.

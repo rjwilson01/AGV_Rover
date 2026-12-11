@@ -15,3 +15,4 @@ docs/architecture.svg
 
 sim_view_log.csv
 *.FCStd
+Subdesigns/mujoco_freecad/mjmodel.xml

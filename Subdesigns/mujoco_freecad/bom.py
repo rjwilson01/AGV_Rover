@@ -10,19 +10,22 @@ Everything that is not final is marked TBD; nothing here is a firm part number u
 import csv, io, math, re
 import train_spec as S
 
+STEEL = 7850.0            # kg/m3, assumed for solid steel shapes (ball, cup, rod, axle)
+FRAME_KG_PER_M = 3.0      # kg per metre of 4080 rail: PLACEHOLDER, take it from the supplier datasheet
+# mass rules (PLACEHOLDERS except where a density is used): kg each, or density, or kg per metre of rail
 # id: name, source, supplier / part, material, per (count rule for unmodelled), operations, status, notes
 ITEMS = {
- "P1": dict(name="Ball", source="make", supplier="", material="TBD", ops=["turn sphere", "tap threaded hole"], notes="Ball of the drawbar ball joint, sphere with a threaded hole."),
- "P2": dict(name="Cup", source="make", supplier="", material="TBD", ops=["half-sphere shell, wall just over 2 mm", "tap threaded hole"], notes="Wraps the ball."),
- "P3": dict(name="Rod", source="buy+machine", supplier="TBD", material="TBD", ops=["cut to length", "thread both ends"], notes="5 mm rod, threaded ends."),
- "P4": dict(name="Chassis frame", source="make", supplier="4080 aluminium T-slot (supplier TBD)", material="Al 4080 profile", ops=["cut rails", "tap/drill holes as required"], notes="Rectangular frame."),
- "P5": dict(name="Wheel", source="buy", supplier="TBD", material="", ops=[], notes="Keyed 25 mm hub (see X1)."),
- "P6": dict(name="Tyre", source="buy", supplier="TBD", material="", ops=[], notes=""),
- "P7": dict(name="Axle sprocket (08B-1)", source="buy+machine", supplier="TBD", material="steel", ops=["bore/keyway check 25 mm, 8 x 7 key"], notes="Keyed; teeth TBD (3:1 with motor sprocket)."),
- "P8": dict(name="Axle (stub), 25 mm keyed bright mild steel", source="buy+machine", supplier="Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7",
+ "P1": dict(mass=dict(density=STEEL), name="Ball", source="make", supplier="", material="TBD", ops=["turn sphere", "tap threaded hole"], notes="Ball of the drawbar ball joint, sphere with a threaded hole."),
+ "P2": dict(mass=dict(density=STEEL), name="Cup", source="make", supplier="", material="TBD", ops=["half-sphere shell, wall just over 2 mm", "tap threaded hole"], notes="Wraps the ball."),
+ "P3": dict(mass=dict(density=STEEL), name="Rod", source="buy+machine", supplier="TBD", material="TBD", ops=["cut to length", "thread both ends"], notes="5 mm rod, threaded ends."),
+ "P4": dict(mass=dict(kg_per_m=FRAME_KG_PER_M), name="Chassis frame", source="make", supplier="4080 aluminium T-slot (supplier TBD)", material="Al 4080 profile", ops=["cut rails", "tap/drill holes as required"], notes="Rectangular frame."),
+ "P5": dict(mass=dict(kg=3.0), name="Wheel", source="buy", supplier="TBD", material="", ops=[], notes="Keyed 25 mm hub (see X1)."),
+ "P6": dict(mass=dict(kg=2.0), name="Tyre", source="buy", supplier="TBD", material="", ops=[], notes=""),
+ "P7": dict(mass=dict(kg=0.5), name="Axle sprocket (08B-1)", source="buy+machine", supplier="TBD", material="steel", ops=["bore/keyway check 25 mm, 8 x 7 key"], notes="Keyed; teeth TBD (3:1 with motor sprocket)."),
+ "P8": dict(mass=dict(density=STEEL), name="Axle (stub), 25 mm keyed bright mild steel", source="buy+machine", supplier="Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7",
             material="bright mild steel", ops=["cut from 1 m stock to ~200-250", "bevel ends", "grind flat / dimple under the bearing grub screws", "cross-drill 6 mm for wheel pin"], notes="Cut from stock: see stock lines.", stock=dict(name="25 mm keyed bright mild steel shaft, 1 m length", length_mm=1000, cut_mm=250)),
- "P9": dict(name="Bearing (UCF205 insert)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P10", material="", ops=[], notes="UCF205 is bought as one unit: P9 + P10 = one UCF205."),
- "P10": dict(name="Bearing housing (UCF205 flange)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P9", material="", ops=[], notes="Placeholder pillow block drawn; the real UCF205 is a 4-bolt flange."),
+ "P9": dict(mass=dict(kg=0.15), name="Bearing (UCF205 insert)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P10", material="", ops=[], notes="UCF205 is bought as one unit: P9 + P10 = one UCF205."),
+ "P10": dict(mass=dict(kg=1.05), name="Bearing housing (UCF205 flange)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P9", material="", ops=[], notes="Placeholder pillow block drawn; the real UCF205 is a 4-bolt flange."),
  # not yet modelled in FreeCAD / MuJoCo
  "X1": dict(name="Wheel hub, keyed 25 mm", source="buy", per="wheel", supplier="TBD", material="", ops=["cross-drill 6 mm through hub collar and shaft"], notes="Outer end of the axle."),
  "X2": dict(name="M6 high-tensile bolt + nyloc nut (wheel retaining pin)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Length TBD."),
@@ -125,5 +128,7 @@ def to_markdown(rows, n_chassis=S.N_CHASSIS):
 if __name__ == "__main__":
     rows = rows_from_spec()
     open("BOM.csv", "w", encoding="utf-8", newline="").write(to_csv(rows))
-    open("BOM.md", "w", encoding="utf-8", newline="\n").write(to_markdown(rows))
-    print(to_markdown(rows))
+    import masses
+    text = to_markdown(rows) + "\n" + masses.markdown()
+    open("BOM.md", "w", encoding="utf-8", newline="\n").write(text)
+    print(text)

@@ -4,6 +4,7 @@ Default is zero gravity and no ground, a motion test for the FreeCAD link."""
 import sys
 import xml.etree.ElementTree as ET
 import train_spec as S
+import masses
 
 M = 1e-3
 
@@ -41,6 +42,7 @@ def geom_for(p, bpos, collide):
 def main(n=S.N_CHASSIS, gravity=False):
     sp = S.build(n)
     B = sp["bodies"]
+    mt = masses.body_table(n)
     kids = {}
     for name in sp["order"]:
         kids.setdefault(B[name]["parent"], []).append(name)
@@ -57,6 +59,11 @@ def main(n=S.N_CHASSIS, gravity=False):
     def emit(parent_el, name, parent_pos):
         b = B[name]
         e = ET.SubElement(parent_el, "body", name=name, pos=fmt(sub(b["pos"], parent_pos)))
+        if name in mt:      # explicit mass, centre of mass and inertia from the BOM rules; geoms then add nothing
+            m = mt[name]
+            I = m["inertia"]
+            ET.SubElement(e, "inertial", pos=" ".join(f"{x:.6g}" for x in m["com"]), mass=f"{m['mass']:.6g}",
+                          fullinertia=" ".join(f"{x:.6g}" for x in (I[0, 0], I[1, 1], I[2, 2], I[0, 1], I[0, 2], I[1, 2])))
         j = b["joint"]
         if j == "free":
             ET.SubElement(e, "joint", name=f"{name}_free", type="free", damping=f"{S.FREE_DAMPING:g}")

@@ -1,7 +1,7 @@
 id,name,qty,source,supplier/part no,material,manufacture operations,status,notes,order qty,order unit,order remark
-P1,Ball,2,make,,TBD,turn sphere; tap threaded hole,modelled,"Ball of the drawbar ball joint, sphere with a threaded hole.",,,
-P2,Cup,2,make,,TBD,"half-sphere shell, wall just over 2 mm; tap threaded hole",modelled,Wraps the ball.,,,
-P3,Rod,4,buy+machine,TBD,TBD,cut to length; thread both ends,modelled,"5 mm rod, threaded ends.",4,each,
+P1,Ball,3,make,,TBD,turn sphere; tap threaded hole,modelled,"Ball of the drawbar ball joint, sphere with a threaded hole.",,,
+P2,Cup,3,make,,TBD,"half-sphere shell, wall just over 2 mm; tap threaded hole",modelled,Wraps the ball.,,,
+P3,Rod,6,buy+machine,TBD,TBD,cut to length; thread both ends,modelled,"5 mm rod, threaded ends.",6,each,
 P4,Chassis frame,3,make,4080 aluminium T-slot (supplier TBD),Al 4080 profile,cut rails; tap/drill holes as required,modelled,Rectangular frame.,,,
 P5,Wheel,6,buy,TBD,,,modelled,Keyed 25 mm hub (see X1).,6,each,
 P6,Tyre,6,buy,TBD,,,modelled,,6,each,

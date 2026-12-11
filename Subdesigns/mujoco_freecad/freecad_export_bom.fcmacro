@@ -10,8 +10,8 @@ SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if gl
     r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
 if os.path.isdir(SPEC_DIR):
     sys.path.insert(0, SPEC_DIR)
-import importlib, train_spec, agv_paths, bom
-for m in (train_spec, agv_paths, bom):
+import importlib, train_spec, agv_paths, bom, masses
+for m in (train_spec, agv_paths, bom, masses):
     importlib.reload(m)
 
 doc = App.ActiveDocument
@@ -29,5 +29,5 @@ out = os.path.dirname(agv_paths.binary_path("x", SPEC_DIR))
 with open(os.path.join(out, "BOM.csv"), "w", encoding="utf-8", newline="") as f:
     f.write(bom.to_csv(rows))
 with open(os.path.join(out, "BOM.md"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(bom.to_markdown(rows, n_chassis))
+    f.write(bom.to_markdown(rows, n_chassis) + "\n" + masses.markdown(n_chassis))
 App.Console.PrintMessage("BOM written to %s (%d objects, %d wheels, %d chassis)\n" % (out, len(objs), n_wheels, n_chassis))

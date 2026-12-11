@@ -1,0 +1,107 @@
+"""Bill of materials and manufacture list.  Pure Python (no FreeCAD needed).
+
+  python bom.py            BOM from the spec for the default train -> BOM.md, BOM.csv (this folder)
+  freecad_export_bom.fcmacro  the same, counted from the objects of a FreeCAD document
+
+Quantities of modelled parts are counted (spec or FreeCAD objects).  Items not yet modelled
+(status "not modelled") are counted by a rule: per wheel, per chassis or per hitch.
+Everything that is not final is marked TBD; nothing here is a firm part number unless stated.
+"""
+import csv, io, math, re
+import train_spec as S
+
+# id: name, source, supplier / part, material, per (count rule for unmodelled), operations, status, notes
+ITEMS = {
+ "P1": dict(name="Ball", source="make", supplier="", material="TBD", ops=["turn sphere", "tap threaded hole"], notes="Ball of the drawbar ball joint, sphere with a threaded hole."),
+ "P2": dict(name="Cup", source="make", supplier="", material="TBD", ops=["half-sphere shell, wall just over 2 mm", "tap threaded hole"], notes="Wraps the ball."),
+ "P3": dict(name="Rod", source="buy+machine", supplier="TBD", material="TBD", ops=["cut to length", "thread both ends"], notes="5 mm rod, threaded ends."),
+ "P4": dict(name="Chassis frame", source="make", supplier="4080 aluminium T-slot (supplier TBD)", material="Al 4080 profile", ops=["cut rails", "tap/drill holes as required"], notes="Rectangular frame."),
+ "P5": dict(name="Wheel", source="buy", supplier="TBD", material="", ops=[], notes="Keyed 25 mm hub (see X1)."),
+ "P6": dict(name="Tyre", source="buy", supplier="TBD", material="", ops=[], notes=""),
+ "P7": dict(name="Axle sprocket (08B-1)", source="buy+machine", supplier="TBD", material="steel", ops=["bore/keyway check 25 mm, 8 x 7 key"], notes="Keyed; teeth TBD (3:1 with motor sprocket)."),
+ "P8": dict(name="Axle (stub), 25 mm keyed bright mild steel", source="buy+machine", supplier="Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7",
+            material="bright mild steel", ops=["cut from 1 m stock to ~200-250", "bevel ends", "grind flat / dimple under the bearing grub screws", "cross-drill 6 mm for wheel pin"], notes="Four cut lengths per 1 m bar."),
+ "P9": dict(name="Bearing (UCF205 insert)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P10", material="", ops=[], notes="UCF205 is bought as one unit: P9 + P10 = one UCF205."),
+ "P10": dict(name="Bearing housing (UCF205 flange)", source="buy", supplier="UCF205 4-bolt flange unit, bought with P9", material="", ops=[], notes="Placeholder pillow block drawn; the real UCF205 is a 4-bolt flange."),
+ # not yet modelled in FreeCAD / MuJoCo
+ "X1": dict(name="Wheel hub, keyed 25 mm", source="buy", per="wheel", supplier="TBD", material="", ops=["cross-drill 6 mm through hub collar and shaft"], notes="Outer end of the axle."),
+ "X2": dict(name="M6 high-tensile bolt + nyloc nut (wheel retaining pin)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Length TBD."),
+ "X3": dict(name="25 mm split shaft collar (sprocket retaining)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Or a second cross-drilled M6 pin."),
+ "X4": dict(name="Drop plate", source="make", per="wheel", supplier="", material="TBD", ops=["design and make: carries the bearing(s) below the 4080 rail"], notes="Axle passes under the chassis on drop plates. Drop height TBD."),
+ "X5": dict(name="Chain 08B-1", source="buy+machine", per="wheel", supplier="TBD", material="", ops=["cut to links, fit joiner link"], notes="Number of links TBD (set by centre distance); axle:motor sprockets 3:1."),
+ "X6": dict(name="Motor sprocket (08B-1)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Teeth TBD, one third of axle sprocket."),
+ "X7": dict(name="Motor", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Motor and gearbox TBD."),
+ "X8": dict(name="Motor mounting plate with slots (tensioning)", source="make", per="wheel", supplier="", material="TBD", ops=["design and make: slotted so the motor can move to tension the chain"], notes="Motor, shaft and sprocket slide on slots."),
+ "X9": dict(name="Motor shaft bearing / pillow block (on the slotted plate)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="One or two, TBD."),
+}
+
+
+def count_ids(ids, n_wheels, n_chassis, n_hitch):
+    """ids: list of part ids (one per object). Returns rows for the BOM."""
+    cnt = {}
+    for i in ids:
+        cnt[i] = cnt.get(i, 0) + 1
+    rows = []
+    for k, it in ITEMS.items():
+        if "per" in it:
+            q = {"wheel": n_wheels, "chassis": n_chassis, "hitch": n_hitch}[it["per"]]
+            status = "not modelled"
+        else:
+            q = cnt.get(k, 0)
+            status = "modelled"
+        rows.append(dict(id=k, qty=q, status=status, **{f: it[f] for f in ("name", "source", "supplier", "material", "ops", "notes")}))
+    unknown = {k: v for k, v in cnt.items() if k not in ITEMS}
+    for k, v in unknown.items():
+        rows.append(dict(id=k or "(none)", qty=v, status="unclassified", name="object without a known part id", source="?", supplier="", material="", ops=[], notes=""))
+    return rows
+
+
+def rows_from_spec(n=S.N_CHASSIS):
+    sp = S.build(n)
+    ids = []
+    for p in sp["parts"]:
+        m = re.search(r"_p(\d+)", p["name"])
+        ids.append("P" + m.group(1) if m else "")
+    nw = sum(1 for b in sp["bodies"].values() if b["joint"] == "wheel")
+    return count_ids(ids, nw, n, n - 1)
+
+
+def to_csv(rows):
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(["id", "name", "qty", "source", "supplier/part no", "material", "manufacture operations", "status", "notes"])
+    for r in rows:
+        w.writerow([r["id"], r["name"], r["qty"], r["source"], r["supplier"], r["material"], "; ".join(r["ops"]), r["status"], r["notes"]])
+    return out.getvalue()
+
+
+def to_markdown(rows, n_chassis=S.N_CHASSIS):
+    def tbl(rs, cols):
+        t = ["| " + " | ".join(c for c, _ in cols) + " |", "|" + "---|" * len(cols)]
+        for r in rs:
+            t.append("| " + " | ".join(str(f(r)) for _, f in cols) + " |")
+        return t
+    allc = [("ID", lambda r: r["id"]), ("Item", lambda r: r["name"]), ("Qty", lambda r: r["qty"]), ("Source", lambda r: r["source"]),
+            ("Supplier / part", lambda r: r["supplier"] or "TBD"), ("Status", lambda r: r["status"])]
+    L = [f"# BOM, {n_chassis}-chassis test train", "",
+         "Source: buy, make, or buy+machine (bought stock that needs work). Quantities of modelled parts are counted; items not yet modelled are counted by rule (per wheel, chassis or hitch). Supplier and TBD entries are not final.", "",
+         "## Bill of materials", ""]
+    L += tbl(rows, allc)
+    mk = [r for r in rows if r["source"] in ("make", "buy+machine") and r["qty"]]
+    L += ["", "## Manufacture list (make, and bought stock that needs machining)", ""]
+    L += tbl(mk, [("ID", lambda r: r["id"]), ("Item", lambda r: r["name"]), ("Qty", lambda r: r["qty"]), ("Operations", lambda r: "; ".join(r["ops"]) or "TBD")])
+    bym = [r for r in rows if r["source"] in ("buy", "buy+machine") and r["qty"] and r["id"] != "P9"]   # P9 comes with P10
+    ax = next((r for r in rows if r["id"] == "P8"), None)
+    L += ["", "## Purchase list", ""]
+    L += tbl(bym, [("ID", lambda r: r["id"]), ("Item", lambda r: r["name"]), ("Qty", lambda r: r["qty"]), ("Supplier / part", lambda r: r["supplier"] or "TBD")])
+    if ax and ax["qty"]:
+        L += ["", f"Stock: axle bar. {ax['qty']} axles at ~250 mm need {math.ceil(ax['qty'] / 4)} x 1 m lengths of 25 mm keyed bright mild steel (four cuts per metre).",
+              "UCF205: one unit per P10 (P9 comes with it), so " + str(next((r['qty'] for r in rows if r['id'] == 'P10'), 0)) + " units."]
+    return "\n".join(L) + "\n"
+
+
+if __name__ == "__main__":
+    rows = rows_from_spec()
+    open("BOM.csv", "w", encoding="utf-8", newline="").write(to_csv(rows))
+    open("BOM.md", "w", encoding="utf-8", newline="\n").write(to_markdown(rows))
+    print(to_markdown(rows))

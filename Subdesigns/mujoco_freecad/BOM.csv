@@ -1,0 +1,20 @@
+id,name,qty,source,supplier/part no,material,manufacture operations,status,notes
+P1,Ball,2,make,,TBD,turn sphere; tap threaded hole,modelled,"Ball of the drawbar ball joint, sphere with a threaded hole."
+P2,Cup,2,make,,TBD,"half-sphere shell, wall just over 2 mm; tap threaded hole",modelled,Wraps the ball.
+P3,Rod,4,buy+machine,TBD,TBD,cut to length; thread both ends,modelled,"5 mm rod, threaded ends."
+P4,Chassis frame,3,make,4080 aluminium T-slot (supplier TBD),Al 4080 profile,cut rails; tap/drill holes as required,modelled,Rectangular frame.
+P5,Wheel,6,buy,TBD,,,modelled,Keyed 25 mm hub (see X1).
+P6,Tyre,6,buy,TBD,,,modelled,
+P7,Axle sprocket (08B-1),6,buy+machine,TBD,steel,"bore/keyway check 25 mm, 8 x 7 key",modelled,Keyed; teeth TBD (3:1 with motor sprocket).
+P8,"Axle (stub), 25 mm keyed bright mild steel",6,buy+machine,"Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7",bright mild steel,cut from 1 m stock to ~200-250; bevel ends; grind flat / dimple under the bearing grub screws; cross-drill 6 mm for wheel pin,modelled,Four cut lengths per 1 m bar.
+P9,Bearing (UCF205 insert),12,buy,"UCF205 4-bolt flange unit, bought with P10",,,modelled,UCF205 is bought as one unit: P9 + P10 = one UCF205.
+P10,Bearing housing (UCF205 flange),12,buy,"UCF205 4-bolt flange unit, bought with P9",,,modelled,Placeholder pillow block drawn; the real UCF205 is a 4-bolt flange.
+X1,"Wheel hub, keyed 25 mm",6,buy,TBD,,cross-drill 6 mm through hub collar and shaft,not modelled,Outer end of the axle.
+X2,M6 high-tensile bolt + nyloc nut (wheel retaining pin),6,buy,TBD,,,not modelled,Length TBD.
+X3,25 mm split shaft collar (sprocket retaining),6,buy,TBD,,,not modelled,Or a second cross-drilled M6 pin.
+X4,Drop plate,6,make,,TBD,design and make: carries the bearing(s) below the 4080 rail,not modelled,Axle passes under the chassis on drop plates. Drop height TBD.
+X5,Chain 08B-1,6,buy+machine,TBD,,"cut to links, fit joiner link",not modelled,Number of links TBD (set by centre distance); axle:motor sprockets 3:1.
+X6,Motor sprocket (08B-1),6,buy,TBD,,,not modelled,"Teeth TBD, one third of axle sprocket."
+X7,Motor,6,buy,TBD,,,not modelled,Motor and gearbox TBD.
+X8,Motor mounting plate with slots (tensioning),6,make,,TBD,design and make: slotted so the motor can move to tension the chain,not modelled,"Motor, shaft and sprocket slide on slots."
+X9,Motor shaft bearing / pillow block (on the slotted plate),6,buy,TBD,,,not modelled,"One or two, TBD."

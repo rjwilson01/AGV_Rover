@@ -1,0 +1,33 @@
+# FreeCAD macro: export the BOM, manufacture list and purchase list from a FreeCAD document.
+# Counts the objects by their PartId property (set by freecad_build_train.fcmacro; objects without one
+# are listed as unclassified), adds the not-yet-modelled items by rule (see bom.py), and writes
+# BOM.csv and BOM.md next to the train .FCStd in the OneDrive mirror.  Uses the active document, or
+# opens train<N>.FCStd from the mirror when none is open (FreeCADCmd).  UNTESTED in FreeCAD.
+import os, sys
+import FreeCAD as App
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec, agv_paths, bom
+for m in (train_spec, agv_paths, bom):
+    importlib.reload(m)
+
+doc = App.ActiveDocument
+if doc is None:
+    doc = App.openDocument(agv_paths.binary_path("train%d.FCStd" % train_spec.N_CHASSIS, SPEC_DIR))
+
+objs = [o for o in doc.Objects if hasattr(o, "MjBody")]
+ids = [getattr(o, "PartId", "") for o in objs]
+bodies = set(o.MjBody for o in objs)
+n_wheels = sum(1 for b in bodies if b.endswith("w"))
+n_chassis = sum(1 for b in bodies if b.startswith("c") and b[1:].isdigit())
+rows = bom.count_ids(ids, n_wheels, n_chassis, max(n_chassis - 1, 0))
+
+out = os.path.dirname(agv_paths.binary_path("x", SPEC_DIR))
+with open(os.path.join(out, "BOM.csv"), "w", encoding="utf-8", newline="") as f:
+    f.write(bom.to_csv(rows))
+with open(os.path.join(out, "BOM.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(bom.to_markdown(rows, n_chassis))
+App.Console.PrintMessage("BOM written to %s (%d objects, %d wheels, %d chassis)\n" % (out, len(objs), n_wheels, n_chassis))

@@ -50,58 +50,111 @@ def _side_y(s):
     return -1.0 if s == "l" else 1.0
 
 
+# ---------------------------------------------------------------------------------------------
+# Sub-assemblies are functions.  Each returns its parts in its OWN local frame (origin noted on
+# each one); a parent places an instance with place().  The train (build) and the SA files
+# (sa_local) both call these, so each sub-assembly is defined once.
+#   path   = labels of the sub-assemblies a part sits in (used for grouping)
+#   prefix = instance name, e.g. "c2l"; part names are prefix + "_" + local name
+# ---------------------------------------------------------------------------------------------
+def _part(prefix, local, body, path, kind, **kw):
+    return dict(name=f"{prefix}_{local}", body=body, kind=kind, group=prefix, path=tuple(path), holes=[], **kw)
+
+
+def place(parts, off=(0.0, 0.0, 0.0), mirror_y=False, add_path=None):
+    """Copy parts into a parent frame: optional mirror in y (local +y outboard becomes -y), then translate."""
+    my = -1.0 if mirror_y else 1.0
+    out = []
+    for p in parts:
+        q = dict(p)
+        c = p["center"]
+        q["center"] = (c[0] + off[0], my * c[1] + off[1], c[2] + off[2])
+        q["holes"] = [((pt[0] + off[0], my * pt[1] + off[1], pt[2] + off[2]), (d[0], my * d[1], d[2]), dia, dep)
+                      for (pt, d, dia, dep) in p["holes"]]
+        if "keep" in p:
+            k = p["keep"]
+            q["keep"] = (k[0], my * k[1], k[2])
+        if add_path:
+            q["path"] = (add_path,) + tuple(p["path"])
+        out.append(q)
+    return out
+
+
+def sa2(prefix, body, path=()):
+    """SA2 wheel assembly: P5 wheel, P6 tyre, P7 sprocket, P8 axle.  Origin: wheel centre. Local +y is outboard."""
+    ay, sy_ = AXLE_Y - WHEEL_Y, SPROCKET_Y - WHEEL_Y     # axle and sprocket centres relative to the wheel
+    return [
+        _part(prefix, "p8", body, path, "cyl", center=(0, ay, 0), axis="y", dia=AXLE_D, length=AXLE_L),
+        _part(prefix, "p7", body, path, "cyl", center=(0, sy_, 0), axis="y", dia=SPROCKET_D, length=SPROCKET_W),
+        _part(prefix, "p5", body, path, "cyl", center=(0, 0, 0), axis="y", dia=WHEEL_D, length=WHEEL_W),
+        _part(prefix, "p6", body, path, "tube", center=(0, 0, 0), axis="y", od=TYRE_OD, id=WHEEL_D, length=WHEEL_W),
+    ]
+
+
+def sa3(prefix, chassis_body, wheel_body, path=()):
+    """SA3 axle assembly: SA2 + 2 x P9 + 2 x P10.  Origin: axle height on the chassis centre line. Local +y is outboard."""
+    parts = []
+    for k, ay in enumerate(PB_Y, 1):
+        parts.append(_part(prefix, f"p10_{k}", chassis_body, path, "box", center=(0, ay, PB_Z_OFF), size=PB_SIZE))
+        parts.append(_part(prefix, f"p9_{k}", chassis_body, path, "tube", center=(0, ay, 0), axis="y", od=BEARING_OD,
+                           id=AXLE_D, length=BEARING_W))
+    parts += place(sa2(prefix + "w", wheel_body, tuple(path) + ("SA2",)), (0, WHEEL_Y, 0))
+    return parts
+
+
+def sa4(prefix, path=()):
+    """SA4 chassis assembly: P4 + 2 x SA3 (left = -Y, right = +Y).  Origin: chassis centre.  The chassis body is `prefix`."""
+    p4 = _part(prefix, "p4", prefix, path, "box", center=(0, 0, 0), size=(CH_L, CH_W, CH_H))
+    p4["holes"] = [((-CH_L / 2, 0, 0), (1, 0, 0), HOLE_D, HOLE_DEPTH), ((CH_L / 2, 0, 0), (-1, 0, 0), HOLE_D, HOLE_DEPTH)]
+    parts = [p4]
+    for s in "lr":
+        parts += place(sa3(prefix + s, prefix, prefix + s + "w", tuple(path) + ("SA3_" + s,)),
+                       (0, 0, AXLE_Z - CH_Z), mirror_y=(s == "l"))
+    return parts
+
+
+def sa1(prefix, body_a, body_b, path=()):
+    """SA1 drawbar: P3 rod, P1 ball, P2 cup, P3 rod.  Origin: ball centre; the leading chassis (body_a) is at -x.
+    Rod and ball belong to body_a, cup and rod to body_b."""
+    gap = PITCH - CH_L                      # between the two chassis end faces
+    r = BALL_D / 2
+    xa, xb = -gap / 2, gap / 2              # chassis faces
+    ball = _part(prefix, "p1", body_a, path, "sphere", center=(0, 0, 0), dia=BALL_D)
+    ball["holes"] = [((0, 0, 0), (-1, 0, 0), HOLE_D, HOLE_DEPTH)]
+    cup = _part(prefix, "p2", body_b, path, "cup", center=(0, 0, 0), ro=r + CUP_T, ri=r, keep=(1, 0, 0))
+    cup["holes"] = [((r + CUP_T, 0, 0), (-1, 0, 0), ROD_D, CUP_T + 3)]
+    rod_a = _part(prefix, "p3_a", body_a, path, "cyl", center=((xa - r) / 2, 0, 0), axis="x", dia=ROD_D, length=-r - xa)
+    x0 = r + CUP_T
+    rod_b = _part(prefix, "p3_b", body_b, path, "cyl", center=((x0 + xb) / 2, 0, 0), axis="x", dia=ROD_D, length=xb - x0)
+    return [ball, cup, rod_a, rod_b]
+
+
+def sa_local(sid):
+    """Sub-assembly by id, in its own local frame (for the SA files)."""
+    return {"SA1": lambda: sa1("h12", "c1", "c2"), "SA2": lambda: sa2("w", "w"),
+            "SA3": lambda: sa3("a", "c", "aw"), "SA4": lambda: sa4("c")}[sid]()
+
+
 def build(n=N_CHASSIS):
     bodies = {}   # name -> dict(pos=[x,y,z] mm, parent, joint)
-    parts = []    # dict(name, body, kind, ... , holes)
+    parts = []    # dict(name, body, kind, ..., holes)
     order = []
 
     def body(name, pos, parent, joint):
         bodies[name] = dict(pos=list(pos), parent=parent, joint=joint)
         order.append(name)
 
-    def part(name, bodyname, kind, group, **kw):
-        parts.append(dict(name=name, body=bodyname, kind=kind, group=group, **kw))
-
     for i in range(1, n + 1):
         cx = (i - 1) * PITCH
         c = f"c{i}"
         body(c, (cx, 0, CH_Z), None if i == 1 else f"c{i-1}", "free" if i == 1 else "ball")
-        holes = []
-        if i > 1:   # front (-X) end face, hole into chassis
-            holes.append(((cx - CH_L / 2, 0, CH_Z), (1, 0, 0), HOLE_D, HOLE_DEPTH))
-        if i < n:   # rear (+X) end face
-            holes.append(((cx + CH_L / 2, 0, CH_Z), (-1, 0, 0), HOLE_D, HOLE_DEPTH))
-        part(f"{c}_p4", c, "box", c, center=(cx, 0, CH_Z), size=(CH_L, CH_W, CH_H), holes=holes)
         for s in "lr":
-            sy = _side_y(s)
-            sa3 = f"{c}{s}"
-            wb = f"{c}{s}w"
-            wy = sy * WHEEL_Y
-            body(wb, (cx, wy, AXLE_Z), c, "wheel")
-            # sa3 fixed parts in the chassis body: bearings + pillow blocks
-            for k, ay in enumerate(PB_Y, 1):
-                y = sy * ay
-                part(f"{sa3}_p10_{k}", c, "box", sa3, center=(cx, y, AXLE_Z + PB_Z_OFF), size=PB_SIZE, holes=[])
-                part(f"{sa3}_p9_{k}", c, "tube", sa3, center=(cx, y, AXLE_Z), axis="y", od=BEARING_OD, id=AXLE_D, length=BEARING_W, holes=[])
-            # sa2 rotating parts in the wheel body
-            part(f"{wb}_p8", wb, "cyl", wb, center=(cx, sy * AXLE_Y, AXLE_Z), axis="y", dia=AXLE_D, length=AXLE_L, holes=[])
-            part(f"{wb}_p7", wb, "cyl", wb, center=(cx, sy * SPROCKET_Y, AXLE_Z), axis="y", dia=SPROCKET_D, length=SPROCKET_W, holes=[])
-            part(f"{wb}_p5", wb, "cyl", wb, center=(cx, wy, AXLE_Z), axis="y", dia=WHEEL_D, length=WHEEL_W, holes=[])
-            part(f"{wb}_p6", wb, "tube", wb, center=(cx, wy, AXLE_Z), axis="y", od=TYRE_OD, id=WHEEL_D, length=WHEEL_W, holes=[])
+            body(f"{c}{s}w", (cx, _side_y(s) * WHEEL_Y, AXLE_Z), c, "wheel")
+        parts += place(sa4(c), (cx, 0, CH_Z))
     for i in range(1, n):
         j = i + 1
-        h = f"h{i}{j}"                       # sa1 (assembly name only, not a body)
-        xa = (i - 1) * PITCH + CH_L / 2      # rear face of c_i
-        xb = j * PITCH - PITCH - CH_L / 2    # front face of c_j
-        bx = (xa + xb) / 2                   # the ball joint is in the middle of the drawbar
-        r = BALL_D / 2
-        part(f"{h}_p1", f"c{i}", "sphere", h, center=(bx, 0, CH_Z), dia=BALL_D,
-             holes=[((bx, 0, CH_Z), (-1, 0, 0), HOLE_D, HOLE_DEPTH)])
-        part(f"{h}_p2", f"c{j}", "cup", h, center=(bx, 0, CH_Z), ro=r + CUP_T, ri=r, keep=(1, 0, 0),
-             holes=[((bx + r + CUP_T, 0, CH_Z), (-1, 0, 0), ROD_D, CUP_T + 3)])
-        part(f"{h}_p3_a", f"c{i}", "cyl", h, center=((xa + bx - r) / 2, 0, CH_Z), axis="x", dia=ROD_D, length=bx - r - xa, holes=[])
-        part(f"{h}_p3_b", f"c{j}", "cyl", h, center=((bx + r + CUP_T + xb) / 2, 0, CH_Z), axis="x", dia=ROD_D,
-             length=xb - (bx + r + CUP_T), holes=[])
+        bx = (i - 1) * PITCH + PITCH / 2     # the ball joint is half way between the chassis centres
+        parts += place(sa1(f"h{i}{j}", f"c{i}", f"c{j}"), (bx, 0, CH_Z))
     return dict(bodies=bodies, order=order, parts=parts)
 
 
@@ -124,26 +177,13 @@ PARTS = [  # id, short name, description (as specified), instance in build()
     ("P10", "pillowblock", "Pillow block.", "c2l_p10_1"),
 ]
 # id, short name, description, origin (instance or body whose position is the origin), members [(subgroup, [spec groups])]
-ASSEMBLIES = [
-    ("SA1", "drawbar", "SA1 = P3, P1, P2, P3. Rod and ball on one chassis, cup and rod on the next: the ball joint is in the middle of the drawbar.",
-     "h12_p1", [("", ["h12"])]),
-    ("SA2", "wheel_assembly", "SA2 = P5, P6, P7, P8. Wheel, tyre, sprocket and live axle; one rotating body.",
-     "c2lw", [("", ["c2lw"])]),
-    ("SA3", "axle_assembly", "SA3 = SA2, 2 x P9, 2 x P10. The wheel assembly with its two bearings and two pillow blocks.",
-     "c2l_axle", [("", ["c2l"]), ("SA2", ["c2lw"])]),
-    ("SA4", "chassis_assembly", "SA4 = P4, 2 x SA3. The chassis with a left and a right axle assembly.",
-     "c2", [("", ["c2"]), ("SA3_l", ["c2l"]), ("SA2_l", ["c2lw"]), ("SA3_r", ["c2r"]), ("SA2_r", ["c2rw"])]),
+ASSEMBLIES = [  # id, short name, description (parts come from sa_local(id))
+    ("SA1", "drawbar", "SA1 = P3, P1, P2, P3. Rod and ball on one chassis, cup and rod on the next: the ball joint is in the middle of the drawbar."),
+    ("SA2", "wheel_assembly", "SA2 = P5, P6, P7, P8. Wheel, tyre, sprocket and live axle; one rotating body."),
+    ("SA3", "axle_assembly", "SA3 = SA2, 2 x P9, 2 x P10. The wheel assembly with its two bearings and two pillow blocks."),
+    ("SA4", "chassis_assembly", "SA4 = P4, 2 x SA3. The chassis with a left and a right axle assembly."),
 ]
 TRAIN = f"Train (default, N_CHASSIS = {N_CHASSIS}): SA4, SA1, SA4, SA1, SA4 for 3; one more SA1, SA4 per extra chassis."
-
-
-def origin_of(ref, spec):
-    if ref == "c2l_axle":
-        return [spec["bodies"]["c2"]["pos"][0], 0.0, AXLE_Z]
-    for p in spec["parts"]:
-        if p["name"] == ref:
-            return list(p["center"])
-    return list(spec["bodies"][ref]["pos"])
 
 
 def parts_markdown():
@@ -153,7 +193,7 @@ def parts_markdown():
     for pid, nm, desc, _ in PARTS:
         L.append(f"- **{pid}** ({nm}): {desc}")
     L += ["", "## Sub-assemblies", ""]
-    for sid, nm, desc, _, _ in ASSEMBLIES:
+    for sid, nm, desc in ASSEMBLIES:
         L.append(f"- **{sid}** ({nm}): {desc}")
     L += ["", TRAIN, "",
           "## Placeholder sizes (mm), all editable in train_spec.py", "",

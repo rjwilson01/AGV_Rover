@@ -35,3 +35,6 @@ See `PARTS.md` (P1 to P10, SA1 to SA4). `make parts` writes one .FCStd per part 
 `agv_paths.py` keeps binaries out of git. `freecad_build_train.fcmacro` saves `train3.FCStd` to the OneDrive mirror of this folder:
 `<OneDrive>\Documents\` + this folder's path below `<USERPROFILE>\LocalDocuments`
 (for example `C:\OneDrive\Documents\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad\train3.FCStd`). Nothing is tied to where the clone is, so moving it up a level under `LocalDocuments` works; the mirror folders are created as needed. Override with env vars `AGV_LOCAL_HEAD` and `AGV_BIN_HEAD`. `python agv_paths.py` prints the target path.
+
+## Sub-assemblies are defined once
+`train_spec.py` has one function per sub-assembly (`sa1`, `sa2`, `sa3`, `sa4`), each returning its parts in its own local frame (with the labels of the sub-assemblies they sit in). `build()` places instances of them to make the train, and `sa_local()` returns the same definitions for the SA files, so a change to a sub-assembly shows up in both. Add a part to a sub-assembly by editing its function only.

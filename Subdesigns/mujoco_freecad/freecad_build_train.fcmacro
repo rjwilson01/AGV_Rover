@@ -9,13 +9,14 @@ import Part
 # for running the macro by hand from FreeCAD's macro dialog.
 SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
     r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
-N_CHASSIS = 3
+N_CHASSIS = None   # set from train_spec.N_CHASSIS below
 if os.path.isdir(SPEC_DIR):
     sys.path.insert(0, SPEC_DIR)
 import importlib, train_spec, agv_paths, fc_shapes
 importlib.reload(train_spec)
 importlib.reload(agv_paths)
 importlib.reload(fc_shapes)
+N_CHASSIS = train_spec.N_CHASSIS
 import fc_shapes
 from fc_shapes import make_shape, V
 

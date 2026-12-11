@@ -39,7 +39,7 @@ def main():
     addr = (a.host, a.port)
     free_dof = model.joint("c1_free").dofadr[0]
     v_body = np.array([a.v, 0, 0])
-    wheel_rate = abs(a.v) / 0.15 * (1 if a.v < 0 else -1)
+    wheel_rate = abs(a.v) / (S.WHEEL_R * 1e-3) * (1 if a.v < 0 else -1)
     if a.passive:   # wheels roll freely: switch the velocity servos off
         model.actuator_gainprm[:, 0] = 0
         model.actuator_biasprm[:, :3] = 0

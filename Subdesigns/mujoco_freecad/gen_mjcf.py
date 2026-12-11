@@ -59,12 +59,12 @@ def main(n=S.N_CHASSIS, gravity=False):
         e = ET.SubElement(parent_el, "body", name=name, pos=fmt(sub(b["pos"], parent_pos)))
         j = b["joint"]
         if j == "free":
-            ET.SubElement(e, "joint", name=f"{name}_free", type="free", damping="2")
+            ET.SubElement(e, "joint", name=f"{name}_free", type="free", damping=f"{S.FREE_DAMPING:g}")
         elif j == "ball":   # pivot at the ball in the middle of the drawbar, half a pitch ahead
             ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", pos=fmt((-S.BALL_OFF, 0, 0)),
-                          range="0 40", damping="0.5")
+                          range=f"0 {S.BALL_RANGE_DEG:g}", damping=f"{S.BALL_DAMPING:g}")
         elif j == "wheel":
-            ET.SubElement(e, "joint", name=f"{name}_spin", type="hinge", axis="0 1 0", damping="0.05", armature="0.01")
+            ET.SubElement(e, "joint", name=f"{name}_spin", type="hinge", axis="0 1 0", damping=f"{S.WHEEL_DAMPING:g}", armature=f"{S.WHEEL_ARMATURE:g}")
         for p in by_body.get(name, []):
             collide = gravity and (p["name"].endswith("_p4") or p["name"].endswith("_p6"))
             g = geom_for(p, b["pos"], collide)
@@ -79,7 +79,7 @@ def main(n=S.N_CHASSIS, gravity=False):
     act = ET.SubElement(root, "actuator")
     for name in sp["order"]:
         if B[name]["joint"] == "wheel":
-            ET.SubElement(act, "velocity", name=f"{name}_drive", joint=f"{name}_spin", kv="2")
+            ET.SubElement(act, "velocity", name=f"{name}_drive", joint=f"{name}_spin", kv=f"{S.WHEEL_KV:g}")
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")
 

@@ -22,13 +22,14 @@ Test train for the MuJoCo to FreeCAD link. Strength of materials and assembly fi
 - **SA3** (axle_assembly): SA3 = SA2, 2 x P9, 2 x P10. The wheel assembly with its two bearings and two pillow blocks.
 - **SA4** (chassis_assembly): SA4 = P4, 2 x SA3. The chassis with a left and a right axle assembly.
 
-Train: SA4, SA1, SA4, SA1, SA4 (3 chassis, 2 drawbars).
+Train (default, N_CHASSIS = 3): SA4, SA1, SA4, SA1, SA4 for 3; one more SA1, SA4 per extra chassis.
 
 ## Placeholder sizes (mm), all editable in train_spec.py
 
 - Chassis P4 600 x 400 x 70; chassis spacing 1080; M5 holes (tap drill 4.2) 10 deep.
 - Ball P1 30 dia; cup P2 2.5 thick; rod P3 5 dia.
 - Wheel P5 270 dia x 60; tyre P6 300 OD x 270 ID x 60; sprocket P7 100 dia x 10; axle P8 20 dia x 190; bearing P9 47 OD x 20 ID x 40; pillow block P10 60 x 40 x 60.
+- Chassis count in the test train: 3. Wheel rolling radius 150.
 
 ## Files
 

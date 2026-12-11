@@ -20,7 +20,25 @@ N_CHASSIS = 3
 PITCH = 1080.0          # chassis centre spacing
 CH_L, CH_W, CH_H = 600.0, 400.0, 70.0
 CH_Z = 225.0            # chassis centre height (underside z=190)
-AXLE_Z = 150.0          # wheel radius 150 (300 dia)
+# wheel assembly (SA2) and axle assembly (SA3)
+WHEEL_D, WHEEL_W = 270.0, 60.0          # P5 wheel (rim) dia, width
+TYRE_OD = 300.0                         # P6 tyre outer dia (inner dia = WHEEL_D, same width)
+WHEEL_R = TYRE_OD / 2                   # rolling radius
+AXLE_Z = WHEEL_R                        # axle height = wheel radius
+SPROCKET_D, SPROCKET_W = 100.0, 10.0    # P7
+AXLE_D, AXLE_L = 20.0, 190.0            # P8 live axle
+BEARING_OD, BEARING_W = 47.0, 40.0      # P9 (bore = AXLE_D)
+PB_SIZE = (60.0, 40.0, 60.0)            # P10 pillow block x, y, z
+PB_Z_OFF = 10.0                         # pillow block centre above the axle
+WHEEL_Y = 240.0                         # wheel centre distance from the chassis centre line
+AXLE_Y = 185.0                          # axle centre distance from the centre line
+SPROCKET_Y = 200.0
+PB_Y = (110.0, 170.0)                   # pillow block / bearing positions from the centre line
+# MuJoCo-only settings
+BALL_RANGE_DEG = 40.0
+BALL_DAMPING = 0.5
+FREE_DAMPING = 2.0
+WHEEL_DAMPING, WHEEL_ARMATURE, WHEEL_KV = 0.05, 0.01, 2.0
 BALL_D = 30.0
 CUP_T = 2.5             # "slightly more than 2 mm"
 ROD_D = 5.0
@@ -58,18 +76,18 @@ def build(n=N_CHASSIS):
             sy = _side_y(s)
             sa3 = f"{c}{s}"
             wb = f"{c}{s}w"
-            wy = sy * 240.0
+            wy = sy * WHEEL_Y
             body(wb, (cx, wy, AXLE_Z), c, "wheel")
             # sa3 fixed parts in the chassis body: bearings + pillow blocks
-            for k, ay in enumerate((110.0, 170.0), 1):
+            for k, ay in enumerate(PB_Y, 1):
                 y = sy * ay
-                part(f"{sa3}_p10_{k}", c, "box", sa3, center=(cx, y, AXLE_Z + 10), size=(60, 40, 60), holes=[])
-                part(f"{sa3}_p9_{k}", c, "tube", sa3, center=(cx, y, AXLE_Z), axis="y", od=47, id=20, length=40, holes=[])
+                part(f"{sa3}_p10_{k}", c, "box", sa3, center=(cx, y, AXLE_Z + PB_Z_OFF), size=PB_SIZE, holes=[])
+                part(f"{sa3}_p9_{k}", c, "tube", sa3, center=(cx, y, AXLE_Z), axis="y", od=BEARING_OD, id=AXLE_D, length=BEARING_W, holes=[])
             # sa2 rotating parts in the wheel body
-            part(f"{wb}_p8", wb, "cyl", wb, center=(cx, sy * 185.0, AXLE_Z), axis="y", dia=20, length=190, holes=[])
-            part(f"{wb}_p7", wb, "cyl", wb, center=(cx, sy * 200.0, AXLE_Z), axis="y", dia=100, length=10, holes=[])
-            part(f"{wb}_p5", wb, "cyl", wb, center=(cx, wy, AXLE_Z), axis="y", dia=270, length=60, holes=[])
-            part(f"{wb}_p6", wb, "tube", wb, center=(cx, wy, AXLE_Z), axis="y", od=300, id=270, length=60, holes=[])
+            part(f"{wb}_p8", wb, "cyl", wb, center=(cx, sy * AXLE_Y, AXLE_Z), axis="y", dia=AXLE_D, length=AXLE_L, holes=[])
+            part(f"{wb}_p7", wb, "cyl", wb, center=(cx, sy * SPROCKET_Y, AXLE_Z), axis="y", dia=SPROCKET_D, length=SPROCKET_W, holes=[])
+            part(f"{wb}_p5", wb, "cyl", wb, center=(cx, wy, AXLE_Z), axis="y", dia=WHEEL_D, length=WHEEL_W, holes=[])
+            part(f"{wb}_p6", wb, "tube", wb, center=(cx, wy, AXLE_Z), axis="y", od=TYRE_OD, id=WHEEL_D, length=WHEEL_W, holes=[])
     for i in range(1, n):
         j = i + 1
         h = f"h{i}{j}"                       # sa1 (assembly name only, not a body)
@@ -116,7 +134,7 @@ ASSEMBLIES = [
     ("SA4", "chassis_assembly", "SA4 = P4, 2 x SA3. The chassis with a left and a right axle assembly.",
      "c2", [("", ["c2"]), ("SA3_l", ["c2l"]), ("SA2_l", ["c2lw"]), ("SA3_r", ["c2r"]), ("SA2_r", ["c2rw"])]),
 ]
-TRAIN = "Train: SA4, SA1, SA4, SA1, SA4 (3 chassis, 2 drawbars)."
+TRAIN = f"Train (default, N_CHASSIS = {N_CHASSIS}): SA4, SA1, SA4, SA1, SA4 for 3; one more SA1, SA4 per extra chassis."
 
 
 def origin_of(ref, spec):
@@ -141,7 +159,8 @@ def parts_markdown():
           "## Placeholder sizes (mm), all editable in train_spec.py", "",
           f"- Chassis P4 {CH_L:g} x {CH_W:g} x {CH_H:g}; chassis spacing {PITCH:g}; M5 holes (tap drill {HOLE_D}) {HOLE_DEPTH:g} deep.",
           f"- Ball P1 {BALL_D:g} dia; cup P2 {CUP_T} thick; rod P3 {ROD_D:g} dia.",
-          "- Wheel P5 270 dia x 60; tyre P6 300 OD x 270 ID x 60; sprocket P7 100 dia x 10; axle P8 20 dia x 190; bearing P9 47 OD x 20 ID x 40; pillow block P10 60 x 40 x 60.",
+          f"- Wheel P5 {WHEEL_D:g} dia x {WHEEL_W:g}; tyre P6 {TYRE_OD:g} OD x {WHEEL_D:g} ID x {WHEEL_W:g}; sprocket P7 {SPROCKET_D:g} dia x {SPROCKET_W:g}; axle P8 {AXLE_D:g} dia x {AXLE_L:g}; bearing P9 {BEARING_OD:g} OD x {AXLE_D:g} ID x {BEARING_W:g}; pillow block P10 {PB_SIZE[0]:g} x {PB_SIZE[1]:g} x {PB_SIZE[2]:g}.",
+          f"- Chassis count in the test train: {N_CHASSIS}. Wheel rolling radius {WHEEL_R:g}.",
           "", "## Files", "",
           "One .FCStd per part and per sub-assembly (named like `P1_ball.FCStd`, `SA3_axle_assembly.FCStd`) is made by `freecad_build_parts.fcmacro`. Each file has its part at its own origin (assemblies at the origin given by the assembly's own datum: SA1 ball centre, SA2 wheel centre, SA3 axle at chassis centre line, SA4 chassis centre). Parts inside a sub-assembly are copies, not links.",
           ""]

@@ -13,7 +13,7 @@ for m in (train_spec, agv_paths, fc_shapes):
     importlib.reload(m)
 from fc_shapes import make_shape, V
 
-spec = train_spec.build(3)
+spec = train_spec.build(train_spec.N_CHASSIS)
 byname = {p["name"]: p for p in spec["parts"]}
 OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")
 os.makedirs(OUT, exist_ok=True)

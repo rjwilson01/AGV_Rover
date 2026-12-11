@@ -30,3 +30,10 @@ assert np.allclose(np.eye(3) @ (p_obj - b0) + b0, p_obj)
 print("parts", len(names), "bodies", len(sp["bodies"]), "- all checks passed")
 import xml.dom.minidom as m
 m.parseString(gen_mjcf.main()); m.parseString(gen_mjcf.main(5, True)); print("mjcf ok (3 and 5 chassis)")
+
+# paths: binary mirror of the clone folder
+import os, agv_paths
+os.environ["AGV_LOCAL_HEAD"] = os.path.join(os.sep, "tmp", "lh"); os.environ["AGV_BIN_HEAD"] = os.path.join(os.sep, "tmp", "bh")
+assert agv_paths.mirror_dir(os.path.join(os.sep, "tmp", "lh", "GitProjects", "FC Macros", "AGV_Rover", "Subdesigns", "x")) == \
+    os.path.join(os.sep, "tmp", "bh", "GitProjects", "FC Macros", "AGV_Rover", "Subdesigns", "x")
+print("paths ok")

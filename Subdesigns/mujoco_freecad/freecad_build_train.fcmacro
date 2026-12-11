@@ -5,12 +5,16 @@
 import os, sys
 import FreeCAD as App
 import Part
-SPEC_DIR = r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"   
+# Folder of this macro (simulate.py runs it with __file__ set); the fixed path is only a fallback
+# for running the macro by hand from FreeCAD's macro dialog.
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
 N_CHASSIS = 3
 if os.path.isdir(SPEC_DIR):
     sys.path.insert(0, SPEC_DIR)
-import importlib, train_spec
+import importlib, train_spec, agv_paths
 importlib.reload(train_spec)
+importlib.reload(agv_paths)
 V = App.Vector
 AX = {"x": V(1, 0, 0), "y": V(0, 1, 0), "z": V(0, 0, 1)}
 
@@ -68,6 +72,9 @@ def make_doc():
 
 
 doc = make_doc()
+FCSTD = agv_paths.binary_path("train%d.FCStd" % N_CHASSIS, SPEC_DIR)
+doc.saveAs(FCSTD)          # build pose is saved before any animation moves the parts
+App.Console.PrintMessage("saved %s\n" % FCSTD)
 try:
     import FreeCADGui
     FreeCADGui.SendMsgToActiveView("ViewFit")

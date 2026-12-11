@@ -1,5 +1,5 @@
 """Generate the MuJoCo model of the test train from train_spec.py.
-usage: python gen_mjcf.py [n_chassis] [--gravity] > train.xml
+usage: python gen_mjcf.py [n_chassis] [--gravity] [-o mjmodel.xml]
 Default is zero gravity and no ground, a motion test for the FreeCAD link."""
 import sys
 import xml.etree.ElementTree as ET
@@ -59,10 +59,8 @@ def main(n=S.N_CHASSIS, gravity=False):
         e = ET.SubElement(parent_el, "body", name=name, pos=fmt(sub(b["pos"], parent_pos)))
         j = b["joint"]
         if j == "free":
-            ET.SubElement(e, "freejoint", name=f"{name}_free")
-        elif j == "ball":
-            ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", range="0 40", damping="0.5")
-        elif j == "hitch_end":   # pivot at the ball at the front end of this chassis
+            ET.SubElement(e, "joint", name=f"{name}_free", type="free", damping="2")
+        elif j == "ball":   # pivot at the ball in the middle of the drawbar, half a pitch ahead
             ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", pos=fmt((-S.BALL_OFF, 0, 0)),
                           range="0 40", damping="0.5")
         elif j == "wheel":
@@ -87,5 +85,16 @@ def main(n=S.N_CHASSIS, gravity=False):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    print(main(int(args[0]) if args else S.N_CHASSIS, "--gravity" in sys.argv))
+    argv = sys.argv[1:]
+    out = None
+    if "-o" in argv:
+        k = argv.index("-o")
+        out = argv[k + 1]
+        del argv[k:k + 2]
+    args = [a for a in argv if not a.startswith("--")]
+    text = main(int(args[0]) if args else S.N_CHASSIS, "--gravity" in argv)
+    if out:
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+    else:
+        print(text)

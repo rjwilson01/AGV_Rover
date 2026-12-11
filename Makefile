@@ -59,28 +59,28 @@ git:
 	git push
 	git status
 
-FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
-SIM_SCRIPT := .\Subdesigns\mujoco_freecad\simulate.py
-SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
-
-
-train:gen_mjcf.py 
 
 animate:
+MJDIR := Subdesigns/mujoco_freecad
+MJMODEL := $(MJDIR)/mjmodel.xml
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
 SIM_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
 SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
-
-FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
 ANIMATE_PS1 := .\Subdesigns\mujoco_freecad\animate.ps1
 ANIMATE_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
-SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
 
 .PHONY: animate
 
-animate:
+# MuJoCo model regenerated whenever the shared spec or the generator changes
+$(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
+	$(PYTHON) $(MJDIR)/gen_mjcf.py -o $(MJMODEL)
+
+# the sender sends STOP when it ends (window closed or Ctrl-C), which closes FreeCAD
+animate: $(MJMODEL)
 	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)" \
 		-FreeCadPath "$(FREECAD)" \
 		-AnimateScript "$(ANIMATE_SCRIPT)" \
 		-SenderScript "$(SENDER_SCRIPT)"
+
+.PHONY: animate
 

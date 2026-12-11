@@ -53,3 +53,17 @@ view: compile selfcheck
 
 clean-logs:
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
+
+git:
+	git pull
+	git push
+	git status
+
+FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
+SIM_SCRIPT := .\Subdesigns\mujoco_freecad\simulate.py
+SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
+
+animate:
+	cmd /c start "" "$(FREECAD)" "$(SIM_SCRIPT)"
+	timeout /t 4 /nobreak > nul
+	uv run "$(SENDER_SCRIPT)"

@@ -22,6 +22,8 @@ def main():
     ap.add_argument("--v", type=float, default=-0.3, help="c1 speed along x, m/s (negative = forward)")
     ap.add_argument("--yawrate", type=float, default=0.1, help="c1 yaw rate rad/s")
     ap.add_argument("--viewer", action="store_true")
+    ap.add_argument("--passive", action="store_true",
+                    help="no scripted motion; opens the viewer so you can drag bodies (double-click a body, Ctrl+right-drag to push, Ctrl+left-drag to rotate)")
     a = ap.parse_args()
 
     model = mujoco.MjModel.from_xml_string(gen_mjcf.main())
@@ -36,8 +38,11 @@ def main():
     free_dof = model.joint("c1_free").dofadr[0]
     v_body = np.array([a.v, 0, 0])
     wheel_rate = abs(a.v) / 0.15 * (1 if a.v < 0 else -1)
+    if a.passive:   # wheels roll freely: switch the velocity servos off
+        model.actuator_gainprm[:, 0] = 0
+        model.actuator_biasprm[:, :3] = 0
     viewer = None
-    if a.viewer:
+    if a.viewer or a.passive:
         from mujoco import viewer as mjviewer
         viewer = mjviewer.launch_passive(model, data)
     seq, t_next, wall0 = 0, 0.0, time.time()
@@ -45,10 +50,11 @@ def main():
     try:
         while viewer is None or viewer.is_running():
             # kinematic drive of c1: body-frame velocity -> world
-            R = data.xmat[ids["c1"]].reshape(3, 3)
-            data.qvel[free_dof:free_dof + 3] = R @ v_body
-            data.qvel[free_dof + 3:free_dof + 6] = np.array([0, 0, a.yawrate])
-            for i in wheel_acts:
+            if not a.passive:
+              R = data.xmat[ids["c1"]].reshape(3, 3)
+              data.qvel[free_dof:free_dof + 3] = R @ v_body
+              data.qvel[free_dof + 3:free_dof + 6] = np.array([0, 0, a.yawrate])
+              for i in wheel_acts:
                 data.ctrl[i] = wheel_rate
             mujoco.mj_step(model, data)
             if data.time >= t_next:

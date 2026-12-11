@@ -6,19 +6,19 @@ Nothing here has been run in FreeCAD or MuJoCo yet (neither was available where 
 ## Files
 - `train_spec.py`: single source of truth (parts, assemblies, bodies, positions). Edit `N_CHASSIS` or dimensions here.
 - `gen_mjcf.py`: writes the MuJoCo model (`python gen_mjcf.py [n] [--gravity] > train.xml`). Zero gravity, no ground by default.
-- `mujoco_sender.py`: runs it, drives c1 along a curve (the rest follow through the ball joints, wheels spin), streams poses.
+- `mujoco_sender.py`: add `--viewer` for the MuJoCo window, or `--passive` for no scripted motion (push bodies with Ctrl+right-drag in the viewer). Otherwise runs it, drives c1 along a curve (the rest follow through the ball joints, wheels spin), streams poses.
 - `freecad_build_train.fcmacro`: builds the train in FreeCAD (set `SPEC_DIR` at the top).
 - `freecad_receive.fcmacro`: run to start receiving, run again to stop.
 
 ## Test train: sa4, sa1, sa4, sa1, sa4
 p1 ball (sphere, threaded hole), p2 cup (half sphere shell 2.5 mm), p3 rod (5 mm), p4 chassis box, p5 wheel, p6 tyre, p7 sprocket, p8 live axle, p9 bearing, p10 pillow block.
-sa1 = rod p3 with a ball joint at each end (p1 + p2 twice). I assumed the p1 balls are on the chassis ends and the p2 cups are on the rod. Correct me if the intent differs.
+sa1 = p3 rod, p1 ball, p2 cup, p3 rod: the ball joint is in the middle of the drawbar. Rod + ball are fixed to the leading chassis, cup + rod to the following one (MuJoCo ball joint between the two chassis at the ball centre).
 sa2 = p5 p6 p7 p8 (one rotating body). sa3 = sa2 + 2 x p9 + 2 x p10 (one per side). sa4 = p4 + 2 x sa3.
 
 ## Naming (works for any number of chassis and repeated parts)
 - Chassis `c1..cN`, front to back. Side `l` = -Y (forward is -X), `r` = +Y.
-- Rigid bodies (what MuJoCo moves): `c1` (sa4 frame, p4, p9, p10, hitch balls), `c1lw` / `c1rw` (sa2, spins), `h12` (sa1: rod and cups).
-- FreeCAD objects: `<assembly>_<part>[_index]`: `c2_p4`, `c2l_p10_1`, `c2lw_p6`, `h12_p3`, `h12_p2_a`. Unique names, so any number of identical parts.
+- Rigid bodies (what MuJoCo moves): `c1` (sa4 frame, p4, p9, p10, hitch balls), `c1lw` / `c1rw` (sa2, spins), (no body for sa1: its parts move with c1 and c2).
+- FreeCAD objects: `<assembly>_<part>[_index]`: `c2_p4`, `c2l_p10_1`, `c2lw_p6`, `h12_p3_a`, `h12_p2`. Unique names, so any number of identical parts.
 - Each FreeCAD object has properties `MjBody` (the body that moves it) and `MjBodyPlacement0` (that body's build pose). The receiver uses nothing else.
 - Packet: `{"v":1,"t":s,"n":seq,"b":{"c1":[x,y,z,qw,qx,qy,qz],...}}`, metres, MuJoCo quaternion order, world frame = build frame. The macro does mm and quaternion order.
 - Placement rule: new = T_body(t) * T_body0^-1 * P_object_build. The drawing origin does not need to match the MuJoCo body frame.

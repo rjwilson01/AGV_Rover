@@ -59,10 +59,8 @@ def main(n=S.N_CHASSIS, gravity=False):
         e = ET.SubElement(parent_el, "body", name=name, pos=fmt(sub(b["pos"], parent_pos)))
         j = b["joint"]
         if j == "free":
-            ET.SubElement(e, "freejoint", name=f"{name}_free")
-        elif j == "ball":
-            ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", range="0 40", damping="0.5")
-        elif j == "hitch_end":   # pivot at the ball at the front end of this chassis
+            ET.SubElement(e, "joint", name=f"{name}_free", type="free", damping="2")
+        elif j == "ball":   # pivot at the ball in the middle of the drawbar, half a pitch ahead
             ET.SubElement(e, "joint", name=f"{name}_ball", type="ball", pos=fmt((-S.BALL_OFF, 0, 0)),
                           range="0 40", damping="0.5")
         elif j == "wheel":

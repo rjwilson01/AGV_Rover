@@ -1,0 +1,76 @@
+# FreeCAD macro: save every part (P1..P10) and sub-assembly (SA1..SA4) as its own .FCStd, plus a README,
+# into <mirror>/parts/ (the OneDrive mirror of this folder, see agv_paths.py).  Works in FreeCAD or FreeCADCmd.
+# Definitions come from train_spec.PARTS / ASSEMBLIES.  UNTESTED in FreeCAD.
+import os, re, sys
+import FreeCAD as App
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec, agv_paths, fc_shapes
+for m in (train_spec, agv_paths, fc_shapes):
+    importlib.reload(m)
+from fc_shapes import make_shape, V
+
+spec = train_spec.build(3)
+byname = {p["name"]: p for p in spec["parts"]}
+OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")
+os.makedirs(OUT, exist_ok=True)
+
+
+def local_name(p):
+    m = re.search(r"_p(\d+)", p["name"])
+    return "P" + m.group(1) if m else p["name"]
+
+
+def add_part(doc, p, origin, label, group=None):
+    sh = make_shape(p)
+    sh.translate(-V(*origin))
+    o = doc.addObject("Part::Feature", label)
+    o.Label = label
+    o.Shape = sh
+    o.addProperty("App::PropertyString", "PartId", "Parts").PartId = local_name(p)
+    if group is not None:
+        group.addObject(o)
+    return o
+
+
+def save(doc, fname):
+    doc.recompute()
+    path = os.path.join(OUT, fname + ".FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    App.Console.PrintMessage("saved %s\n" % path)
+
+
+# ---- single parts, each at its own origin (its centre) ----
+for pid, nm, desc, inst in train_spec.PARTS:
+    p = byname[inst]
+    doc = App.newDocument(pid)
+    o = add_part(doc, p, p["center"], pid)
+    o.addProperty("App::PropertyString", "Description", "Parts").Description = desc
+    save(doc, "%s_%s" % (pid, nm))
+
+# ---- sub-assemblies ----
+for sid, nm, desc, origin_ref, members in train_spec.ASSEMBLIES:
+    org = train_spec.origin_of(origin_ref, spec)
+    doc = App.newDocument(sid)
+    counts = {}
+    for sub, groups in members:
+        grp = None
+        if sub:
+            grp = doc.addObject("App::DocumentObjectGroup", "G_" + sub)
+            grp.Label = sub
+        for p in spec["parts"]:
+            if p["group"] in groups:
+                base = "%s%s" % (sub + "_" if sub else "", local_name(p))
+                counts[base] = counts.get(base, 0) + 1
+                add_part(doc, p, org, "%s_%d" % (base, counts[base]), grp)
+    g = doc.addObject("App::DocumentObjectGroup", "Description")
+    g.Label = desc[:200]
+    save(doc, "%s_%s" % (sid, nm))
+
+with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(train_spec.parts_markdown())
+App.Console.PrintMessage("parts written to %s\n" % OUT)

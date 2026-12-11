@@ -69,7 +69,10 @@ SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
 ANIMATE_PS1 := .\Subdesigns\mujoco_freecad\animate.ps1
 ANIMATE_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
 
-.PHONY: animate
+FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
+PARTS_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_parts.fcmacro
+
+.PHONY: animate parts
 
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
@@ -82,5 +85,7 @@ animate: $(MJMODEL)
 		-AnimateScript "$(ANIMATE_SCRIPT)" \
 		-SenderScript "$(SENDER_SCRIPT)"
 
-.PHONY: animate
-
+# one .FCStd per part and sub-assembly + README, saved to the OneDrive mirror (parts folder)
+parts:
+	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
+	$(PYTHON) -c "import sys; sys.path.insert(0, r'$(MJDIR)'); import train_spec; open(r'$(MJDIR)/PARTS.md','w',newline='\n').write(train_spec.parts_markdown())"

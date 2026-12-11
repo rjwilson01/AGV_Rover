@@ -1,7 +1,7 @@
 # FreeCAD macro: save every part (P1..P10) and sub-assembly (SA1..SA4) as its own .FCStd, plus a README,
 # into <mirror>/parts/ (the OneDrive mirror of this folder, see agv_paths.py).  Works in FreeCAD or FreeCADCmd.
 # Definitions come from train_spec.PARTS / ASSEMBLIES.  UNTESTED in FreeCAD.
-import os, re, sys
+import hashlib, json, os, re, shutil, sys
 import FreeCAD as App
 
 SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
@@ -36,25 +36,72 @@ def add_part(doc, p, origin, label, group=None):
     return o
 
 
-def save(doc, fname):
+HASH_FILE = os.path.join(OUT, ".hashes.json")
+try:
+    with open(HASH_FILE) as f:
+        HASHES = json.load(f)
+except Exception:
+    HASHES = {}
+
+
+with open(os.path.join(SPEC_DIR, "fc_shapes.py"), "rb") as _f:
+    CODE = hashlib.sha1(_f.read()).hexdigest()      # a change to the geometry code rebuilds everything
+
+
+def shape_key(p, origin=None):
+    """What defines the shape: kind and sizes, holes and position relative to the part's own centre
+    (and, for an assembly, the part's position relative to the assembly origin). Names and world position do not matter."""
+    c = p["center"]
+    k = {a: v for a, v in p.items() if a not in ("name", "body", "group", "center", "holes")}
+    k["holes"] = [[[pt[i] - c[i] for i in range(3)], d, dia, dep] for (pt, d, dia, dep) in p.get("holes", [])]
+    if origin is not None:
+        k["at"] = [c[i] - origin[i] for i in range(3)]
+    return k
+
+
+def digest(*things):
+    return hashlib.sha1(json.dumps([CODE] + list(things), sort_keys=True, default=str).encode()).hexdigest()
+
+
+def up_to_date(fname, h):
+    """True when the file exists and was built from exactly these inputs, so it is left alone (manual edits kept)."""
+    return HASHES.get(fname) == h and os.path.exists(os.path.join(OUT, fname + ".FCStd"))
+
+
+def save(doc, fname, h):
     doc.recompute()
     path = os.path.join(OUT, fname + ".FCStd")
+    if os.path.exists(path):                  # inputs changed: keep the old file as a backup, then rebuild
+        shutil.copyfile(path, path + ".old")
+        App.Console.PrintWarning("%s rebuilt (inputs changed); previous copy kept as %s.old\n" % (fname, fname))
     doc.saveAs(path)
     App.closeDocument(doc.Name)
+    HASHES[fname] = h
     App.Console.PrintMessage("saved %s\n" % path)
 
 
 # ---- single parts, each at its own origin (its centre) ----
 for pid, nm, desc, inst in train_spec.PARTS:
     p = byname[inst]
+    fname = "%s_%s" % (pid, nm)
+    h = digest(shape_key(p), desc)
+    if up_to_date(fname, h):
+        App.Console.PrintMessage("%s unchanged, skipped\n" % fname)
+        continue
     doc = App.newDocument(pid)
     o = add_part(doc, p, p["center"], pid)
     o.addProperty("App::PropertyString", "Description", "Parts").Description = desc
-    save(doc, "%s_%s" % (pid, nm))
+    save(doc, fname, h)
 
 # ---- sub-assemblies ----
 for sid, nm, desc, origin_ref, members in train_spec.ASSEMBLIES:
     org = train_spec.origin_of(origin_ref, spec)
+    fname = "%s_%s" % (sid, nm)
+    # an assembly depends on the data of every part it contains (so a change to P8 rebuilds P8, SA2, SA3, SA4, not P1)
+    h = digest(desc, members, [shape_key(p, org) for sub, gs in members for p in spec["parts"] if p["group"] in gs])
+    if up_to_date(fname, h):
+        App.Console.PrintMessage("%s unchanged, skipped\n" % fname)
+        continue
     doc = App.newDocument(sid)
     counts = {}
     for sub, groups in members:
@@ -69,8 +116,10 @@ for sid, nm, desc, origin_ref, members in train_spec.ASSEMBLIES:
                 add_part(doc, p, org, "%s_%d" % (base, counts[base]), grp)
     g = doc.addObject("App::DocumentObjectGroup", "Description")
     g.Label = desc[:200]
-    save(doc, "%s_%s" % (sid, nm))
+    save(doc, fname, h)
 
+with open(HASH_FILE, "w") as f:
+    json.dump(HASHES, f, indent=1)
 with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n") as f:
     f.write(train_spec.parts_markdown())
 App.Console.PrintMessage("parts written to %s\n" % OUT)

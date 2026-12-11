@@ -15,7 +15,7 @@ try {
     Start-Sleep -Seconds $StartupDelaySeconds
 
     # Run the MuJoCo UDP sender (blocks here until finished or Ctrl+C)
-    uv run $SenderScript
+    uv run $SenderScript   --passive
 }
 finally {
     # Clean up FreeCAD if it didn't already exit via a UDP STOP packet

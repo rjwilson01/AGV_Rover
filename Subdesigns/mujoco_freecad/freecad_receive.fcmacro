@@ -1,0 +1,59 @@
+# FreeCAD macro: receive MuJoCo body poses over UDP and move every object whose MjBody matches.
+# Run once to start, run again to stop (toggle).  Set PORT to match mujoco_sender.py.
+# Placement math: new = (T_body(t) * T_body0^-1) * P_object_at_build.   No recompute per frame.
+# UNTESTED in FreeCAD.
+import json, socket
+import FreeCAD as App
+from PySide import QtCore
+
+PORT = 9871
+RATE_HZ = 30
+MM = 1000.0
+
+old = getattr(App, "_mj_rx", None)
+if old is not None:
+    old["timer"].stop()
+    old["sock"].close()
+    App._mj_rx = None
+    App.Console.PrintMessage("MuJoCo receiver stopped\n")
+else:
+    doc = App.ActiveDocument
+    objs = {}     # body -> list of (object, build placement)
+    for o in doc.Objects:
+        if hasattr(o, "MjBody") and hasattr(o, "MjBodyPlacement0"):
+            objs.setdefault(o.MjBody, []).append((o, App.Placement(o.Placement), App.Placement(o.MjBodyPlacement0)))
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", PORT))
+    sock.setblocking(False)
+    state = {"n": -1, "unknown": set()}
+
+    def poll():
+        pkt = None
+        try:
+            while True:                       # drain, keep only the newest datagram
+                pkt = sock.recv(65535)
+        except (BlockingIOError, OSError):
+            pass
+        if pkt is None:
+            return
+        try:
+            msg = json.loads(pkt.decode())
+        except ValueError:
+            return
+        for name, q in msg.get("b", {}).items():
+            if name not in objs:
+                if name not in state["unknown"]:
+                    state["unknown"].add(name)
+                    App.Console.PrintWarning("no FreeCAD objects for body %s\n" % name)
+                continue
+            # MuJoCo quaternion w,x,y,z -> FreeCAD Rotation(x,y,z,w); metres -> mm
+            tb = App.Placement(App.Vector(q[0] * MM, q[1] * MM, q[2] * MM), App.Rotation(q[4], q[5], q[6], q[3]))
+            for (o, p0, b0) in objs[name]:
+                o.Placement = tb.multiply(b0.inverse()).multiply(p0)
+        state["n"] = msg.get("n", state["n"])
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(poll)
+    timer.start(int(1000 / RATE_HZ))
+    App._mj_rx = {"timer": timer, "sock": sock}
+    App.Console.PrintMessage("MuJoCo receiver on UDP %d, %d bodies mapped\n" % (PORT, len(objs)))

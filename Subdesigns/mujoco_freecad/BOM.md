@@ -6,9 +6,9 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 
 | ID | Item | Qty | Source | Supplier / part | Status |
 |---|---|---|---|---|---|
-| P1 | Ball | 2 | make | TBD | modelled |
-| P2 | Cup | 2 | make | TBD | modelled |
-| P3 | Rod | 4 | buy+machine | TBD | modelled |
+| P1 | Ball | 3 | make | TBD | modelled |
+| P2 | Cup | 3 | make | TBD | modelled |
+| P3 | Rod | 6 | buy+machine | TBD | modelled |
 | P4 | Chassis frame | 3 | make | 4080 aluminium T-slot (supplier TBD) | modelled |
 | P5 | Wheel | 6 | buy | TBD | modelled |
 | P6 | Tyre | 6 | buy | TBD | modelled |
@@ -36,9 +36,9 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 
 | ID | Item | Qty | Operations |
 |---|---|---|---|
-| P1 | Ball | 2 | turn sphere; tap threaded hole |
-| P2 | Cup | 2 | half-sphere shell, wall just over 2 mm; tap threaded hole |
-| P3 | Rod | 4 | cut to length; thread both ends |
+| P1 | Ball | 3 | turn sphere; tap threaded hole |
+| P2 | Cup | 3 | half-sphere shell, wall just over 2 mm; tap threaded hole |
+| P3 | Rod | 6 | cut to length; thread both ends |
 | P4 | Chassis frame | 3 | cut rails; tap/drill holes as required |
 | P7 | Axle sprocket (08B-1) | 6 | bore/keyway check 25 mm, 8 x 7 key |
 | P8 | Axle (stub), 25 mm keyed bright mild steel | 6 | cut from 1 m stock to ~200-250; bevel ends; grind flat / dimple under the bearing grub screws; cross-drill 6 mm for wheel pin |
@@ -52,7 +52,7 @@ Stock items are ordered as stock, not as the cut parts, so the order quantity ca
 
 | ID | Order | Order qty | For BOM qty | Supplier / part | Remark |
 |---|---|---|---|---|---|
-| P3 | each | 4 | 4 | TBD |  |
+| P3 | each | 6 | 6 | TBD |  |
 | P5 | each | 6 | 6 | TBD |  |
 | P6 | each | 6 | 6 | TBD |  |
 | P7 | each | 6 | 6 | TBD |  |
@@ -73,3 +73,20 @@ Stock items are ordered as stock, not as the cut parts, so the order quantity ca
 | X15 | each | 24 | 24 | TBD |  |
 
 UCF205: one unit per P10 (P9 comes with it), so 12 units.
+
+## Mass and centre of mass by rigid body (PLACEHOLDER masses, drawn parts only)
+
+Masses come from the BOM rules (steel density for solid steel shapes, other items placeholders). Batteries, motors, electronics and other undrawn items are not included yet, so the real centre of mass will be different.
+
+| Body | Mass kg | CoM in the body frame (mm) | CoM in the build frame (mm) |
+|---|---|---|---|
+| c1 | 11.01 | 4, 0, -29 | 4, 0, 196 |
+| c1lw | 6.27 | 0, 9, 0 | 0, -231, 150 |
+| c1rw | 6.27 | 0, -9, 0 | 0, 231, 150 |
+| c2 | 11.01 | 4, 0, -29 | 1084, 0, 196 |
+| c2lw | 6.27 | 0, 9, 0 | 1080, -231, 150 |
+| c2rw | 6.27 | 0, -9, 0 | 1080, 231, 150 |
+| c3 | 11.01 | 4, 0, -29 | 2164, 0, 196 |
+| c3lw | 6.27 | 0, 9, 0 | 2160, -231, 150 |
+| c3rw | 6.27 | 0, -9, 0 | 2160, 231, 150 |
+| **total** | 70.66 | | |

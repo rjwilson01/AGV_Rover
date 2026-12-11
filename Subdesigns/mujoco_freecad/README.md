@@ -41,3 +41,13 @@ See `PARTS.md` (P1 to P10, SA1 to SA4). `make parts` writes one .FCStd per part 
 
 ## Make and the junction
 `make parts` creates (once) a directory junction `Subdesigns/mujoco_freecad/_binary` pointing at the OneDrive mirror folder (git-ignored; `python agv_paths.py --link` does it by hand), so make sees the binaries by relative paths with no spaces. All part and sub-assembly files are rebuilt together when `train_spec.py`, `fc_shapes.py`, `agv_paths.py` or the macro is newer than `_binary/parts/README.md` (written last, so it is the marker). `make -B parts` forces it; deleting the `parts` folder or its README.md also triggers it. An existing file is saved as `.FCStd.old` before being replaced. There are no hash files.
+
+## Rigid sub-assemblies (type A)
+Every linkable unit is rigid; articulation is only between units, which is what MuJoCo joints are.
+- SA4 chassis body = P4 + 2 x SA3 (axle supports: 2 bearings, 2 pillow blocks) + SA1R (rear drawbar half: rod + ball) + SA1F (front half: cup + rod). One MuJoCo body per chassis (`c1`, `c2` ...).
+- SA2 wheel assembly = wheel, tyre, sprocket, axle. One MuJoCo body per wheel (`c1lw`, `c1rw` ...), spinning about the chassis.
+- The old SA1 (whole drawbar) is articulated at its ball joint, so it is split into SA1R and SA1F; the ball joint between two chassis is the MuJoCo ball joint. Every chassis has both halves (the first and last carry one unused half). Wheels use a 180 degree turn for the left side, not a mirror.
+- Fairlead and cable are not part of type A.
+
+## Mass
+BOM items carry mass rules (`bom.ITEMS[...]["mass"]`): steel density for solid steel shapes, placeholder kg for bought items, kg per metre for the 4080 rails. `masses.py` turns these into mass, centre of mass and inertia per rigid body, and `gen_mjcf.py` writes them as MuJoCo `<inertial>`, so the drawn shapes no longer set the mass. `python masses.py` prints the table (also appended to BOM.md). Undrawn items (batteries, motors, electronics) are not included yet.

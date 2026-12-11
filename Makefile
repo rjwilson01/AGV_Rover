@@ -86,8 +86,19 @@ animate: $(MJMODEL)
 		-AnimateScript "$(ANIMATE_SCRIPT)" \
 		-SenderScript "$(SENDER_SCRIPT)"
 
-# one .FCStd per part and sub-assembly + README, saved to the OneDrive mirror (parts folder)
-parts:
+# _binary is a junction to the OneDrive mirror folder, so make sees the binaries by relative paths
+BINLINK := $(MJDIR)/_binary
+PARTS_STAMP := $(BINLINK)/parts/README.md
+PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
+
+$(BINLINK):
+	$(PYTHON) $(MJDIR)/agv_paths.py --link
+
+# all part and sub-assembly .FCStd files are rebuilt together; the README is written last and is the marker.
+# To force: make -B parts   (an existing file is kept as .FCStd.old).  Deleting the parts folder or README.md also rebuilds.
+parts: $(PARTS_STAMP)
+
+$(PARTS_STAMP): $(PARTS_DEPS) | $(BINLINK)
 	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
 	$(PYTHON) -c "import sys; sys.path.insert(0, r'$(MJDIR)'); import train_spec; open(r'$(MJDIR)/PARTS.md','w',newline='\n').write(train_spec.parts_markdown())"
 

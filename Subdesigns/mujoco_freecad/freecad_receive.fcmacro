@@ -7,6 +7,8 @@ import FreeCAD as App
 from PySide import QtCore
 
 PORT = 9871
+CLOSE_DOC_ON_STOP = True     # close the drawing (unsaved changes are discarded) when the sender says STOP
+QUIT_ON_STOP = True          # and quit FreeCAD
 RATE_HZ = 30
 MM = 1000.0
 
@@ -27,11 +29,28 @@ else:
     sock.setblocking(False)
     state = {"n": -1, "unknown": set()}
 
+    def stop():
+        timer.stop()
+        sock.close()
+        App._mj_rx = None
+        App.Console.PrintMessage("MuJoCo sender said STOP, receiver closed\n")
+        if CLOSE_DOC_ON_STOP and doc is not None:
+            try:
+                App.closeDocument(doc.Name)      # closing it discards changes, so there is no save prompt
+            except Exception as e:
+                App.Console.PrintWarning("could not close document: %s\n" % e)
+        if QUIT_ON_STOP:
+            QtCore.QCoreApplication.quit()
+
     def poll():
         pkt = None
         try:
-            while True:                       # drain, keep only the newest datagram
-                pkt = sock.recv(65535)
+            while True:                       # drain, keep only the newest pose datagram
+                d = sock.recv(65535)
+                if d.strip() == b"STOP":
+                    stop()
+                    return
+                pkt = d
         except (BlockingIOError, OSError):
             pass
         if pkt is None:

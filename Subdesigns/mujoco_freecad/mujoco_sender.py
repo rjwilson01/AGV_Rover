@@ -21,12 +21,14 @@ def main():
     ap.add_argument("--rate", type=float, default=30.0)
     ap.add_argument("--v", type=float, default=-0.3, help="c1 speed along x, m/s (negative = forward)")
     ap.add_argument("--yawrate", type=float, default=0.1, help="c1 yaw rate rad/s")
+    ap.add_argument("--model", default=None, help="MJCF file (default: generated from train_spec.py)")
     ap.add_argument("--viewer", action="store_true")
     ap.add_argument("--passive", action="store_true",
                     help="no scripted motion; opens the viewer so you can drag bodies (double-click a body, Ctrl+right-drag to push, Ctrl+left-drag to rotate)")
     a = ap.parse_args()
 
-    model = mujoco.MjModel.from_xml_string(gen_mjcf.main())
+    model = (mujoco.MjModel.from_xml_path(a.model) if a.model
+             else mujoco.MjModel.from_xml_string(gen_mjcf.main()))
     data = mujoco.MjData(model)
     sp = S.build()
     names = [n for n in sp["order"]]
@@ -71,6 +73,12 @@ def main():
                 time.sleep(lag)
     except KeyboardInterrupt:
         pass
+    finally:   # tell the FreeCAD receiver to shut down (UDP can drop packets, so send a few)
+        for _ in range(3):
+            sock.sendto(b"STOP", addr)
+            time.sleep(0.02)
+        sock.close()
+        print("[sender] stopped, STOP sent")
 
 
 if __name__ == "__main__":

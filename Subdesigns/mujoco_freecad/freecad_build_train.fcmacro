@@ -34,6 +34,9 @@ def make_doc():
         o.Label = p["name"]
         o.Shape = make_shape(p)
         o.addProperty("App::PropertyString", "MjBody", "Mujoco").MjBody = p["body"]
+        import re as _re
+        _m = _re.search(r"_p(\d+)", p["name"])
+        o.addProperty("App::PropertyString", "PartId", "BOM").PartId = ("P" + _m.group(1)) if _m else ""
         o.addProperty("App::PropertyPlacement", "MjBodyPlacement0", "Mujoco")
         bp = spec["bodies"][p["body"]]["pos"]
         o.MjBodyPlacement0 = App.Placement(V(*bp), App.Rotation())

@@ -26,12 +26,12 @@ TYRE_OD = 300.0                         # P6 tyre outer dia (inner dia = WHEEL_D
 WHEEL_R = TYRE_OD / 2                   # rolling radius
 AXLE_Z = WHEEL_R                        # axle height = wheel radius
 SPROCKET_D, SPROCKET_W = 100.0, 10.0    # P7
-AXLE_D, AXLE_L = 20.0, 190.0            # P8 live axle
-BEARING_OD, BEARING_W = 47.0, 40.0      # P9 (bore = AXLE_D)
+AXLE_D, AXLE_L = 25.0, 200.0            # P8 live axle: 25 mm keyed bright mild steel, cut ~200-250
+BEARING_OD, BEARING_W = 52.0, 40.0      # P9 (bore = AXLE_D, placeholder body of a UCF205 unit)
 PB_SIZE = (60.0, 40.0, 60.0)            # P10 pillow block x, y, z
 PB_Z_OFF = 10.0                         # pillow block centre above the axle
 WHEEL_Y = 240.0                         # wheel centre distance from the chassis centre line
-AXLE_Y = 185.0                          # axle centre distance from the centre line
+AXLE_Y = 190.0                          # axle centre distance from the centre line
 SPROCKET_Y = 200.0
 PB_Y = (110.0, 170.0)                   # pillow block / bearing positions from the centre line
 # MuJoCo-only settings

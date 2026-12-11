@@ -70,9 +70,10 @@ ANIMATE_PS1 := .\Subdesigns\mujoco_freecad\animate.ps1
 ANIMATE_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
 
 FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
+BOM_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_export_bom.fcmacro
 PARTS_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_parts.fcmacro
 
-.PHONY: animate parts
+.PHONY: animate parts bom
 
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
@@ -89,3 +90,8 @@ animate: $(MJMODEL)
 parts:
 	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
 	$(PYTHON) -c "import sys; sys.path.insert(0, r'$(MJDIR)'); import train_spec; open(r'$(MJDIR)/PARTS.md','w',newline='\n').write(train_spec.parts_markdown())"
+
+# BOM, manufacture and purchase lists counted from the FreeCAD train document (written to the OneDrive mirror)
+bom:
+	"$(FREECADCMD)" "$(BOM_SCRIPT)"
+	$(PYTHON) $(MJDIR)/bom.py

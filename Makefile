@@ -60,10 +60,19 @@ git:
 	git status
 
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
+MJDIR := Subdesigns/mujoco_freecad
 SIM_SCRIPT := .\Subdesigns\mujoco_freecad\simulate.py
 SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
+MJMODEL := $(MJDIR)/mjmodel.xml
 
-animate:
+# MuJoCo model regenerated whenever the shared spec or the generator changes
+$(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
+	$(PYTHON) $(MJDIR)/gen_mjcf.py -o $(MJMODEL)
+
+# the sender sends STOP when it ends (window closed or Ctrl-C), which closes FreeCAD
+animate: $(MJMODEL)
 	cmd /c start "" "$(FREECAD)" "$(SIM_SCRIPT)"
 	timeout /t 4 /nobreak > nul
-	uv run "$(SENDER_SCRIPT)"
+	uv run "$(SENDER_SCRIPT)" --model $(MJMODEL) --passive
+
+.PHONY: animate

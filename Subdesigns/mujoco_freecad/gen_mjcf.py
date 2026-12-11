@@ -1,5 +1,5 @@
 """Generate the MuJoCo model of the test train from train_spec.py.
-usage: python gen_mjcf.py [n_chassis] [--gravity] > train.xml
+usage: python gen_mjcf.py [n_chassis] [--gravity] [-o mjmodel.xml]
 Default is zero gravity and no ground, a motion test for the FreeCAD link."""
 import sys
 import xml.etree.ElementTree as ET
@@ -85,5 +85,16 @@ def main(n=S.N_CHASSIS, gravity=False):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    print(main(int(args[0]) if args else S.N_CHASSIS, "--gravity" in sys.argv))
+    argv = sys.argv[1:]
+    out = None
+    if "-o" in argv:
+        k = argv.index("-o")
+        out = argv[k + 1]
+        del argv[k:k + 2]
+    args = [a for a in argv if not a.startswith("--")]
+    text = main(int(args[0]) if args else S.N_CHASSIS, "--gravity" in argv)
+    if out:
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+    else:
+        print(text)

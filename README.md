@@ -162,6 +162,7 @@ Example: `20-t_real_layout,t_w35_p03,20+t_wide_uturn`.
 | `--no-friction` | with --view: frictionless floor (floor friction 0 and condim=1 on all geoms) |
 | `--dump-xml FILE` | with --view: also write the generated MJCF to FILE |
 | `--drive SPEC` | open-loop lead profile for impulse/step-response tests: start:end:speed:curvature,... (replaces path following; followers run their normal algorithm) |
+| `--ir-camera` | close the cable pitch/roll trim on the simulated IR camera readings (same as --set controller.use_ir_camera_feedback=true); the sensor model itself is set in [ir_camera] |
 | `--no-viewer` | run headless, faster than real time |
 <!-- END:cli -->
 
@@ -258,7 +259,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 | `retension_release_s` | 1.0 |  |  | recovery time from the minimum scale back to 1 |
 | `guard_ramp_s` | 0.5 |  |  | follower speed ramps to/from zero over this long |
 | `start_ramp_s` | 2.0 |  |  | Wheel speed ramps 0 -> full over this long (0 = step). Avoids a launch torque kick. |
-| `use_ir_camera_feedback` | false |  |  |  |
+| `use_ir_camera_feedback` | false |  |  | true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero |
 | `cross_track_gain` | 0.55 |  |  | Pulls trailing axles onto the path (rad per meter of lateral error) |
 | `joint_angle_kp` | 0.35 |  |  | IR-camera joint angle P-trim against cable/tire scrub |
 | `joint_yaw_sign` | – | 1.0 |  | follower yaw relative to its leader is negative in a left turn |
@@ -491,6 +492,8 @@ Header lines start with `# ` (`log_version`, `git_commit`, `build_tag`, `started
 
 ## 9. Change log (newest first)
 
+* `--ir-camera` command-line flag: same as `--set controller.use_ir_camera_feedback=true` (appended last, so it beats test files and earlier `--set`), so the cable pitch/roll trim runs on the simulated IR camera readings. The sensor model (`[ir_camera]`) was already in `main` (the `ir-camera` branch commit 2988b79 is superseded by it), so that branch was not merged.
+* `electronics/um982/`: UM982 RTK GNSS board, one `um982_board.json` driving a KiCad symbol and footprint, a KiCad check script (ground, power, UART pairing, antenna shields) that exports a WireViz loom, and `UM982_Enclosure.FCMacro` (FreeCAD enclosure with standoffs, cut-outs and cable runs, WireViz export with lengths from the run geometry). Pin names and dimensions are placeholders until checked against the board; the FreeCAD macro and the KiCad script on a real schematic have not been run yet.
 * `make design` (`make_design_html.py`, standard library only) renders `design.xml` to `docs/design.html`: a table per section with value, unit, status badge and source, the XML comments as notes, and a list of the `tbd` items at the top. It is part of `make docs` and fails if the XML does not parse; it warns about a value with no status. The page is generated: edit `design.xml`.
 * `design.xml` (replaces `design.toml`): single source of truth for the hardware (chassis, drawbar and yaw drive, pin / roll swivel / pin hinge chain, cable, strain gauge, the four-cable hitch with passive and active ends, tracking tolerances). XML so every value can carry a comment, a unit, a `status` (design / model / assumed / estimate / derived / tbd) and a `src`. Unknowns are empty `tbd` elements. Corners use the simulator's tl / tr / bl / br; the old FL/FR/RL/RR "hitch points" were really the four cables of one hitch. Nothing reads it yet.
 * README.md and `make_readme.py` are now UTF-8. The file had been a mix (hand-written text UTF-8, generated blocks written as Windows cp1252 because `read_text()`/`write_text()` used the locale encoding). `make_readme.py` now names `encoding="utf-8"` on every read and write, so it behaves the same on Windows and Linux. Generated blocks carry an AUTO-GENERATED comment.

@@ -81,7 +81,7 @@
       <pitch unit="mm" status="design" src="user, 2026-12-08: 12.7 (1/2 in)">12.7</pitch>
       <roller_diameter unit="mm" status="design" src="user, 2026-12-08">8.51</roller_diameter>
       <inner_width unit="mm" status="design" src="user, 2026-12-08: between inner plates">7.75</inner_width>
-      <length_links status="tbd"/>
+      <length_links status="tbd">72 or 74 for a centre distance of about 300 to 315 mm (derived, see sprockets); an even count avoids an offset link</length_links>
     </chain>
 
     <sprockets>
@@ -89,13 +89,18 @@
       <!-- 13 teeth or more on the upper drive sprocket if possible. 11 to 12 teeth works at 4 km/h, but 13 or more runs
            smoother and avoids chordal action (speed pulsing). Pitch diameter = pitch / sin(180 / teeth):
            11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm. -->
-      <upper teeth="TBD" status="tbd">
+      <upper teeth="12" status="design" src="user, 2026-12-13: 12T on the 20 mm gearbox output shaft">
+        <bore unit="mm" status="design" src="user, 2026-12-13">20, keyed (check that a 12T 08B-1 sprocket is available with a 20 mm bore and keyway: the hub is small)</bore>
         <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
         <min_teeth_allowed status="design" src="user, 2026-12-08: 11-12 works at 4 km/h but pulses">11</min_teeth_allowed>
       </upper>
-      <lower teeth="TBD" status="tbd"/>
-      <ratio status="tbd"/>
-      <centre_distance unit="mm" status="tbd"/>
+      <lower teeth="36" status="design" src="user, 2026-12-13: 36T on the 25 mm live axle"><bore unit="mm" status="design">25, keyed 8 x 7</bore></lower>
+      <ratio status="design" src="user, 2026-12-13: 36 / 12">3</ratio>
+      <centre_distance unit="mm" status="tbd">
+        <!-- 12T / 36T on 08B-1 (pitch 12.7): pitch diameters 49.1 mm and 145.7 mm. Even link counts give these centre distances
+             (derived): 70 links 288.0 mm, 72 links 300.9, 74 links 313.7, 76 links 326.6, 78 links 339.4, 80 links 352.3. The chosen
+             value comes from the plate layout; the slot range (10 to 15 mm) takes up chain stretch. At 300 mm the wrap on the 12T is about 161 deg. -->
+      </centre_distance>
       <!-- Outside diameter is slightly larger than the pitch circle: add roughly 6 to 7 mm to the pitch radius when
            checking clearance against the skid plate or the drop-arm housing. -->
       <clearance_over_pitch_radius unit="mm" status="design" src="user, 2026-12-08: roughly 6-7">7</clearance_over_pitch_radius>
@@ -130,11 +135,29 @@
 
     <!-- Wheel size, sprocket sizes, gearing and motor are one set of decisions (see docs/assembly_spec_list.md section 4).
          Wheel rpm = speed / (2 pi x radius); total reduction = motor rpm / wheel rpm = gearbox ratio x (lower teeth / upper teeth). -->
-    <thrust_per_wheel unit="N" status="tbd"/>
-    <wheel_torque unit="N.m" status="tbd"/>
-    <total_reduction status="tbd"/>
-    <motor status="tbd"/>
-    <gearbox status="tbd"/>
+    <thrust_per_wheel unit="N" status="estimate" src="my estimate 2026-12-13: 236 kg wet, rolling resistance 0.15, 10 deg slope, each chassis drives itself">about 370 (110 on firm flat ground, about 520 in the hard case: 0.20 and 15 deg)</thrust_per_wheel>
+    <wheel_torque unit="N.m" status="estimate" src="thrust x 0.15 m">about 56 (17 to 78 over the cases above); peak for starting and stuck recovery about double</wheel_torque>
+    <total_reduction status="derived" src="gearbox 20 x chain 3">60</total_reduction>
+    <!-- SPEED CONFLICT (2026-12-13): 3000 rpm / 60 = 50 rpm at the wheel = 0.79 m/s (2.8 km/h), against the 1.22 m/s (4.4 km/h) cruise speed, which needs 4660 rpm. At 54 V instead of 48 V a brushless motor runs about 12 percent faster (about 3375 rpm, 0.88 m/s). Options: a chain ratio of about 2:1 (36T on the axle with an 18T on the gearbox, 1.18 m/s at 3000 rpm) or about 1.9:1 (19T, 1.24 m/s), accept 0.8 to 0.9 m/s, or the 10:1 gearbox (1.57 m/s at 3000 rpm), which the user set aside. -->
+    <motor status="design" src="user, 2026-12-13">
+      <model>86BSA108-48-01, NEMA 34 brushless, 48 V, 3000 rpm</model>
+      <body unit="mm">86 x 86 x 107.6</body>
+      <mass unit="kg" status="design">2.9</mass>
+      <shaft unit="mm" status="tbd">14 x 35 keyed (to check against the gearbox input; the motor datasheet value is not confirmed)</shaft>
+      <rear_cable_allowance unit="mm" status="design">about 30 to 40 behind the endbell; about 45 for the bend radius</rear_cable_allowance>
+      <torque_and_power status="tbd">from the datasheet; the estimate needs about 1.2 N.m at the motor for 56 N.m at the wheel</torque_and_power>
+      <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), so up to about 63 V charged; check against the 48 V motor and driver rating</supply>
+    </motor>
+    <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1); the 10:1 EG34-G10 is set aside">
+      <model>EG34-G20, 20:1</model>
+      <body unit="mm">90 x 90 x 132</body>
+      <mass unit="kg" status="design">3.81</mass>
+      <mounting status="design">NEMA 34: 69.6 mm square bolt pattern (98.4 mm BCD), 73 mm pilot</mounting>
+      <input status="tbd">14 mm bore direct, or 19 mm with the included sleeve; check the motor shaft fits</input>
+      <output_shaft unit="mm" status="design">20 x 40 keyed</output_shaft>
+      <total_length_with_motor unit="mm" status="derived">279.6 including the 40 mm output shaft; about 305 to 325 with the cable bend</total_length_with_motor>
+      <radial_load unit="N" status="tbd" src="from a supplier-style listing, NOT verified: about 1200">chain pull at the estimate torque is about 760 N on the 12T (18.7 N.m at the gearbox output over 24.5 mm radius), so the margin is thin and a peak of double exceeds it. Check the datasheet radial rating and its load point, and keep the sprocket close to the gearbox face; an outboard bearing is the fix if the rating is not enough.</radial_load>
+    </gearbox>
     <holding_brake status="tbd"/>
   </wheel_drive>
 

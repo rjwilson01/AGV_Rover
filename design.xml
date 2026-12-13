@@ -531,10 +531,87 @@
     <frame_material status="tbd"/>
   </alignment_targets>
 
+  <!-- ===== Control algorithms A1, A2, A3 and chassis types A, B, C (user, 2026-12-13) ===== -->
+  <!-- All three algorithms are maintained: the controller is rewritten for each. Selection criteria: manoeuvrability, stability, cost.
+       "Algo A1/A2/A3" is a control algorithm and its hitch hardware; "chassis type A/B/C" is a chassis build. Do not mix the two letters.
+       pursued = yes / partly / no / not yet.  Entries under <problems> and <alternatives> are kept even when closed, with the outcome. -->
+  <control_algorithms status="design" src="user, 2026-12-13">
+    <criteria status="design">manoeuvrability, stability, cost</criteria>
+
+    <algo id="A1" status="design" pursued="yes" src="user, 2026-12-13">
+      <summary>Fixed-yaw, fixed-length drawbars; passive 3-DOF ball joint; steering by skid steer only.</summary>
+      <drawbar_yaw>fixed</drawbar_yaw>
+      <drawbar_length>fixed</drawbar_length>
+      <joint>3-DOF ball joint, passive</joint>
+      <cables>none</cables>
+      <current_use>simplest system for animation, BOM and centre-of-mass work (the MuJoCo and FreeCAD test train in Subdesigns/mujoco_freecad is A1, type A chassis)</current_use>
+      <problems>
+        <problem status="design" found="sim, user 2026-12-13">Pitch is not held. A passive ball joint cannot carry pitch moment, so a two-wheeled chassis tips about its axle. The simulation showed it at once. The drawn CoM is about 196 mm against a 150 mm axle height (placeholder masses, undrawn items not included).</problem>
+        <problem status="tbd" pursued="not yet" src="user doubt, 2026-12-13">Skid steering for several chassis in a chain: each chassis's wheels fight the hitch force, and sharp turns scrub the wheels (ground-dependent). Not yet evaluated.</problem>
+      </problems>
+      <alternatives>
+        <alt id="A1-lowcom" pursued="not yet" status="tbd">Pendulum stability: put the CoM (battery packs, motors) below the axle height. Needs the BOM masses and positions to check.</alt>
+        <alt id="A1-stop" pursued="not yet" status="tbd">Pitch stop: a mechanical limit on drawbar or chassis pitch.</alt>
+        <alt id="A1-friction" pursued="not yet" status="tbd" src="user recollection 2026-12-13; the earlier suggestion could not be found in this session's record">Passive friction (or damped) joint: friction or damping in the ball joint or a pitch hinge so pitch is held without actuation. Worth evaluating: unknown how much friction is needed against chassis pitch moments, wear, and whether it creates stick-slip.</alt>
+        <alt id="A1-cables-only" pursued="not yet" status="tbd" src="user 2026-12-13">Cables without variable drawbar yaw and length: the A1 hardware (fixed yaw, fixed length) with the 4 cables of A2 holding pitch and yaw.</alt>
+        <alt id="A1-pitchhold" pursued="no" status="tbd">The A3 solution (brace bar controlling pitch) on A1 hardware: see A3.</alt>
+      </alternatives>
+    </algo>
+
+    <algo id="A2" status="design" pursued="yes" src="user, 2026-12-13">
+      <summary>Drawbars with controlled length and yaw; 3-DOF ball joint steered by 4 cables for pitch and yaw.</summary>
+      <drawbar_yaw>controlled</drawbar_yaw>
+      <drawbar_length>controlled</drawbar_length>
+      <joint>3-DOF ball joint, positioned by 4 cables (cctl, cctr, ccbl, ccbr)</joint>
+      <cables>4 per hitch</cables>
+      <notes status="derived">In the simulator the cable lengths are computed for yaw, pitch and roll targets, so 4 cables set 3 angles and one internal (common-mode) tension mode is left over. That mode is what a tension controller should regulate.</notes>
+      <performance status="design" src="user, 2026-12-13">The simulation of A2 is doing quite well; sharp turns are doable.</performance>
+      <problems>
+        <problem status="design" found="user, code check 2026-12-13">Cables go slack (0 N) because the drum controller commands cable LENGTH only (geometry length minus a fixed 2 mm preload offset) and the load-cell tension is not fed back to the drum. With about 4 N preload some cables unload under load or a turn. A slack cable loses control of yaw or pitch: any impulse gives an uncontrolled, unknown movement. Requirement: the drum must keep a minimum tension on every cable.</problem>
+        <problem status="tbd" src="user, 2026-12-13">Cable spring tension may cause controller instability (the reason A3 is being tried).</problem>
+        <problem status="tbd">Reverse and push (stuck recovery) unload the cables; the retension guard only slows the trailer behind, it does not move the drum.</problem>
+      </problems>
+      <alternatives>
+        <alt id="A2-tension" pursued="not yet" status="design">Tension floor: split the drum command into a geometric length (sets yaw and pitch) plus a common-mode take-up from load-cell feedback that keeps the lowest cable above T_min, capped at the cable rating, with a fault if T_min cannot be held and a fixed higher preload as the fallback if the load cell fails.</alt>
+        <alt id="A2-stiffpreload" pursued="yes" status="design">Stiffer cables and a high preload so all four stay taut (the test t_stiff_cables, about 900 N preload). Tested in the simulator configs; results not reviewed here.</alt>
+        <alt id="A2-cables-only" pursued="not yet" status="tbd">Cables on fixed-length, fixed-yaw drawbars (the same as A1-cables-only): fewer actuators, less manoeuvrability.</alt>
+      </alternatives>
+    </algo>
+
+    <algo id="A3" status="proposed" pursued="partly" src="user, 2026-12-13; same as hitch concept B below">
+      <summary>Rear drawbar with controlled length, yaw and pitch (pitch by a brace bar); front drawbar with free roll and controlled length and yaw; rigid joint between them; no cables.</summary>
+      <rear_drawbar>controlled length, yaw and pitch (brace bar)</rear_drawbar>
+      <front_drawbar>free roll about its own axis; controlled length and yaw</front_drawbar>
+      <joint>fixed (rigid) at the tip, c1rdb to c2fdb</joint>
+      <cables>none</cables>
+      <note status="design">The user is experimenting with A3 because cable spring tension looks more likely to cause controller instability.</note>
+      <problems>
+        <problem status="design" src="docs/hitch_brace_concept.md">Roll with non-zero yaw couples into pitch; the brace has to keep up. Roll freedom is lost near 85 to 90 degrees of yaw. Corrected numbers are in the document.</problem>
+        <problem status="design">A linear bearing for the brace ring does not work if the brace top is fixed to the chassis off the yaw axis, because yaw rotates the brace's incident angle: the brace length changes with yaw alone and a side force loads the yaw drive.</problem>
+        <problem status="design">Reversing is not a mirror image: control gains and roles are kept per direction. Always pull; lead swap to reverse.</problem>
+        <problem status="tbd">No cables means no cable load cells; the roll and brace load sensing is TBD.</problem>
+      </problems>
+      <alternatives>
+        <alt id="A3-onaxis" pursued="partly" status="design">Brace top on a mast on the bar's yaw axis and rotating with it, so the brace stays in plane and a linear bearing works (modelled in the FreeCAD macro, not tested in FreeCAD).</alt>
+        <alt id="A3-highmount" pursued="not yet" status="design" src="user, 2026-12-11">The user's design has the c1bb mount high on c1, off the yaw axis; its effect with c1rdb retracted is not yet quantified in the macro.</alt>
+        <alt id="A3-rollmove" pursued="no" status="tbd">Move the roll joint, or a second roll freedom at the leader end, to remove the roll-pitch coupling.</alt>
+      </alternatives>
+    </algo>
+
+    <open_question status="tbd">Which algorithm goes with which chassis type below is not yet recorded.</open_question>
+  </control_algorithms>
+
+  <chassis_types status="design" src="user, 2026-12-11 to 2026-12-13">
+    <type id="A" status="design">A drawbar is bolted on (rigid drawbar halves). The test train in Subdesigns/mujoco_freecad is type A.</type>
+    <type id="B" status="design">Has a pivot point, two motors, cables and pulleys.</type>
+    <type id="C" status="design">As B (the user grouped B and C: "chassis b,c has pivot point, two motors, cables, pulleys"). What distinguishes B from C is not recorded.</type>
+    <train_macros status="design">The A and B train macros do the same thing: link a chassis with or without front and rear drawbars. Linkable units are rigid (see docs and Subdesigns/mujoco_freecad/README.md); articulation is between units.</train_macros>
+  </chassis_types>
+
   <!-- ===== Hitch concept B (proposed 2026-12-10, not adopted): no cables ===== -->
   <!-- Both bars have driven yaw. The follower's front bar can roll about its own axis and has fixed pitch. The leader's rear bar has
        a pitch joint controlled by a variable-length brace with a sliding ring on the telescoping bar. Roll with non-zero yaw needs a
-       brace pitch change of asin(tan(yaw) x sin(roll)). The four-cable design above stays in force until the user decides.
+       brace pitch change of asin(tan(yaw) x sin(roll)). This is algo A3 (see control_algorithms above); the four-cable design is algo A2 and stays maintained.
        See docs/hitch_brace_concept.md. -->
   <!-- Nomenclature (user, 2026-12-10), see docs/nomenclature.md: c1 and c2 = front and rear chassis of an adjacent pair; cNM = chassis N of an M chassis
        chain; c1rdb = c1 rear drawbar; c2fdb = c2 front drawbar; joint suffixes y yaw, o roll, p pitch (c1rdby, c1rdbp, c2fdby, c2fdbo);

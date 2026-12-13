@@ -1,0 +1,19 @@
+{
+  "_note": "Single source of truth for KiCad + FreeCAD + WireViz. Dimensions estimated from a photo with a ruler (+-1 mm): MEASURE WITH CALIPERS. Pin names/order are PLACEHOLDERS: verify against the seller's pinout.",
+  "name": "UM982_RTK",
+  "chip": "Unicore UM982 (dual-antenna GNSS heading + RTK)",
+  "board_mm": {"x": 59.0, "y": 39.0, "thickness": 1.6},
+  "mount_holes": {"dia": 3.2, "inset": 2.5, "pattern": "4 corners"},
+  "height_above_pcb_mm": 6.0,
+  "connectors": [
+    {"ref": "J1", "name": "Top header (JST-GH 1.25 mm)", "side": "top",
+     "pos_mm": [14.0, 38.0], "pins": ["VCC", "GND", "TX1", "RX1", "PPS", "NC"], "verify": true},
+    {"ref": "J2", "name": "Bottom header (JST-GH 1.25 mm)", "side": "bottom",
+     "pos_mm": [14.0, 1.0], "pins": ["VCC", "GND", "TX2", "RX2", "NC", "NC"], "verify": true},
+    {"ref": "USB", "name": "USB-C", "side": "left", "pos_mm": [1.0, 19.5], "pins": ["VBUS", "GND", "D+", "D-"]},
+    {"ref": "ANT1", "name": "SMA (main)", "side": "right", "pos_mm": [58.0, 30.0], "pins": ["SIG", "SHIELD"]},
+    {"ref": "ANT2", "name": "SMA (heading)", "side": "right", "pos_mm": [58.0, 12.0], "pins": ["SIG", "SHIELD"]}
+  ],
+  "supply_v": [3.3, 5.0],
+  "uart_logic_v": 3.3
+}

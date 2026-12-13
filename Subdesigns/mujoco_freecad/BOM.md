@@ -12,7 +12,7 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | P4 | Chassis frame | 3 | make | 4080 aluminium T-slot (supplier TBD) | modelled |
 | P5 | Wheel | 6 | buy | TBD | modelled |
 | P6 | Tyre | 6 | buy | TBD | modelled |
-| P7 | Axle sprocket (08B-1) | 6 | buy+machine | TBD | modelled |
+| P7 | Axle sprocket 36T (08B-1) | 6 | buy+machine | TBD | modelled |
 | P8 | Axle (stub), 25 mm keyed bright mild steel | 6 | buy+machine | Motion Australia or RS Australia, 1 m stock, standard keyway 8 x 7 | modelled |
 | P9 | Bearing (UCF205 insert) | 12 | buy | UCF205 4-bolt flange unit, bought with P10 | modelled |
 | P10 | Bearing housing (UCF205 flange) | 12 | buy | UCF205 4-bolt flange unit, bought with P9 | modelled |
@@ -21,8 +21,9 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X3 | 25 mm split shaft collar (sprocket retaining) | 6 | buy | TBD | not modelled |
 | X4 | Drop plate | 6 | make | TBD | not modelled |
 | X5 | Chain 08B-1 | 6 | buy+machine | TBD | not modelled |
-| X6 | Motor sprocket (08B-1) | 6 | buy | TBD | not modelled |
-| X7 | Motor | 6 | buy | TBD | not modelled |
+| X6 | Gearbox sprocket 12T (08B-1), 20 mm bore keyed | 6 | buy | TBD | not modelled |
+| X7 | Motor 86BSA108-48-01 (NEMA 34, 48 V, 3000 rpm) | 6 | buy | TBD | not modelled |
+| X16 | Gearbox EG34-G20 (20:1, 90 x 90 x 132 mm) | 6 | buy | TBD | not modelled |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | make | TBD | not modelled |
 | X9 | Motor shaft bearing / pillow block (on the slotted plate) | 6 | buy | TBD | not modelled |
 | X10 | Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected) | 48 | buy | TBD | not modelled |
@@ -40,7 +41,7 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | P2 | Cup | 3 | half-sphere shell, wall just over 2 mm; tap threaded hole |
 | P3 | Rod | 6 | cut to length; thread both ends |
 | P4 | Chassis frame | 3 | cut rails; tap/drill holes as required |
-| P7 | Axle sprocket (08B-1) | 6 | bore/keyway check 25 mm, 8 x 7 key |
+| P7 | Axle sprocket 36T (08B-1) | 6 | bore/keyway check 25 mm, 8 x 7 key |
 | P8 | Axle (stub), 25 mm keyed bright mild steel | 6 | cut from 1 m stock to ~200-250; bevel ends; grind flat / dimple under the bearing grub screws; cross-drill 6 mm for wheel pin |
 | X4 | Drop plate | 6 | design and make: carries the bearing(s) below the 4080 rail |
 | X5 | Chain 08B-1 | 6 | cut to links, fit joiner link |
@@ -64,6 +65,7 @@ Stock items are ordered as stock, not as the cut parts, so the order quantity ca
 | X5 | each | 6 | 6 | TBD |  |
 | X6 | each | 6 | 6 | TBD |  |
 | X7 | each | 6 | 6 | TBD |  |
+| X16 | each | 6 | 6 | TBD |  |
 | X9 | each | 6 | 6 | TBD |  |
 | X10 | each | 48 | 48 | TBD |  |
 | X11 | each | 48 | 48 | TBD |  |

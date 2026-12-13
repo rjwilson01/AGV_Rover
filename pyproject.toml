@@ -6,3 +6,8 @@ dependencies = [
     "mujoco>=4.1.0",
     "numpy>=2.5.5",
 ]
+
+[dependency-groups]
+dev = [
+    "wireviz>=0.4.1",
+]

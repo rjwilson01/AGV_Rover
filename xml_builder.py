@@ -10,6 +10,11 @@ SITE_CORNERS = (
 
 
 
+# Pitch-pin and swivel bodies carry a joint but no geom; MuJoCo needs explicit mass/inertia (> mjMINVAL) on them.
+COUPLING_LINK_MASS_KG = 0.05
+COUPLING_LINK_INERTIA = 1e-5
+
+
 def wheel_marks_xml(cfg) -> list[str]:
     """Contrasting cross on each wheel face (two thin bars, a little proud of the tyre) so rotation can be seen."""
     r, hw = 0.92 * cfg.wheel_radius_m, cfg.wheel_half_width_m + 0.004
@@ -230,9 +235,11 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
             add(0, f'<body name="t{idx}_pitch_pin" pos="{d:.4f} 0 0">')
             add(1, f'<joint name="pitch_pin_{j_idx}" type="hinge" axis="0 1 0" damping="{cfg.ball_joint_damping}" '
                    f'limited="true" range="-{cfg.ball_joint_limit_deg:g} {cfg.ball_joint_limit_deg:g}"/>')
+            add(1, f'<inertial pos="0 0 0" mass="{COUPLING_LINK_MASS_KG}" diaginertia="{COUPLING_LINK_INERTIA} {COUPLING_LINK_INERTIA} {COUPLING_LINK_INERTIA}"/>')
             add(1, f'<body name="t{idx}_swivel" pos="0 0 0">')
             add(2, f'<joint name="swivel_{j_idx}" type="hinge" axis="1 0 0" damping="{cfg.ball_joint_damping}" '
                    f'limited="true" range="-{sw:g} {sw:g}"/>')
+            add(2, f'<inertial pos="0 0 0" mass="{COUPLING_LINK_MASS_KG}" diaginertia="{COUPLING_LINK_INERTIA} {COUPLING_LINK_INERTIA} {COUPLING_LINK_INERTIA}"/>')
             add(2, f'<body name="t{idx}_yaw_pin" pos="-{d:.4f} 0 0">')
             add(3, f'<joint name="yaw_pin_{j_idx}" type="hinge" axis="0 0 1" damping="{cfg.ball_joint_damping}" '
                    f'limited="true" range="-{yw:g} {yw:g}"/>')

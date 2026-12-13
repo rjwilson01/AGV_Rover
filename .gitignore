@@ -19,3 +19,8 @@ Subdesigns/mujoco_freecad/mjmodel.xml
 *.FCStd
 *.FCStd1
 Subdesigns/mujoco_freecad/_binary
+
+# KiCad
+*.lck
+*-backups/
+*.kicad_prl

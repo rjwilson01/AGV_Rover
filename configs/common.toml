@@ -51,7 +51,7 @@ curv_filter_m = 0.5                # low-pass on the curvature command, in metre
 curv_rate_limit_per_m = 0.6        # max curvature change per metre travelled (0 = off)
 follower_min_speed_frac = 0.3      # followers never stall below this fraction of the lead's speed
 follower_max_speed_frac = 2.0      # ... nor exceed this multiple of it
-follower_max_yaw_rate = 3.0        # rad/s limit on the yaw rate the follower wheel law may ask for
+follower_max_yaw_rate = 3.0        # rad/s limit on the yaw rate the  follower wheel law may ask for
 planner_enabled = true             # Round waypoint corners with arcs and cap curvature at what the hitches can follow
 planner_margin = 0.85              # fraction of the hitch yaw range the planner may use
 planner_hitch_model = "legacy"     # "legacy" = hitch_angle formula; "three_part" = tube / yaw pin / tube model (tracking + chassis clearance), yaw-tube build only

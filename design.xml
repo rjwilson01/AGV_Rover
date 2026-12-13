@@ -598,14 +598,18 @@
       </alternatives>
     </algo>
 
-    <open_question status="tbd">Which algorithm goes with which chassis type below is not yet recorded.</open_question>
+    <open_question status="tbd">Chassis types A, B, C below look like the hardware of A1, A2, A3; confirm.</open_question>
   </control_algorithms>
 
-  <chassis_types status="design" src="user, 2026-12-11 to 2026-12-13">
-    <type id="A" status="design">A drawbar is bolted on (rigid drawbar halves). The test train in Subdesigns/mujoco_freecad is type A.</type>
-    <type id="B" status="design">Has a pivot point, two motors, cables and pulleys.</type>
-    <type id="C" status="design">As B (the user grouped B and C: "chassis b,c has pivot point, two motors, cables, pulleys"). What distinguishes B from C is not recorded.</type>
-    <train_macros status="design">The A and B train macros do the same thing: link a chassis with or without front and rear drawbars. Linkable units are rigid (see docs and Subdesigns/mujoco_freecad/README.md); articulation is between units.</train_macros>
+  <!-- Chassis types are INTERCONNECT types (user, 2026-12-13, correcting an earlier reading): a drawbar (dB) option plus a joint option. -->
+  <chassis_types status="design" src="user, 2026-12-13">
+    <drawbar_options status="design">fixed; controlled yaw and length; controlled yaw, length and pitch</drawbar_options>
+    <joint_options status="design">fixed; 3-DOF; 2 degrees with pitch adjustment</joint_options>
+    <type id="A" status="design">Fixed: a fixed two-wheel chassis, drawbar fixed. Has the centre-of-mass / pitch problem recorded under algo A1. The test train in Subdesigns/mujoco_freecad is built this way (drawbar halves bolted to the chassis, ball joint between).</type>
+    <type id="B" status="design">With cables and no brace bar (the A2 style).</type>
+    <type id="C" status="design">With a brace bar and no cables (the A3 style).</type>
+    <maps_to_algo status="tbd" src="my reading, to confirm">type A = algo A1, type B = algo A2, type C = algo A3. The user said the letters can be kept apart; whether they are one and the same thing is to be confirmed.</maps_to_algo>
+    <train_macros status="design" src="user, 2026-12-11">The FreeCAD train macros link a chassis with or without front and rear drawbars. Linkable units are rigid (see Subdesigns/mujoco_freecad/README.md); articulation is between units.</train_macros>
   </chassis_types>
 
   <!-- ===== Hitch concept B (proposed 2026-12-10, not adopted): no cables ===== -->

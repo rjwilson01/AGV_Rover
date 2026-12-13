@@ -19,7 +19,7 @@ X7,"Motor 86BSA108-48-01 (NEMA 34, 48 V, 3000 rpm)",6,buy,TBD,,,not modelled,"Ma
 X16,"Gearbox EG34-G20 (20:1, 90 x 90 x 132 mm)",6,buy,TBD,,,not modelled,Mass 3.81 kg. 20 mm x 40 mm keyed output shaft.,6,each,
 X8,Motor mounting plate with slots (tensioning),6,make,,TBD,design and make: slotted so the motor can move to tension the chain,not modelled,"Motor, shaft and sprocket slide on slots.",,,
 X9,Motor shaft bearing / pillow block (on the slotted plate),6,buy,TBD,,,not modelled,"One or two, TBD.",6,each,
-X17,"Powertrain plate (shared, slotted): carries motors, gearboxes, junction box, battery mounts",3,make,,TBD,"design and make: slots for chain tensioning, motor and gearbox bolt patterns (NEMA 34: 69.6 mm square, 73 mm pilot)",not modelled,Planned sub-assembly. Slides as one unit to tension the chains.,,,
+X17,"Powertrain plate, one per wheel: carries 1 battery pack, 1 motor and gearbox, sprocket, outboard bearing, controller (VESC) box",6,make,,TBD,"design and make: slots for chain tensioning, motor and gearbox bolt patterns (NEMA 34: 69.6 mm square, 73 mm pilot)",not modelled,Planned rigid sub-assembly; slides as one unit to tension that wheel's chain. Right is the left turned 180 degrees.,,,
 X18,"Outboard support bearing on the gearbox output shaft (self-aligning, thin: 6004-2RS or UFL004/KFL004)",6,buy,TBD,,,not modelled,Proposed: takes the chain's radial load. Check the room on the 40 mm shaft.,6,each,
 X10,"Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected)",48,buy,TBD,,,not modelled,4 per UCF205. Plate is drilled to the UCF205 pattern.,48,each,
 X11,Nut for UCF205 bolt (or tap the plate instead),48,buy,TBD,,,not modelled,Drop these if the plate is tapped.,48,each,

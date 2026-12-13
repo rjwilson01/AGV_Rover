@@ -1,8 +1,15 @@
+.DEFAULT_GOAL := menu
+.PHONY: menu
+menu:
+ifeq ($(OS),Windows_NT)
+	pwsh -NoProfile -File "$(USERPROFILE)/bin/make-menu.ps1"
+else
+	make-menu
+endif
 # Convenience and build targets. Works with GNU make (winget install ezwinports.make) and Linux/macOS.
 # Usage: make        (builds out-of-date docs, compiles, and runs selfcheck)
 #        make help   (lists all available targets)
 PYTHON ?= uv run python
-.DEFAULT_GOAL := all
 
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 

@@ -161,13 +161,15 @@
     </gearbox>
     <holding_brake status="tbd"/>
 
-    <!-- Shared powertrain plate (user, 2026-12-13): the motor and gearbox assemblies, the motor controller junction box and the
-         battery mounts are bolted to one plate (or a carrier in the 4080 slots) which slides as one unit to tension the chains,
-         so no power or sensor cable flexes. It is a planned sub-assembly; contents and layout are not yet drawn. The batteries
-         still have to be chosen to fit. -->
-    <powertrain_plate status="design" src="user, 2026-12-13">
-      <sub_assembly status="design">planned SA, rigid: plate + motors + gearboxes + outboard bearings + junction box + battery mounts</sub_assembly>
-      <battery_fit status="tbd">packs to be chosen to fit</battery_fit>
+    <!-- Powertrain plate, one per wheel (user, 2026-12-13, correcting my reading of "shared"): each plate carries one 54 V battery pack,
+         one motor and gearbox, the output shaft with its sprocket and an outboard bearing, and the motor controller (VESC) box, and it
+         slides as one unit to tension that wheel's chain, so no power or sensor cable on it flexes. That is two plates per chassis
+         (left and right; the right is the left turned 180 degrees, not mirrored). A planned rigid sub-assembly, not yet drawn.
+         The battery pack still has to be chosen to fit. -->
+    <powertrain_plate status="design" src="user, 2026-12-13" per="wheel">
+      <sub_assembly status="design">planned SA, rigid: plate + 1 battery pack mount + 1 motor + 1 gearbox + sprocket + outboard bearing + controller (VESC) box</sub_assembly>
+      <outboard_bearing_options status="design" src="user, 2026-12-13">slim 6004-2RS (20 x 42 x 12 mm) pressed into an outboard plate, or a compact UFL004 / KFL004 two-bolt flange bearing (15 to 16 mm thick)</outboard_bearing_options>
+      <battery_fit status="tbd">pack to be chosen to fit</battery_fit>
     </powertrain_plate>
   </wheel_drive>
 

@@ -26,7 +26,7 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X16 | Gearbox EG34-G20 (20:1, 90 x 90 x 132 mm) | 6 | buy | TBD | not modelled |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | make | TBD | not modelled |
 | X9 | Motor shaft bearing / pillow block (on the slotted plate) | 6 | buy | TBD | not modelled |
-| X17 | Powertrain plate (shared, slotted): carries motors, gearboxes, junction box, battery mounts | 3 | make | TBD | not modelled |
+| X17 | Powertrain plate, one per wheel: carries 1 battery pack, 1 motor and gearbox, sprocket, outboard bearing, controller (VESC) box | 6 | make | TBD | not modelled |
 | X18 | Outboard support bearing on the gearbox output shaft (self-aligning, thin: 6004-2RS or UFL004/KFL004) | 6 | buy | TBD | not modelled |
 | X10 | Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected) | 48 | buy | TBD | not modelled |
 | X11 | Nut for UCF205 bolt (or tap the plate instead) | 48 | buy | TBD | not modelled |
@@ -48,7 +48,7 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X4 | Drop plate | 6 | design and make: carries the bearing(s) below the 4080 rail |
 | X5 | Chain 08B-1 | 6 | cut to links, fit joiner link |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | design and make: slotted so the motor can move to tension the chain |
-| X17 | Powertrain plate (shared, slotted): carries motors, gearboxes, junction box, battery mounts | 3 | design and make: slots for chain tensioning, motor and gearbox bolt patterns (NEMA 34: 69.6 mm square, 73 mm pilot) |
+| X17 | Powertrain plate, one per wheel: carries 1 battery pack, 1 motor and gearbox, sprocket, outboard bearing, controller (VESC) box | 6 | design and make: slots for chain tensioning, motor and gearbox bolt patterns (NEMA 34: 69.6 mm square, 73 mm pilot) |
 
 ## Purchase list (what is ordered)
 

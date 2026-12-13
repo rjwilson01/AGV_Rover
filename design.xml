@@ -90,7 +90,7 @@
            smoother and avoids chordal action (speed pulsing). Pitch diameter = pitch / sin(180 / teeth):
            11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm. -->
       <upper teeth="12" status="design" src="user, 2026-12-13: 12T on the 20 mm gearbox output shaft">
-        <bore unit="mm" status="design" src="user, 2026-12-13">20, keyed (check that a 12T 08B-1 sprocket is available with a 20 mm bore and keyway: the hub is small)</bore>
+        <bore unit="mm" status="design" src="user, 2026-12-13; the gearbox shaft keyway is 6 mm wide per its datasheet">20, keyed 6 mm (check that a 12T 08B-1 sprocket is available with a 20 mm bore and keyway: the hub is small)</bore>
         <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
         <min_teeth_allowed status="design" src="user, 2026-12-08: 11-12 works at 4 km/h but pulses">11</min_teeth_allowed>
       </upper>
@@ -157,17 +157,23 @@
       <shaft unit="mm" status="tbd">not in the table; check against the gearbox input (14 mm bore direct, or 19 mm with the sleeve)</shaft>
       <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), up to about 63 V charged; check against the 48 V rating and the controller voltage limit. No-load speed from the back EMF: about 3560 rpm at 48 V, 4000 at 54 V, 4670 at 63 V.</supply>
       <check status="tbd">IP30 is not suitable for mud, spray and dust unaided: needs an enclosure or cover on the plate, or an IP65 variant. The 50 C limit is also close to a field in summer.</check>
-      <previously_considered>86BSA108-48-01 (NEMA 34, 48 V, 3000 rpm, 2.9 kg, 107.6 mm body, rear cable allowance about 30 to 40 mm)</previously_considered>
+      <previously_considered>86BSA108-48-01 (48 V, 3000 rpm, 2.9 kg, 107.6 mm body): datasheet figures saved in docs/wheel_drive_datasheets.md. Rated 1.40 N.m, 440 W, 11.7 A, 9.72 V/krpm, no-load 3600 rpm; undersized for the typical 1.22 m/s case (about 450 W of shaft power). Shaft dia 14, 5 mm keyway, 16 mm long (likely): shorter than the 22 mm minimum the gearbox accepts.</previously_considered>
+      <gearbox_fit status="tbd">confirm the shaft length of the chosen motor is 22 to 41 mm, to suit the gearbox input.</gearbox_fit>
     </motor>
-    <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded">
+    <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded. Figures from the datasheet, see docs/wheel_drive_datasheets.md">
       <model>EG34-G20, 20:1</model>
       <body unit="mm">90 x 90 x 132</body>
       <mass unit="kg" status="design">3.81</mass>
-      <mounting status="design">NEMA 34: 69.6 mm square bolt pattern (98.4 mm BCD), 73 mm pilot</mounting>
-      <input status="tbd">14 mm bore direct, or 19 mm with the included sleeve; check the motor shaft fits</input>
-      <output_shaft unit="mm" status="design">20 x 40 keyed</output_shaft>
-      <total_length_with_motor unit="mm" status="derived">279.6 including the 40 mm output shaft; about 305 to 325 with the cable bend</total_length_with_motor>
-      <radial_load unit="N" status="tbd" src="from a supplier-style listing, NOT verified: about 1200">chain pull at the estimate torque is about 760 N on the 12T (18.7 N.m at the gearbox output over 24.5 mm radius), so the margin is thin and a peak of double exceeds it. Check the datasheet radial rating and its load point, and keep the sprocket close to the gearbox face; an outboard bearing is the fix if the rating is not enough.</radial_load>
+      <efficiency status="design" src="datasheet">0.94</efficiency>
+      <max_torque unit="N.m" status="design" src="datasheet">90</max_torque>
+      <backlash unit="arcmin" status="design" src="datasheet">15 or less</backlash>
+      <ingress_protection status="design" src="datasheet">IP54</ingress_protection>
+      <input_side status="design" src="datasheet">69.6 mm square, 4 x M5 tapped 12 deep, pilot 73H7; bore 14 (+0.03/+0.01); accepts a motor shaft 22 to 41 mm long. The 19 mm sleeve option is not on the datasheet.</input_side>
+      <output_mounting status="design" src="datasheet (corrects my earlier entry)">the gearbox mounts to the plate through its output flange: 90 mm square, 4 x dia 6.5 holes on a dia 100 circle, pilot dia 80h7. The 69.6 mm pattern is the motor side.</output_mounting>
+      <output_shaft unit="mm" status="design" src="datasheet">dia 20h7 x 40, 6 mm keyway (key 30 long), M6 tapped 16 deep in the end</output_shaft>
+      <total_length_with_motor unit="mm" status="derived">gearbox 132 + motor body + 40 shaft; with the 107.6 mm 86BSA108 about 280, with the 138.5 mm JK86BLS125 about 310; add about 45 for the cable bend</total_length_with_motor>
+      <radial_load unit="N" status="design" src="datasheet: max 1000, load point not stated (the 1200 in the text pasted earlier was not from the datasheet)">The chain pull is about 770 N in the typical case and about 1080 N in the hard case (wheel torque over the 36T pitch radius), so the margin is thin or negative. Keep the sprocket close to the gearbox face; the outboard bearing below is the fix.</radial_load>
+      <axial_load unit="N" status="design" src="datasheet">800 maximum</axial_load>
       <outboard_bearing status="proposed" src="user, 2026-12-13">An end bearing on the 20 mm output shaft takes the chain's RADIAL (overhung) load; the chain gives no axial load. It goes on the powertrain-plate sub-assembly so it moves with the gearbox when the chain is tensioned. It supports the shaft at two points, so it needs a self-aligning unit and alignment to the gearbox. Only about 15 to 18 mm of the 40 mm shaft is left beyond the sprocket, so a thin bearing (a 6004-2RS 12 mm wide, or a UFL004 / KFL004 flange unit) is needed. Not yet checked against the real sprocket hub width.</outboard_bearing>
     </gearbox>
     <holding_brake status="tbd"/>

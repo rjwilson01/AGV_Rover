@@ -1,0 +1,144 @@
+# -*- coding: utf-8 -*-
+# UM982_Enclosure.FCMacro
+# Builds the UM982 board, an enclosure with standoffs, connector cut-outs, a lid and
+# cable runs from um982_board.json, then exports a WireViz harness with lengths measured
+# from the cable-run geometry.  Edit RUNS / EXTERNAL below; everything else is data-driven.
+import os, sys, json
+import FreeCAD as App
+import Part
+from FreeCAD import Vector as V
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else App.getUserMacroDir(True)
+for p in (os.path.join(HERE, "..", "common"), os.path.join(HERE, "common"), HERE):
+    sys.path.insert(0, p)
+import wv
+
+BOARD_JSON = os.path.join(HERE, "..", "um982_board.json")
+if not os.path.exists(BOARD_JSON):
+    BOARD_JSON = os.path.join(HERE, "um982_board.json")
+OUT_YML = os.path.join(os.path.dirname(BOARD_JSON), "harness_freecad.yml")
+
+WALL, FLOOR, LID_T = 2.5, 2.5, 2.5
+CLEAR_XY, CLEAR_TOP = 8.0, 10.0      # inside clearance round board / above tallest part
+STANDOFF_H, STANDOFF_OD, STANDOFF_BORE = 6.0, 6.0, 2.6   # M3 tap-size bore
+GLAND_D = 10.0                       # cable exit hole on the +/-Y walls
+SMA_D, USBC_W, USBC_H = 6.5, 9.5, 3.6
+SLACK = 1.10                         # 10% service loop on measured length
+WIRE_D = 3.0                         # drawn wire bundle diameter, mm
+
+# Cable runs: board connector ref -> waypoints (mm, board coords, z up from floor) -> external end.
+# Waypoints are inside the enclosure up to the gland; "ext_len" is the free length outside, mm.
+RUNS = {
+    "J1": {"cable": "W1", "ext": "X1", "ext_len": 500, "gauge": "0.25 mm2", "wall": "+Y"},
+    "J2": {"cable": "W2", "ext": "X2", "ext_len": 500, "gauge": "0.25 mm2", "wall": "-Y"},
+}
+
+
+def solid(doc, name, shape, color=None):
+    o = doc.addObject("Part::Feature", name)
+    o.Shape = shape
+    if color and App.GuiUp:
+        o.ViewObject.ShapeColor = color
+    return o
+
+
+def cyl(r, h, p, d=V(0, 0, 1)):
+    return Part.makeCylinder(r, h, p, d)
+
+
+def main():
+    B = json.load(open(BOARD_JSON))
+    bx, by, bt = B["board_mm"]["x"], B["board_mm"]["y"], B["board_mm"]["thickness"]
+    hole_d, inset = B["mount_holes"]["dia"], B["mount_holes"]["inset"]
+    top_h = B["height_above_pcb_mm"]
+    doc = App.newDocument("UM982_Enclosure")
+
+    # Coordinates: board origin (0,0) = board corner; enclosure floor top at z = 0.
+    iw, il = bx + 2 * CLEAR_XY, by + 2 * CLEAR_XY
+    ih = STANDOFF_H + bt + top_h + CLEAR_TOP
+    ox, oy = -CLEAR_XY - WALL, -CLEAR_XY - WALL
+    shell = Part.makeBox(iw + 2 * WALL, il + 2 * WALL, ih + FLOOR, V(ox, oy, -FLOOR))
+    shell = shell.cut(Part.makeBox(iw, il, ih + 1, V(-CLEAR_XY, -CLEAR_XY, 0)))
+
+    # Standoffs on the board hole pattern
+    holes = [(inset, inset), (bx - inset, inset), (inset, by - inset), (bx - inset, by - inset)]
+    for x, y in holes:
+        shell = shell.fuse(cyl(STANDOFF_OD / 2, STANDOFF_H, V(x, y, 0)))
+        shell = shell.cut(cyl(STANDOFF_BORE / 2, STANDOFF_H + 0.1, V(x, y, 0.01)))
+
+    # Cut-outs from the connector list
+    z_c = STANDOFF_H + bt + 2.0
+    for c in B["connectors"]:
+        x, y = c["pos_mm"]
+        s = c["side"]
+        if c["ref"].startswith("ANT"):
+            shell = shell.cut(cyl(SMA_D / 2, WALL + CLEAR_XY + 2, V(bx, y, z_c), V(1, 0, 0)))
+        elif c["ref"] == "USB":
+            shell = shell.cut(Part.makeBox(WALL + CLEAR_XY + 2, USBC_W, USBC_H,
+                                           V(-CLEAR_XY - WALL - 1, y - USBC_W / 2, z_c - USBC_H / 2)))
+    for ref, r in RUNS.items():
+        c = next(k for k in B["connectors"] if k["ref"] == ref)
+        gy = by + CLEAR_XY if r["wall"] == "+Y" else -CLEAR_XY - WALL
+        shell = shell.cut(cyl(GLAND_D / 2, WALL + 1, V(c["pos_mm"][0], gy - 0.5, z_c), V(0, 1, 0)))
+    solid(doc, "Enclosure", shell, (0.55, 0.6, 0.65))
+
+    # Lid (recessed lip locates it; screws are left to you)
+    lid = Part.makeBox(iw + 2 * WALL, il + 2 * WALL, LID_T, V(ox, oy, ih))
+    lid = lid.fuse(Part.makeBox(iw - 0.6, il - 0.6, 2, V(-CLEAR_XY + 0.3, -CLEAR_XY + 0.3, ih - 2)))
+    solid(doc, "Lid", lid, (0.7, 0.7, 0.75))
+
+    # Board (visual + clearance check) with component block at the stated height
+    pcb = Part.makeBox(bx, by, bt, V(0, 0, STANDOFF_H))
+    for x, y in holes:
+        pcb = pcb.cut(cyl(hole_d / 2, bt + 1, V(x, y, STANDOFF_H - 0.5)))
+    solid(doc, "UM982_PCB", pcb, (0.05, 0.2, 0.1))
+    solid(doc, "UM982_Parts", Part.makeBox(bx - 22, by - 18, top_h, V(18, 9, STANDOFF_H + bt)), (0.6, 0.6, 0.6))
+
+    # Cable runs: a pipe along a polyline; length measured from the wire itself
+    conns, cables, connections, lengths = {}, {}, [], {}
+    for ref, r in RUNS.items():
+        c = next(k for k in B["connectors"] if k["ref"] == ref)
+        x, y = c["pos_mm"]
+        z = STANDOFF_H + bt + 3.0
+        gy = by + CLEAR_XY + WALL if r["wall"] == "+Y" else -CLEAR_XY - WALL
+        pts = [V(x, y, z), V(x, y + (6 if r["wall"] == "+Y" else -6), z + 4),
+               V(x, gy, z)]
+        poly = Part.makePolygon(pts)
+        prof = Part.Wire(Part.makeCircle(WIRE_D / 2, pts[0], pts[1] - pts[0]))
+        pipe = Part.Wire(poly).makePipeShell([prof], True, False, 2)
+        solid(doc, "Run_" + ref, pipe, (0.9, 0.5, 0.1))
+        inside = poly.Length
+        lengths[ref] = (inside + r["ext_len"]) * SLACK / 1000.0   # metres
+        n = len(c["pins"])
+        labels = c["pins"]
+        conns[ref] = {"type": c["name"], "pinlabels": labels}
+        conns[r["ext"]] = {"type": "Loom end", "pinlabels": labels}
+        cables[r["cable"]] = {"wirecount": n, "length": lengths[ref], "gauge": r["gauge"],
+                              "notes": "in-box %.0f mm + outside %.0f mm, +%d%% slack" % (inside, r["ext_len"], round((SLACK - 1) * 100))}
+        connections.append((r["cable"], (ref, list(range(1, n + 1))), (r["ext"], list(range(1, n + 1)))))
+
+    # Antenna coax and USB as single-wire/shielded entries
+    for c in B["connectors"]:
+        if c["ref"].startswith("ANT"):
+            conns[c["ref"]] = {"type": "SMA", "pinlabels": c["pins"]}
+            conns["E_" + c["ref"]] = {"type": "SMA to antenna", "pinlabels": c["pins"]}
+            cables["C_" + c["ref"]] = {"wirecount": 2, "length": 3.0, "gauge": "RG174", "shield": True,
+                                       "notes": "coax: centre = SIG, braid = SHIELD"}
+            connections.append(("C_" + c["ref"], (c["ref"], [1, 2]), ("E_" + c["ref"], [1, 2])))
+
+    doc.recompute()
+    wv.write(wv.build(conns, cables, connections, "UM982 harness (FreeCAD)"), OUT_YML)
+
+    # Interference check: runs must not hit the board parts block
+    parts = doc.getObject("UM982_Parts").Shape
+    for ref in RUNS:
+        hit = doc.getObject("Run_" + ref).Shape.common(parts).Volume
+        if hit > 1e-3:
+            App.Console.PrintWarning("Run %s intersects board components (%.0f mm3)\n" % (ref, hit))
+    App.Console.PrintMessage("WireViz written: %s\n" % OUT_YML)
+    if App.GuiUp:
+        import FreeCADGui
+        FreeCADGui.SendMsgToActiveView("ViewFit")
+
+
+main()

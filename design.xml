@@ -139,14 +139,25 @@
     <wheel_torque unit="N.m" status="estimate" src="thrust x 0.15 m">about 56 (17 to 78 over the cases above); peak for starting and stuck recovery about double</wheel_torque>
     <total_reduction status="derived" src="gearbox 20 x chain 3">60</total_reduction>
     <!-- SPEED CONFLICT (2026-12-13): 3000 rpm / 60 = 50 rpm at the wheel = 0.79 m/s (2.8 km/h), against the 1.22 m/s (4.4 km/h) cruise speed, which needs 4660 rpm. At 54 V instead of 48 V a brushless motor runs about 12 percent faster (about 3375 rpm, 0.88 m/s). Options: a chain ratio of about 2:1 (36T on the axle with an 18T on the gearbox, 1.18 m/s at 3000 rpm) or about 1.9:1 (19T, 1.24 m/s), accept 0.8 to 0.9 m/s, or the 10:1 gearbox (1.57 m/s at 3000 rpm), which the user set aside. -->
-    <motor status="design" src="user, 2026-12-13">
-      <model>86BSA108-48-01, NEMA 34 brushless, 48 V, 3000 rpm</model>
-      <body unit="mm">86 x 86 x 107.6</body>
-      <mass unit="kg" status="design">2.9</mass>
-      <shaft unit="mm" status="tbd">14 x 35 keyed (to check against the gearbox input; the motor datasheet value is not confirmed)</shaft>
-      <rear_cable_allowance unit="mm" status="design">about 30 to 40 behind the endbell; about 45 for the bend radius</rear_cable_allowance>
-      <torque_and_power status="tbd">from the datasheet; the estimate needs about 1.2 N.m at the motor for 56 N.m at the wheel</torque_and_power>
-      <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), so up to about 63 V charged; check against the 48 V motor and driver rating</supply>
+    <motor status="design" src="user, 2026-12-13: datasheet table with JK86BLS125-X015 boxed in red; assumed to replace the 86BSA108-48-01 considered earlier (2.9 kg, 107.6 mm body, torque and power never confirmed). Confirm.">
+      <model>JK86BLS125-X015, 86 mm brushless, 3 phase, 8 poles, 48 V, 3000 rpm</model>
+      <rated_torque unit="N.m" status="design">2.1</rated_torque>
+      <rated_current unit="A" status="design">18</rated_current>
+      <rated_power unit="W" status="design">660</rated_power>
+      <peak_torque unit="N.m" status="design">6.3</peak_torque>
+      <peak_current unit="A" status="design">54</peak_current>
+      <back_emf unit="V/krpm" status="design">13.5</back_emf>
+      <torque_constant unit="N.m/A" status="design">0.13</torque_constant>
+      <rotor_inertia unit="g.cm2" status="design">2400</rotor_inertia>
+      <body_length unit="mm" status="design">138.5</body_length>
+      <mass unit="kg" status="design">4</mass>
+      <sensor status="design">Honeywell (Hall)</sensor>
+      <ingress_protection status="design">IP30</ingress_protection>
+      <operating_limits status="design">-15 to +50 C, 85 percent RH no condensation; outdoor but no direct sunlight, no corrosive gas, no oil mist, no dust; altitude 1000 m or less</operating_limits>
+      <shaft unit="mm" status="tbd">not in the table; check against the gearbox input (14 mm bore direct, or 19 mm with the sleeve)</shaft>
+      <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), up to about 63 V charged; check against the 48 V rating and the controller voltage limit. No-load speed from the back EMF: about 3560 rpm at 48 V, 4000 at 54 V, 4670 at 63 V.</supply>
+      <check status="tbd">IP30 is not suitable for mud, spray and dust unaided: needs an enclosure or cover on the plate, or an IP65 variant. The 50 C limit is also close to a field in summer.</check>
+      <previously_considered>86BSA108-48-01 (NEMA 34, 48 V, 3000 rpm, 2.9 kg, 107.6 mm body, rear cable allowance about 30 to 40 mm)</previously_considered>
     </motor>
     <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded">
       <model>EG34-G20, 20:1</model>

@@ -22,7 +22,7 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | X4 | Drop plate | 6 | make | TBD | not modelled |
 | X5 | Chain 08B-1 | 6 | buy+machine | TBD | not modelled |
 | X6 | Gearbox sprocket 12T (08B-1), 20 mm bore keyed | 6 | buy | TBD | not modelled |
-| X7 | Motor 86BSA108-48-01 (NEMA 34, 48 V, 3000 rpm) | 6 | buy | TBD | not modelled |
+| X7 | Motor JK86BLS125-X015 (86 mm BLDC, 48 V, 3000 rpm, 2.1 N.m rated, 660 W) | 6 | buy | TBD | not modelled |
 | X16 | Gearbox EG34-G20 (20:1, 90 x 90 x 132 mm) | 6 | buy | TBD | not modelled |
 | X8 | Motor mounting plate with slots (tensioning) | 6 | make | TBD | not modelled |
 | X9 | Motor shaft bearing / pillow block (on the slotted plate) | 6 | buy | TBD | not modelled |

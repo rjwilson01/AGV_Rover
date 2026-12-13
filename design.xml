@@ -148,7 +148,7 @@
       <torque_and_power status="tbd">from the datasheet; the estimate needs about 1.2 N.m at the motor for 56 N.m at the wheel</torque_and_power>
       <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), so up to about 63 V charged; check against the 48 V motor and driver rating</supply>
     </motor>
-    <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1); the 10:1 EG34-G10 is set aside">
+    <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded">
       <model>EG34-G20, 20:1</model>
       <body unit="mm">90 x 90 x 132</body>
       <mass unit="kg" status="design">3.81</mass>
@@ -157,8 +157,18 @@
       <output_shaft unit="mm" status="design">20 x 40 keyed</output_shaft>
       <total_length_with_motor unit="mm" status="derived">279.6 including the 40 mm output shaft; about 305 to 325 with the cable bend</total_length_with_motor>
       <radial_load unit="N" status="tbd" src="from a supplier-style listing, NOT verified: about 1200">chain pull at the estimate torque is about 760 N on the 12T (18.7 N.m at the gearbox output over 24.5 mm radius), so the margin is thin and a peak of double exceeds it. Check the datasheet radial rating and its load point, and keep the sprocket close to the gearbox face; an outboard bearing is the fix if the rating is not enough.</radial_load>
+      <outboard_bearing status="proposed" src="user, 2026-12-13">An end bearing on the 20 mm output shaft takes the chain's RADIAL (overhung) load; the chain gives no axial load. It goes on the powertrain-plate sub-assembly so it moves with the gearbox when the chain is tensioned. It supports the shaft at two points, so it needs a self-aligning unit and alignment to the gearbox. Only about 15 to 18 mm of the 40 mm shaft is left beyond the sprocket, so a thin bearing (a 6004-2RS 12 mm wide, or a UFL004 / KFL004 flange unit) is needed. Not yet checked against the real sprocket hub width.</outboard_bearing>
     </gearbox>
     <holding_brake status="tbd"/>
+
+    <!-- Shared powertrain plate (user, 2026-12-13): the motor and gearbox assemblies, the motor controller junction box and the
+         battery mounts are bolted to one plate (or a carrier in the 4080 slots) which slides as one unit to tension the chains,
+         so no power or sensor cable flexes. It is a planned sub-assembly; contents and layout are not yet drawn. The batteries
+         still have to be chosen to fit. -->
+    <powertrain_plate status="design" src="user, 2026-12-13">
+      <sub_assembly status="design">planned SA, rigid: plate + motors + gearboxes + outboard bearings + junction box + battery mounts</sub_assembly>
+      <battery_fit status="tbd">packs to be chosen to fit</battery_fit>
+    </powertrain_plate>
   </wheel_drive>
 
   <!-- ===== Attachment bay below the frame ===== -->

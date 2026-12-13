@@ -37,6 +37,8 @@ ITEMS = {
  "X16": dict(mass=dict(kg=3.81), name="Gearbox EG34-G20 (20:1, 90 x 90 x 132 mm)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Mass 3.81 kg. 20 mm x 40 mm keyed output shaft."),
  "X8": dict(name="Motor mounting plate with slots (tensioning)", source="make", per="wheel", supplier="", material="TBD", ops=["design and make: slotted so the motor can move to tension the chain"], notes="Motor, shaft and sprocket slide on slots."),
  "X9": dict(name="Motor shaft bearing / pillow block (on the slotted plate)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="One or two, TBD."),
+ "X17": dict(name="Powertrain plate (shared, slotted): carries motors, gearboxes, junction box, battery mounts", source="make", per="chassis", supplier="", material="TBD", ops=["design and make: slots for chain tensioning, motor and gearbox bolt patterns (NEMA 34: 69.6 mm square, 73 mm pilot)"], notes="Planned sub-assembly. Slides as one unit to tension the chains."),
+ "X18": dict(name="Outboard support bearing on the gearbox output shaft (self-aligning, thin: 6004-2RS or UFL004/KFL004)", source="buy", per="wheel", supplier="TBD", material="", ops=[], notes="Proposed: takes the chain's radial load. Check the room on the 40 mm shaft."),
  # fasteners (counts are assumptions until the drawings exist)
  "X10": dict(name="Bolt, UCF205 flange to drop plate (size TBD, check datasheet; M12 expected)", source="buy", per="p10", mult=4, supplier="TBD", material="", ops=[], notes="4 per UCF205. Plate is drilled to the UCF205 pattern."),
  "X11": dict(name="Nut for UCF205 bolt (or tap the plate instead)", source="buy", per="p10", mult=4, supplier="TBD", material="", ops=[], notes="Drop these if the plate is tapped."),

@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "UM982_Board") (type "KiCad") (uri "C:/Users/rjwil/LocalDocuments/GitProjects/AGV_Rover/electronics/um982/kicad/UM982_Board.pretty") (options "") (descr ""))
+)

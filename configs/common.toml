@@ -78,7 +78,7 @@ retension_min_scale = 0.5
 retension_release_s = 1.0          # recovery time from the minimum scale back to 1
 guard_ramp_s = 0.5                 # follower speed ramps to/from zero over this long
 start_ramp_s = 2.0                  # Wheel speed ramps 0 -> full over this long (0 = step). Avoids a launch torque kick.
-use_ir_camera_feedback = false
+use_ir_camera_feedback = false      # true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero
 cross_track_gain = 0.55             # Pulls trailing axles onto the path (rad per meter of lateral error)
 joint_angle_kp = 0.35               # IR-camera joint angle P-trim against cable/tire scrub
 

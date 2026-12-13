@@ -56,6 +56,8 @@ def main():
             argv[i:i + 2] = [f"--tests={argv[i + 1]}"]
             break
     args = parser.parse_args(argv)
+    if args.ir_camera:
+        args.set.append("controller.use_ir_camera_feedback=true")  # appended last, so it beats test files and earlier --set
 
     base_dir = Path(__file__).resolve().parent
 

@@ -28,5 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--drive", default=None, metavar="SPEC",
                         help="open-loop lead profile for impulse/step-response tests: start:end:speed:curvature,... "
                              "(replaces path following; followers run their normal algorithm)")
+    parser.add_argument("--ir-camera", action="store_true",
+                        help="close the cable pitch/roll trim on the simulated IR camera readings "
+                             "(same as --set controller.use_ir_camera_feedback=true); the sensor model itself is set in [ir_camera]")
     parser.add_argument("--no-viewer", action="store_true", help="run headless, faster than real time")
     return parser

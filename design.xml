@@ -157,8 +157,8 @@
       <shaft unit="mm" status="tbd">not in the table; check against the gearbox input (14 mm bore direct, or 19 mm with the sleeve)</shaft>
       <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), up to about 63 V charged; check against the 48 V rating and the controller voltage limit. No-load speed from the back EMF: about 3560 rpm at 48 V, 4000 at 54 V, 4670 at 63 V.</supply>
       <check status="tbd">IP30 is not suitable for mud, spray and dust unaided: needs an enclosure or cover on the plate, or an IP65 variant. The 50 C limit is also close to a field in summer.</check>
-      <previously_considered>86BSA108-48-01 (48 V, 3000 rpm, 2.9 kg, 107.6 mm body): datasheet figures saved in docs/datasheets/. Rated 1.40 N.m, 440 W, 11.7 A, 9.72 V/krpm, no-load 3600 rpm; undersized for the typical 1.22 m/s case (about 450 W of shaft power). Shaft dia 14, 5 mm keyway, 16 mm long (likely): shorter than the 22 mm minimum the gearbox accepts.</previously_considered>
-      <gearbox_fit status="tbd">confirm the shaft length of the chosen motor is 22 to 41 mm, to suit the gearbox input.</gearbox_fit>
+      <previously_considered>86BSA108-48-01 (48 V, 3000 rpm, 2.9 kg, 107.6 mm body): datasheet figures saved in docs/datasheets/. Rated 1.40 N.m, 440 W, 11.7 A, 9.72 V/krpm, no-load 3600 rpm; undersized for the typical 1.22 m/s case (about 450 W of shaft power). Shaft dia 14 x 35 mm with a 5 mm keyway (from the drawing).</previously_considered>
+      <gearbox_fit status="design" src="86BSA108 drawing, docs/datasheets/86BSA108-48-01.pdf">shaft dia 14 x 35 mm, 5 mm keyway 25 long: fits the 22 to 41 mm input range. Confirm the gearbox input key width. For the JK86BLS125-X015 the shaft is unknown, check it is 22 to 41 mm.</gearbox_fit>
     </motor>
     <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded. Figures from the datasheet, see docs/datasheets/">
       <model>EG34-G20, 20:1</model>
@@ -194,7 +194,7 @@
       <folder>docs/datasheets/</folder>
       <gearbox_EG34_G20>docs/datasheets/EG34-G20_gearbox.md ; PDF copy docs/datasheets/EG34-G20_Full_Datasheet.pdf ; series page https://www.omc-stepperonline.com/eg-series-planetary-gearbox (direct PDF URL not supplied)</gearbox_EG34_G20>
       <motor_JK86BLS125_X015>docs/datasheets/JK86BLS_motor_series.md ; source is a table image from the user, no URL</motor_JK86BLS125_X015>
-      <motor_86BSA108_48_01>docs/datasheets/86BSA108-48-01_motor.md ; https://files.omc-stepperonline.com/86BSA108-48-01.pdf</motor_86BSA108_48_01>
+      <motor_86BSA108_48_01>docs/datasheets/86BSA108-48-01_motor.md ; PDF copy docs/datasheets/86BSA108-48-01.pdf ; https://files.omc-stepperonline.com/86BSA108-48-01.pdf</motor_86BSA108_48_01>
       <fit_checks>docs/datasheets/fit_checks.md</fit_checks>
     </datasheets>
   </wheel_drive>

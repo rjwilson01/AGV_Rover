@@ -36,10 +36,48 @@ trailer_wheel_kv = 35.0
 capstan_kp = 20000.0
 capstan_kv = 500.0
 capstan_max_pull_n = 6000.0
+bar_slide_damping = 300.0           # telescoping bar slide joints, N*s/m
+cable_damping = 200.0               # hitch cable (tendon) damping
+cable_width_m = 0.005               # drawn thickness of the cables
 
 [controller]
-active_path = "paddock_turn"
+active_path = "u_turn_orchard"
 goal_tol_m = 0.25
+follow_ideal_path = true           # followers take curvature from the smooth planned path (at the lead's progress), not the lead's own steering history
+ref_smooth_m = 1.0                 # moving-average length of the reference curvature (m)
+ref_progress_gain = 1.5            # reference progress is limited to this x the distance the lead really travels
+lookahead_gain_s = 2.0             # lookahead = max(lookahead_dist_m, gain x speed): keeps the steering loop stable
+curv_filter_m = 0.5                # low-pass on the curvature command, in metres travelled (0 = off)
+curv_rate_limit_per_m = 0.6        # max curvature change per metre travelled (0 = off)
+follower_min_speed_frac = 0.3      # followers never stall below this fraction of the lead's speed
+follower_max_speed_frac = 2.0      # ... nor exceed this multiple of it
+follower_max_yaw_rate = 3.0        # rad/s limit on the yaw rate the follower wheel law may ask for
+planner_enabled = true             # Round waypoint corners with arcs and cap curvature at what the hitches can follow
+planner_margin = 0.85              # fraction of the hitch yaw range the planner may use
+planner_hitch_model = "legacy"     # "legacy" = hitch_angle formula; "three_part" = tube / yaw pin / tube model (tracking + chassis clearance), yaw-tube build only
+planner_spacing_m = 0.05
+planner_radius_cap_m = 8.0
+ref_dev_gain = 1.0                 # share of the lead's deviation from the ideal path passed to followers (0 = pure ideal path)
+ref_dev_filter_m = 2.0             # distance low-pass on that deviation, m
+ref_dev_max = 0.35                 # clip on the deviation curvature, 1/m
+wheel_use_tube_geometry = true     # yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths
+cable_use_measured_tubes = true    # yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour)
+bar_pitch_limit = true             # Variable build: shorten the bars when hitch pitch would put a bar end on the ground
+bar_ground_margin_m = 0.06         # clearance kept under the bars, m
+planner_runout_m = 3.0             # straight extension past the goal so the lookahead never collapses onto it; the train still stops at the real goal
+guard_enabled = true               # Followers stop if the lead is commanded to move but isn't (blocked/collided)
+guard_stall_ratio = 0.3            # stalled when measured lead speed < this x commanded ...
+guard_stall_time_s = 0.5           # ... for this long
+guard_release_ratio = 0.6          # resume when lead speed recovers above this x commanded
+guard_min_cmd_mps = 0.15
+retension_guard = false           # COMPRESSION = FAILURE: when a hitch's cable-tension sum drops below its resting value the trailer behind is slowed at once
+retension_baseline_s = 0.5         # resting cable sum is learned over the first this-many seconds
+retension_thresh_n = 30.0          # compression declared this many N below the baseline
+retension_gain_per_n = 0.005       # follower speed scale falls by this per N beyond the threshold
+retension_min_scale = 0.5
+retension_release_s = 1.0          # recovery time from the minimum scale back to 1
+guard_ramp_s = 0.5                 # follower speed ramps to/from zero over this long
+start_ramp_s = 2.0                  # Wheel speed ramps 0 -> full over this long (0 = step). Avoids a launch torque kick.
 use_ir_camera_feedback = false
 cross_track_gain = 0.55             # Pulls trailing axles onto the path (rad per meter of lateral error)
 joint_angle_kp = 0.35               # IR-camera joint angle P-trim against cable/tire scrub
@@ -50,18 +88,39 @@ udp_host = "127.0.0.1"
 udp_port = 9870
 stream_hz = 50.0
 save_csv_log = true
+launch_plotjuggler = false          # true (or --plotjuggler) starts PlotJuggler automatically; UDP streaming stays on
 post_stop_log_sec = 2.0
+timestep_s = 0.002                  # MuJoCo step (needs an XML reload in --view)
+integrator = "RK4"                  # RK4, Euler, implicit or implicitfast
+gravity_mps2 = 9.81
+
+[terrain]
+ground_friction = [0.85, 0.005, 0.0005]   # sliding, torsional, rolling (the floor geom)
 
 [viewer]
 camera_distance_m = 6.0
 camera_azimuth_deg = 90.0
 camera_elevation_deg = -45.0
+lead_speed_mps = 0.0              # --view starts with the lead at this speed (the wheel law's straightening needs v > 0; raise it in the window)
+pause_on_compression = false       # --view: freeze the physics the moment any hitch is pushed (compression); Space resumes (also a tick box)
+show_force_window = true           # --view sub-windows: live force diagram, config-file list, all parameters (also toggled in the control window)
+show_config_window = true
+show_param_window = true
+show_bar_overlay = false           # orange/green debug lines for commanded/measured bar direction
 
 [paths]
 paddock_turn = [
     [0.0, 0.0],
     [6.0, 0.0],
     [10.0, 4.0],
+]
+u_turn_wide = [
+    [0.0, 0.0],
+    [6.0, 0.0],
+    [10.0, 2.2],
+    [10.0, 6.2],
+    [6.0, 8.4],
+    [0.0, 8.4],
 ]
 u_turn_180 = [
     [0.0, 0.0],
@@ -71,3 +130,74 @@ u_turn_180 = [
     [5.0, 6.0],
     [0.0, 6.0],
 ]
+u_turn_orchard = [
+    [0.0, 0.0],
+    [10.0, 0.0],
+    [10.0, 2.2],
+    [0.0, 2.2],
+    [0.0, 4.4],
+    [10.0, 4.4],
+]
+
+[imu]
+# One 6-axis IMU per trailer (Bosch BMI088). Values are datasheet figures; sample-and-hold at rate_hz.
+enabled = true
+rate_hz = 400
+acc_noise_ug_rthz = [160.0, 160.0, 190.0]   # X, Y, Z (+-3 g range)
+acc_bw_hz = 145.0
+acc_offset_mg = 20.0
+acc_range_g = 6.0
+gyro_noise_dps_rthz = 0.014
+gyro_bw_hz = 116.0
+gyro_offset_dps = 1.0
+gyro_g_sens_dps_per_g = 0.1
+gyro_range_dps = 500.0
+vibration_g_rms = 0.0                       # add broadband accelerometer vibration (engine / cutter blade)
+seed = 1
+
+[loadcell]
+# Cable load cells at the fixed end of each cable (signed, N). The optional bar cell measures axial force through the bar.
+enabled = true
+noise_n = 1.0              # rms noise
+resolution_n = 0.5         # quantisation step
+range_n = 1000.0           # saturates beyond +-this
+bw_hz = 50.0               # one-pole low-pass
+seed = 3
+bar_enabled = false        # optional bar axial-force reading, computed from the simulator's interaction force (nothing is added to the model); yaw-tube build only
+bar_force_sign = 1.0       # -1 if a pull on the hitch reads negative (confirm with a tow test; compare_loads.py reports the slope sign)
+
+[gnss]
+# Lead-trailer RTK GNSS (u-blox ZED-F9P class). Feeds the follower stall guard's speed; with [nav] gnss_in_loop = true it also gives the controller its position and heading.
+enabled = true
+rate_hz = 10
+latency_s = 0.1
+pos_noise_m = 0.014
+bias_m = 0.01              # slowly varying position error (std)
+bias_tau_s = 10.0
+vel_noise_mps = 0.05
+outages_s = []             # e.g. [[10.0, 14.0]] = no fix from t=10 to 14 s
+seed = 2
+
+[nav]
+# What the controller is told about the lead trailer's position and heading (see navfilter.py).
+gnss_in_loop = false        # false: the simulator's true pose (ideal). true: the GNSS + gyro + odometry estimate
+use_gyro = true             # heading from the lead's gyro, corrected by the GNSS course; false = course only
+min_course_speed_mps = 0.15 # below this speed the GNSS course is ignored (too noisy)
+course_tau_s = 2.0          # how fast the GNSS course corrects the gyro heading
+pos_gain = 0.5              # share of each GNSS fix blended into the position estimate
+
+[ir_camera]
+# Simulated IR camera: relative roll/pitch/yaw of trailer j+1 in trailer j's frame. Defaults are a PERFECT sensor.
+noise_std_deg = 0.0        # Gaussian noise per axis (deg)
+latency_s = 0.0            # measurement delay (s)
+quantization_deg = 0.0     # output resolution (deg); 0 = none
+seed = 0
+
+[mass_layout]
+# Where the mass sits. (battery_z_m and slosh_pivot_z_m can also be set; unset = battery at axle height, pivot at chassis top + pendulum length.)
+battery_mass_kg = 0.0      # part of trailer_dry_mass_kg, modelled as its own block (kg)
+water_rigid_z_m = 0.06     # height of the non-sloshing water block above the chassis centre (m)
+
+[bars]
+min_engagement_m = 0.10    # build check: minimum rod-in-tube overlap at full extension (m)
+

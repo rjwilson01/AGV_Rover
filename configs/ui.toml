@@ -1,0 +1,79 @@
+# Layout and widgets for the --view Parameters window (tkpanel.py). The simulator never reads this file.
+# Keys are "section.key"; * matches anything (fnmatch). A parameter goes in the FIRST group whose patterns match it, and anything
+# that matches nothing lands in "Other", so a new parameter can never go missing. Booleans always get a tick box; a parameter with a
+# [choice] gets a drop-down; everything else is a text box. `uv run uischema.py` checks this file against the real parameter list.
+
+[[group]]
+name = "Program control"
+match = ["simulation.*", "viewer.*", "drawbar.controller_class", "drawbar.mode"]
+
+[[group]]
+name = "Path"
+match = ["controller.active_path", "paths.*"]
+
+[[group]]
+name = "Navigation (what the controller is told)"
+match = ["nav.*"]
+
+[[group]]
+name = "Sensors"
+match = ["gnss.*", "imu.*", "ir_camera.*", "loadcell.*"]
+
+[[group]]
+name = "Controller and planner"
+match = ["controller.*"]
+
+[[group]]
+name = "Drawbars and cables"
+match = ["drawbar.*", "bars.*", "geometry.cable_*"]
+
+[[group]]
+name = "Vehicle: geometry, mass, water"
+match = ["geometry.*", "mass_layout.*", "tank_slosh.*"]
+
+[[group]]
+name = "Actuators and ground"
+match = ["actuators.*", "terrain.*"]
+
+# ---- drop-downs -------------------------------------------------------------------------------------------------------
+[choice."controller.active_path"]
+from = "paths"                       # the names of the tables under [paths]
+
+[choice."simulation.integrator"]
+options = ["RK4", "Euler", "implicit", "implicitfast"]
+
+[choice."drawbar.controller_class"]
+options = ["FixedDrawbarController", "VariableDrawbarController"]
+
+[choice."drawbar.mode"]
+options = ["fixed", "variable"]
+
+# ---- parameters that must move together ------------------------------------------------------------------------------
+# Picking a value in any member sets the others from the matching row. The controller class and the drawbar mode are one
+# choice: the Variable controller commands telescoping bars that the "fixed" model does not have (and the reverse).
+[[link]]
+name = "Drawbar type"
+members = ["drawbar.controller_class", "drawbar.mode"]
+rows = [["FixedDrawbarController", "fixed"], ["VariableDrawbarController", "variable"]]
+
+# ---- one-way rules ------------------------------------------------------------------------------------------------------
+# When every `when` holds, the `then` values are set too (so a combination the code rejects cannot be built from this window).
+[[require]]
+why = "the fixed drawbar model has no yaw tubes"
+when = { "drawbar.mode" = "fixed" }
+then = { "bars.yaw_control" = false }
+
+[[require]]
+why = "yaw tubes only exist on the variable drawbar"
+when = { "bars.yaw_control" = true }
+then = { "drawbar.mode" = "variable", "drawbar.controller_class" = "VariableDrawbarController" }
+
+[[require]]
+why = "the estimate needs a GNSS receiver"
+when = { "nav.gnss_in_loop" = true }
+then = { "gnss.enabled" = true }
+
+[[require]]
+why = "no receiver, no GNSS estimate"
+when = { "gnss.enabled" = false }
+then = { "nav.gnss_in_loop" = false }

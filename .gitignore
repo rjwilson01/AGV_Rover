@@ -1,2 +1,21 @@
 __pycache__/
-pj_auto_layout.xml
+pj_auto_layout.pj4.xml
+
+# Old timestamped test logs; the real log is sim_log.csv
+sim_log_*.csv
+ClaudeInstrutions.txt
+plotjuggler.log
+MUJOCO_LOG.TXT
+mjmodel.xml
+MJMODEL.TXT
+mjmodel.mjb
+MJDATA.TXT
+docs/architecture.png
+docs/architecture.svg
+
+sim_view_log.csv
+*.FCStd
+Subdesigns/mujoco_freecad/mjmodel.xml
+*.FCStd
+*.FCStd1
+Subdesigns/mujoco_freecad/_binary

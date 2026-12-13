@@ -9,10 +9,14 @@ class VariableDrawbarController(BaseSnakeController):
     without saturating asymmetric joint stops, and extends toward L_max on straights.
     """
 
-    def step(self, pos_xy, lead_hdg_rad: float, v_center=None, lookahead_dist=None, ir_readings=None):
+    def step(self, pos_xy, lead_hdg_rad: float, v_center=None, lookahead_dist=None, ir_readings=None, imu_readings=None):
+        self.last_imu = imu_readings
         self._store_ir(ir_readings)
         v_cmd = self.cfg.v_center_mps if v_center is None else v_center
-        ld_cmd = self.cfg.lookahead_dist_m if lookahead_dist is None else lookahead_dist
+        drive = self._drive_cmd()
+        if drive is not None:
+            v_cmd = drive[0]
+        ld_cmd = self._lookahead_for(v_cmd, lookahead_dist)
         num_wheels = 2 * self.num_trailers
 
         if self.prev_pos is not None:
@@ -21,12 +25,16 @@ class VariableDrawbarController(BaseSnakeController):
 
         target_pt, at_goal = self._get_lookahead_point(pos_xy, ld_cmd)
         self.last_lookahead = target_pt.copy()
+        self._advance_reference()
 
-        if at_goal and np.linalg.norm(target_pt - pos_xy) < self.cfg.goal_tol_m:
+        if drive is None and self._passed_end(pos_xy):
             return [0.0] * num_wheels, list(self.last_joint_yaws), list(self.last_bar_lengths)
 
-        kappa = self._compute_pure_pursuit_curvature(pos_xy, lead_hdg_rad, target_pt)
+        kappa = drive[1] if drive is not None else self._shape_curvature(self._compute_pure_pursuit_curvature(pos_xy, lead_hdg_rad, target_pt))
+        if drive is not None:
+            self.kappa_raw = self.kappa_shaped = float(kappa)
         self.path_history.append((self.dist_traveled, kappa))
+        self._record_dev(kappa)
 
         r_min, r_max = self.cfg.rear_bar_range_m
         f_min, f_max = self.cfg.front_bar_range_m
@@ -38,7 +46,7 @@ class VariableDrawbarController(BaseSnakeController):
 
         for j in range(self.num_joints):
             delay_m = max(0.0, cum_dist_m + 0.5 * (r_min + r_max) - self.cfg.actuator_lead_offset_m)
-            k_j = self._lookup_curvature(delay_m)
+            k_j = self._follow_curvature(delay_m)
 
             psi_at_max = self.cfg.yaw_gain * (np.arctan(r_max * k_j) + np.arctan(f_max * k_j))
             yaw_limit = self.yaw_max_rad if psi_at_max >= 0.0 else abs(self.yaw_min_rad)
@@ -50,6 +58,7 @@ class VariableDrawbarController(BaseSnakeController):
 
             r_cmd = r_max - tightness * (r_max - r_min)
             f_cmd = f_max - tightness * (f_max - f_min)
+            r_cmd, f_cmd = self._ground_limited_bars(j, r_cmd, f_cmd)
 
             raw_yaw = self.cfg.yaw_gain * (np.arctan(r_cmd * k_j) + np.arctan(f_cmd * k_j))
             psi_cmd = float(np.clip(raw_yaw, self.yaw_min_rad, self.yaw_max_rad))
@@ -74,7 +83,10 @@ class VariableDrawbarController(BaseSnakeController):
             cum_dist_m += (r_cmd + f_cmd)
 
         wheel_vels = []
-        for i in range(self.num_trailers):
+        use_ir_wheels = self.cfg.wheel_speed_from_ir and ir_readings is not None
+        if use_ir_wheels:
+            wheel_vels = self._ir_wheel_vels(v_cmd, kappa, bar_lengths, self._ref_curvature(0.0) if self._use_ref() else None, bar_yaws)
+        for i in range(0 if use_ir_wheels else self.num_trailers):
             if i == 0:
                 psi = joint_yaws[0]
                 eff_len = bar_lengths[0][0]
@@ -99,7 +111,7 @@ class VariableDrawbarController(BaseSnakeController):
         return wheel_vels, joint_yaws, bar_lengths
     
     def get_telemetry(self) -> dict[str, float]:
-        metrics: dict[str, float] = {}
+        metrics: dict[str, float] = super().get_telemetry()
         for idx, (r_cmd, f_cmd) in enumerate(self.last_bar_lengths, start=1):
             metrics[f"joint{idx}/rear_bar_cmd_m"] = round(float(r_cmd), 4)
             metrics[f"joint{idx}/front_bar_cmd_m"] = round(float(f_cmd), 4)

@@ -4,7 +4,9 @@ import socket
 import subprocess
 import time
 from pathlib import Path
+import os
 import numpy as np
+from imu import tilt_from_accel
 from pj_launcher import launch_plotjuggler
 
 
@@ -20,21 +22,28 @@ def _git_version(base_dir: Path) -> str:
 
 
 class TelemetryManager:
-    def __init__(self, base_dir: Path, udp_host="127.0.0.1", udp_port=9870, enable_csv=False, launch_pj=True,
+    def __init__(self, base_dir: Path, udp_host="127.0.0.1", udp_port=9870, enable_csv=False, launch_pj=True, csv_name="sim_log.csv",
                  bar_yaw=False, meta=None):
         self.addr = (udp_host, udp_port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.enable_csv = enable_csv
         self.meta = {"log_version": 1, "git_commit": _git_version(base_dir),
+                     "build_tag": os.environ.get("BUILD_TAG") or os.environ.get("buildtag") or os.environ.get("BUILDTAG") or "(not set)",
                      "started": time.strftime("%Y-%m-%dT%H:%M:%S"), **(meta or {})}
-        tag = str(self.meta.get("controller", "sim"))
-        self.csv_path = base_dir / f"sim_log_{tag}_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        self.csv_path = base_dir / csv_name   # same file every run: just overwrite it, then git push
         self.csv_rows = []
         self.last_stream = 0.0
+        self.segment_idx = 0
+        self.segment_name = ""
         print(f"[Telemetry] UDP target: {self.addr[0]}:{self.addr[1]} | CSV enabled: {self.enable_csv}")
         self.pj_proc = (
             launch_plotjuggler(base_dir, udp_port=udp_port, num_joints=2, bar_yaw=bar_yaw) if launch_pj else None
         )
+
+    def set_segment(self, idx: int, name: str) -> None:
+        """Tag following rows with the test segment they belong to (1-based; 0 = not a test run)."""
+        self.segment_idx, self.segment_name = idx, name
+        self.last_stream = -1.0
 
     def update(
         self,
@@ -48,6 +57,8 @@ class TelemetryManager:
         joint_cables: dict[str, tuple[float, float]] | None = None,
         trailer_positions: list[tuple[float, float, float]] | None = None,
         ir_readings: list[tuple[float, float, float]] | None = None,
+        imu_readings=None,
+        gnss=None,
     ) -> None:
         # Handle simulator Reset (t jumps backward to 0.0) so rate-limiter doesn't stall
         if t < self.last_stream:
@@ -62,9 +73,26 @@ class TelemetryManager:
             "pose/y_m": round(float(pos_xy[1]), 3),
             "pose/hdg_deg": round(float(np.rad2deg(lead_hdg)), 3),
             "tension/peak_N": round(float(max(forces.values())) if forces else 0.0, 2),
+            "test/segment": self.segment_idx,
         }
         if extra_metrics:
             row.update(extra_metrics)
+
+        if gnss is not None:
+            row["gnss/x_m"] = round(gnss.x, 3)
+            row["gnss/y_m"] = round(gnss.y, 3)
+            row["gnss/speed_mps"] = round(gnss.speed, 3)
+            row["gnss/valid"] = int(gnss.valid)
+            row["gnss/pos_err_m"] = round(float(np.hypot(gnss.x - pos_xy[0], gnss.y - pos_xy[1])), 3)
+        if imu_readings is not None:
+            for n, r in enumerate(imu_readings, start=1):
+                for ax, v in zip("xyz", r.acc):
+                    row[f"imu{n}/acc_{ax}_mps2"] = round(float(v), 4)
+                for ax, v in zip("xyz", r.gyro):
+                    row[f"imu{n}/gyro_{ax}_dps"] = round(float(np.rad2deg(v)), 4)
+                p, ro = tilt_from_accel(r.acc)
+                row[f"imu{n}/acc_pitch_deg"] = round(float(np.rad2deg(p)), 3)
+                row[f"imu{n}/acc_roll_deg"] = round(float(np.rad2deg(ro)), 3)
 
         # Automatically emits joint1/..., joint2/..., ..., jointN/... for any number of trailers
         for idx, (y_cmd, (yaw_meas, pitch_meas, roll_meas)) in enumerate(
@@ -119,7 +147,19 @@ class TelemetryManager:
             self._printed_first_pkt = True
         
         if self.enable_csv:
-            self.csv_rows.append(row)
+            self.csv_rows.append({**row, "test/name": self.segment_name} if self.segment_idx else row)
+
+    def flush_csv(self) -> None:
+        """(Re)write the CSV with everything logged so far, so a crash mid-sequence loses nothing."""
+        if not (self.enable_csv and self.csv_rows):
+            return
+        fields = list(dict.fromkeys(k for r in self.csv_rows for k in r))
+        with open(self.csv_path, "w", newline="") as f:
+            for k, v in self.meta.items():
+                f.write(f"# {k}: {v}\n")   # read with pandas.read_csv(path, comment="#")
+            writer = csv.DictWriter(f, fieldnames=fields, restval="")
+            writer.writeheader()
+            writer.writerows(self.csv_rows)
 
     def close(self):
         self.sock.close()
@@ -127,11 +167,5 @@ class TelemetryManager:
             print(f"[Telemetry] Terminate PJ")
             self.pj_proc.terminate()
         if self.enable_csv and self.csv_rows:
-            fields = list(dict.fromkeys(k for r in self.csv_rows for k in r))
-            with open(self.csv_path, "w", newline="") as f:
-                for k, v in self.meta.items():
-                    f.write(f"# {k}: {v}\n")   # read with pandas.read_csv(path, comment="#")
-                writer = csv.DictWriter(f, fieldnames=fields, restval="")
-                writer.writeheader()
-                writer.writerows(self.csv_rows)
+            self.flush_csv()
             print(f"Saved {len(self.csv_rows)} samples to {self.csv_path}")

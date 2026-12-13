@@ -1,0 +1,589 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  design.xml - single source of truth for AGV_Rover hardware.
+  Readers (planned): FreeCAD macros, MuJoCo model generator, controllers, planner. Nothing reads it yet.
+  Replaces design.toml (XML allows comments and per-value annotations; the repo already uses XML for Subdesigns).
+
+  HOW TO READ A VALUE
+    <name unit="m" status="design" src="where it came from">0.003</name>
+    Value is the element text. Attributes (all optional except status on a value):
+      unit    SI unit of the value. Angles are in degrees (unit="deg"). Plain numbers have no unit.
+      status  how far to trust it:
+                design    chosen or measured for the real build
+                model     value the simulator uses today (configs/*.toml); may differ from the build
+                assumed   placeholder to replace once the real part or number is known
+                estimate  first-order calculation or rule of thumb, not yet checked
+                derived   computed from other values in this file or from a stated script
+                tbd       unknown: the element is left empty. A loader must check status before parsing the text.
+      src     file, note or conversation the number came from
+    Longer reasoning goes in comments directly above the element it explains.
+
+  CONVENTIONS
+    Units are SI (m, N, kg, s) with angles in degrees. Frames: trailer A is the one carrying the cable motors
+    (active end), trailer B carries the passive hitch end and its strain gauge. Cable corners use the simulator's names
+    (telemetry_pack.CORNER_SIGNS and the CSV columns joint[N]/cable_[corner]_*): t/b = top/bottom, l/r = left/right.
+    Every trailer-to-trailer hitch repeats the same hitch description below.
+-->
+<design schema_version="2">
+
+  <!-- ===== Trailer chassis. The simulator uses a 0.9 x 0.5 m box. ===== -->
+  <chassis>
+    <length unit="m" status="model" src="configs/common.toml [geometry] chassis_half_len_m x 2">0.9</length>
+    <width unit="m" status="model" src="configs/common.toml [geometry] chassis_half_width_m x 2">0.5</width>
+    <!-- Bars are measured from the chassis centre. 0.40 m from centre = 0.05 m inside the chassis end, which is the
+         sim's [bars] pivot_inset_m = 0.05. (design.toml called this "inset" but meant from centre.) -->
+    <bar_pivot_from_centre unit="m" status="model" src="handoff_2026-11-22 (turning limits)">0.40</bar_pivot_from_centre>
+    <!-- 4080 = 40 x 80 mm aluminium T-slot extrusion. Bearing and drop-arm loads go through T-nut or through-bolt joints:
+         check slot-nut pull-out and shear, and use gussets or corner brackets. Mass per metre: check the supplier. -->
+    <frame_material status="design" src="user, 2026-12-09">aluminium 4080 (40 x 80 mm) T-slot profile</frame_material>
+    <frame_section_mass unit="kg/m" status="tbd"/>
+    <frame_layout status="tbd"/>
+  </chassis>
+
+  <!-- ===== Wheel drive: dropped axle with a chain from an upper (motor / gearbox) sprocket to a lower (axle) sprocket ===== -->
+  <!-- The axle sits below the chassis on a drop arm; the motor stays up on the chassis. Chain and sprocket numbers are
+       from the user's 08B-1 note, 2026-12-08. Wheel radius is the simulator's. Ratio, drop height and centre distance
+       are not chosen yet. -->
+  <wheel_drive>
+    <axle type="dropped">
+      <!-- Live axle: the shaft turns with the wheel and sprocket, and is carried in bearings. -->
+      <live status="design" src="user, 2026-12-09">true</live>
+      <!-- Mounting is a choice: a 4-bolt square flange unit (UCF series, insert bearing with set screws), either bolted to a
+           6-8 mm aluminium adapter plate that bolts to the 4080 profile, or on the drop-arm plate itself.
+             UCF204: 20 mm bore, bolt hole centres 64 mm, static 6.55 kN, dynamic 12.7 kN (SKF page)
+             UCF205: 25 mm bore, bolt hole centres 70 mm, 12 mm holes, 95 mm square flange, 14 mm flange thickness,
+                     static 7.8 kN, dynamic 14.0 kN (FAG page; ratings vary by maker)
+           Check against the datasheet of the unit actually bought. -->
+      <bearing_unit status="design" src="user, 2026-12-09">UCF204 (20 mm shaft) or UCF205 (25 mm shaft), 4-bolt flange</bearing_unit>
+      <shaft_diameter unit="mm" status="tbd" src="20 (UCF204) or 25 (UCF205)"/>
+      <adapter_plate_thickness unit="mm" status="design" src="user, 2026-12-09: 6-8 mm aluminium">6 to 8</adapter_plate_thickness>
+      <bearings_per_axle status="tbd"/>
+      <shaft_lock status="tbd"/>
+      <drop_arm>
+        <!-- Wide enough to cover one face of the chain run: stiffness plus basic debris protection with no extra part. -->
+        <chain_side_shield status="design" src="user, 2026-12-08">one face of the chain run</chain_side_shield>
+        <drop_height unit="m" status="tbd"/>
+      </drop_arm>
+      <!-- Current wheels are 300 mm diameter (user, 2026-12-09). The simulator still uses 0.18 m (configs/common.toml
+           [geometry] wheel_radius_m); change it, and wheel_z_offset_m with it, before the next run.
+           See docs/wheel_size_evaluation.md for the wheel size vs lower sprocket vs ground clearance evaluation. -->
+      <wheel_diameter unit="m" status="design" src="user, 2026-12-09: currently 300 mm">0.30</wheel_diameter>
+      <wheel_radius unit="m" status="design" src="user, 2026-12-09 (sim uses 0.18)">0.15</wheel_radius>
+      <!-- Wheel speed at the 1.22 m/s cruise speed: 1.22 / (2 pi x 0.15) x 60 = about 78 rpm at the wheel. -->
+      <wheel_rpm_at_cruise unit="rpm" status="derived" src="vehicle cruise_speed, wheel radius">78</wheel_rpm_at_cruise>
+      <!-- Frame underside clearance = wheel radius - D, D = axle centre below frame underside. -->
+      <axle_drop unit="m" status="tbd"/>
+      <min_frame_clearance unit="m" status="tbd"/>
+      <min_under_chain_clearance unit="m" status="tbd"/>
+    </axle>
+
+    <chain type="08B-1" standard="ISO 606 simplex">
+      <pitch unit="mm" status="design" src="user, 2026-12-08: 12.7 (1/2 in)">12.7</pitch>
+      <roller_diameter unit="mm" status="design" src="user, 2026-12-08">8.51</roller_diameter>
+      <inner_width unit="mm" status="design" src="user, 2026-12-08: between inner plates">7.75</inner_width>
+      <length_links status="tbd"/>
+    </chain>
+
+    <sprockets>
+      <tooth_thickness unit="mm" status="design" src="user, 2026-12-08: about 7.2, standard 08B-1 simplex">7.2</tooth_thickness>
+      <!-- 13 teeth or more on the upper drive sprocket if possible. 11 to 12 teeth works at 4 km/h, but 13 or more runs
+           smoother and avoids chordal action (speed pulsing). Pitch diameter = pitch / sin(180 / teeth):
+           11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm. -->
+      <upper teeth="TBD" status="tbd">
+        <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
+        <min_teeth_allowed status="design" src="user, 2026-12-08: 11-12 works at 4 km/h but pulses">11</min_teeth_allowed>
+      </upper>
+      <lower teeth="TBD" status="tbd"/>
+      <ratio status="tbd"/>
+      <centre_distance unit="mm" status="tbd"/>
+      <!-- Outside diameter is slightly larger than the pitch circle: add roughly 6 to 7 mm to the pitch radius when
+           checking clearance against the skid plate or the drop-arm housing. -->
+      <clearance_over_pitch_radius unit="mm" status="design" src="user, 2026-12-08: roughly 6-7">7</clearance_over_pitch_radius>
+      <!-- Keep the upper and lower shafts parallel. 08B-1 tolerates slight misalignment, but within 1 to 2 mm
+           (checked with a straightedge) keeps the chain quiet and stops side-plate wear. -->
+      <alignment_tolerance unit="mm" status="design" src="user, 2026-12-08">2</alignment_tolerance>
+    </sprockets>
+
+    <!-- Tension: never guitar-string tight (destroys gearbox bearings and stretches the chain). Target total finger-push
+         deflection at mid-span of 1 to 2 percent of the centre distance, e.g. 3 to 5 mm at 250 mm. -->
+    <tensioning>
+      <deflection_percent_of_centre_distance status="design" src="user, 2026-12-08">1 to 2</deflection_percent_of_centre_distance>
+      <method status="design" src="user, 2026-12-08: option 1, simplest and best">slotted motor / gearbox mount</method>
+      <slot_length unit="mm" status="design" src="user, 2026-12-08: mill or file 10-15 mm along the chain run">10 to 15</slot_length>
+      <set_up_play unit="mm" status="design" src="user, 2026-12-08: 5-10 mm total vertical play assembled, then torque the bolts">5 to 10</set_up_play>
+      <jackscrew status="assumed" src="user, 2026-12-08: single jackscrew behind the motor plate if the build is heavy">behind motor plate</jackscrew>
+      <!-- Alternatives if the motor cannot slide:
+             2. eccentric bearing hub: lower axle bearings in a round aluminium puck, bore 5 to 8 mm off centre, rotated
+                to take up slack, then pinch-bolted.
+             3. fixed UHMW-PE (or nylon) wear block bolted inside the drop arm, pressing gently on the chain mid-span, on
+                slotted holes so it can be moved in as the chain wears. -->
+    </tensioning>
+
+    <!-- Open chain, no oil-bath case. Dry PTFE or wax chain lube on assembly (light coat at 4 km/h) so dust does not
+         turn to grinding paste; check tension occasionally. A bent aluminium or HDPE skid plate or mud flap under the
+         lower sprocket keeps rock strikes and tall grass off the hub and leaves the sides open for inspection. -->
+    <protection>
+      <enclosure status="design" src="user, 2026-12-08">open chain, one-sided shield from the drop arm</enclosure>
+      <lubrication status="design" src="user, 2026-12-08">dry PTFE or wax chain lube</lubrication>
+      <skid_plate status="design" src="user, 2026-12-08">bent aluminium or HDPE strip under the lower sprocket</skid_plate>
+    </protection>
+
+    <!-- Wheel size, sprocket sizes, gearing and motor are one set of decisions (see docs/assembly_spec_list.md section 4).
+         Wheel rpm = speed / (2 pi x radius); total reduction = motor rpm / wheel rpm = gearbox ratio x (lower teeth / upper teeth). -->
+    <thrust_per_wheel unit="N" status="tbd"/>
+    <wheel_torque unit="N.m" status="tbd"/>
+    <total_reduction status="tbd"/>
+    <motor status="tbd"/>
+    <gearbox status="tbd"/>
+    <holding_brake status="tbd"/>
+  </wheel_drive>
+
+  <!-- ===== Attachment bay below the frame ===== -->
+  <!-- Attachments (pump, sprayer, mower) below the frame fit around the axles to lower the centre of mass. Axle length and
+       bearing positions are sized for the loads on the axles against the attachment size and strength
+       (user, 2026-12-09). Bearing loads for wheel load F, overhang a beyond the outer bearing, bearing spacing s:
+       outer = F (s + a) / s, inner = F a / s. See docs/assembly_spec_list.md. -->
+  <attachment_bay>
+    <position status="design" src="user, 2026-12-09">below the frame, fitted around the axles</position>
+    <!-- Two ways to power an attachment (user, 2026-12-10). Reading of "isolation from chassis common signal ground": the
+         attachment's circuits must not tie the signal ground to the frame (the one star point is on the GPS chassis). Confirmed by the user, 2026-12-10. -->
+    <attachment_power>
+      <type_a_instrument_powered status="design" src="user, 2026-12-10: e.g. the sprayer (pump and controls on the instrument pack)">
+        powered from the instrument pack, so its 0 V is the signal ground; must be isolated from the chassis: insulated mounting, no
+        0 V connection to the attachment frame, heat sinks, sensor housings or enclosures, so it makes no second tie to the frame
+      </type_a_instrument_powered>
+      <type_b_self_contained status="design" src="user, 2026-12-10: e.g. the mower attachment includes its own battery">
+        carries its own battery pack, fully isolated from the instrument side, with its negative to the chassis like the wheel
+        and secondary motor packs; interface to the instrument side is isolated
+      </type_b_self_contained>
+      <instrument_pack_load unit="W" status="tbd"/>
+      <attachment_isolated_interface status="tbd"/>
+      <attachment_estop_input status="tbd"/>
+    </attachment_power>
+    <!-- Spray attachment concept (user, 2026-12-09). Details and open questions: docs/assembly_spec_list.md section 13b. -->
+    <sprayer>
+      <tank_total_volume unit="l" status="design" src="user, 2026-12-09: 100 l is too big to do in one piece below (sim uses 120 l)">100</tank_total_volume>
+      <tank_count status="design" src="user, 2026-12-09">2</tank_count>
+      <tank_positions status="design" src="user, 2026-12-09">one above the frame, one below</tank_positions>
+      <tank_type status="design" src="user, 2026-12-09">membrane (bladder) with a plate to reduce splash</tank_type>
+      <tank_split unit="l" status="tbd"/>
+      <drain_order status="tbd"/>
+      <boom_position status="design" src="user, 2026-12-09">underneath and out to the sides</boom_position>
+      <boom_width unit="m" status="tbd"/>
+      <nozzle_count status="tbd"/>
+      <nozzle_spacing unit="m" status="tbd"/>
+      <nozzle_fan_angle unit="deg" status="tbd"/>
+      <nozzle_height unit="m" status="tbd"/>
+      <individual_nozzle_control status="design" src="user, 2026-12-09: to investigate">one valve per nozzle or group</individual_nozzle_control>
+      <valve status="tbd"/>
+      <spot_spray_cameras status="tbd" src="user, 2026-12-09: individual controls, cameras for spot spraying weeds"/>
+      <pump status="tbd"/>
+      <pump_supply status="design" src="user, 2026-12-10: spray pump is on the instrument pack; all packs are the same size, so there is room for the pump and controls">instrument pack</pump_supply>
+      <pump_power unit="W" status="tbd"/>
+    </sprayer>
+    <envelope_length unit="m" status="tbd"/>
+    <envelope_width unit="m" status="tbd"/>
+    <envelope_height unit="m" status="tbd"/>
+    <max_attachment_mass unit="kg" status="tbd"/>
+    <mounting_method status="tbd"/>
+    <load_path status="tbd"/>
+    <load_factor_dynamic status="tbd"/>
+    <strength_requirement status="tbd"/>
+    <target_cg_height unit="m" status="tbd"/>
+    <axle_length unit="m" status="tbd"/>
+    <bearing_spacing unit="m" status="tbd"/>
+    <wheel_overhang unit="m" status="tbd"/>
+  </attachment_bay>
+
+  <!-- ===== Main chassis layout: modules per chassis ===== -->
+  <chassis_layout>
+    <!-- user, 2026-12-09: 3 battery packs, left motor, right motor, electronics and attachment; a 4th pack was added the same day for the
+         secondary chassis motors (own ground and separation). Clarified 2026-12-09: each
+         pack is a dual-voltage 18 V / 54 V pack that runs at 54 V here (corrected 2026-12-09: not 3 x 18 V packs in series).
+         So 4 packs per chassis (was 3), not 9. Replaces the earlier "4 sets of 3 x 18 V" (12 voltage channels). -->
+    <battery_packs status="design" src="user, 2026-12-09: 4th pack added for the secondary chassis motors">4</battery_packs>
+    <battery_pack_voltage unit="V" status="design" src="user, 2026-12-09: runs at 54 V using multiple 18 V packs">54</battery_pack_voltage>
+    <battery_pack_type status="design" src="user, 2026-12-09">dual-voltage 18 V / 54 V pack, used at 54 V</battery_pack_type>
+    <battery_pack_model status="tbd"/>
+    <battery_pack_capacity unit="Ah" status="tbd"/>
+    <!-- A 54 V nominal pack of this kind is commonly 15 Li-ion cells, about 63 V at full charge (assumed, check the pack label).
+         Motor drives and electronics must accept that. Above 60 V is over a common touch-safe limit in IEC standards (check
+         the limit that applies where it is used). -->
+    <battery_pack_voltage_full_charge unit="V" status="assumed">63</battery_pack_voltage_full_charge>
+    <!-- Power architecture (user, 2026-12-09): the four 54 V packs have isolated positives. One is the instrument pack, and it
+         also runs between chassis, as an emergency supply if a chassis loses power from a blown fuse. The other two are the left
+         and right motor packs, used only for the motors (confirmed 2026-12-09).
+         Grounds (decided by the user, 2026-12-09): one star point only, on the GPS (gateway) chassis. The chassis frames are
+         bonded together, so the whole train frame is one node and still a star. Motor negatives go to the chassis. The motor side
+         is opto-isolated from the instrument side, so there is no common ground between them except through the star point on
+         the GPS chassis. Earlier assumptions of a common ground, and of separate chassis / motor / signal grounds, are replaced. -->
+    <power>
+      <pack_positives status="design" src="user, 2026-12-09">isolated from each other</pack_positives>
+      <grounds status="design" src="user, 2026-12-09">
+        <star_point status="design">one only, on the GPS (gateway) chassis: signal ground joined to the chassis frame there</star_point>
+        <frames_bonded status="design">chassis frames bonded together through the drawbars, so the train frame is one node</frames_bonded>
+        <motor_negative status="design">to the local chassis frame, on each chassis</motor_negative>
+        <signal_ground status="design">instrument pack negative; runs between chassis on the link and is tied to the frame only at the star point</signal_ground>
+        <motor_to_instrument_isolation status="design">opto-isolated; no other common ground</motor_to_instrument_isolation>
+        <drawbar_bonding_straps status="tbd"/>
+        <isolated_signals status="tbd"/>
+        <other_motor_supply status="design" src="user, 2026-12-09: a 4th battery pack">secondary motor pack</other_motor_supply>
+        <bonding_cable status="design" src="user, 2026-12-09 proposal: a cable between chassis instead of straps at each joint; to be rated for the instrument-rail fault current and monitored or duplicated"/>
+        <bonding_cable_monitoring status="tbd"/>
+      </grounds>
+      <pack_roles status="design" src="user, 2026-12-09: motor packs only for the motors; 4th pack for the secondary chassis motors">left wheel motor, right wheel motor, instrument, secondary motors</pack_roles>
+      <secondary_motor_pack status="design" src="user, 2026-12-09: own ground and separation">supplies the cable drum motors, bar yaw gearmotors and bar length actuators; negative to chassis and opto-isolated from the instrument side (confirmed 2026-12-10); the spray pump is NOT on this pack</secondary_motor_pack>
+      <instrument_pack_interchassis status="design" src="user, 2026-12-09: for emergencies in case of blown fuses">true</instrument_pack_interchassis>
+      <!-- Open: how the chassis instrument rails join (diode or ideal-diode OR-ing vs plain paralleling), per-chassis fuse in the
+           link, current rating through the drawbar joints, inrush and hot-plug at 54 V, ground-return path and noise. -->
+      <interchassis_link_fuse status="tbd"/>
+      <interchassis_link_current unit="A" status="tbd"/>
+      <instrument_load unit="W" status="tbd"/>
+      <or_ing status="tbd"/>
+      <ground_scheme status="tbd"/>
+    </power>
+    <battery_pack_interface status="tbd" src="how the pack switches to 54 V (its terminal arrangement) and whether its protection needs signals from the tool"/>
+    <motors status="design" src="user, 2026-12-09">left and right, one per wheel</motors>
+    <electronics status="design" src="user, 2026-12-09">junction box with PCBs</electronics>
+    <attachment status="design" src="user, 2026-12-09">below and above the frame</attachment>
+    <module_positions status="tbd"/>
+  </chassis_layout>
+
+  <!-- ===== Drawbar: a tube that yaws on a vertical pivot at the trailer edge, with a linear actuator inside. ===== -->
+  <drawbar>
+    <tube_od unit="m" status="design" src="actuator_options_2026-11-23 (current tube)">0.044</tube_od>
+    <tube_bore unit="m" status="design" src="actuator_options_2026-11-23">0.0376</tube_bore>
+    <!-- The 42 mm stepper and 46 mm S200 actuators do NOT fit this 37.6 mm bore, so the tube or the actuator placement
+         changes. Open item. -->
+    <!-- 0.8 to 1.0 m is the short-bar test range in the sim. The new three-part design is N to N + half a trailer length. -->
+    <length_min unit="m" status="model" src="configs/test/t_short_bars.toml; handoff_2026-11-22">0.8</length_min>
+    <length_max unit="m" status="model" src="configs/test/t_short_bars.toml">1.0</length_max>
+    <yaw_limit unit="deg" status="design" src="actuator_options_2026-11-23: mechanical stop, either side of straight">85</yaw_limit>
+    <!-- The drawbar.fcmacro placeholders: replace with the real clevis eye once the actuator is chosen. -->
+    <pin_dia unit="m" status="assumed" src="drawbar.fcmacro">0.012</pin_dia>
+    <fork_gap unit="m" status="assumed" src="drawbar.fcmacro">0.014</fork_gap>
+
+    <!-- Yaw drive replaced the pull-pull cable drive, whose lever arm reached zero near 48 deg. -->
+    <yaw_drive type="sector_gear">
+      <sector_teeth status="design" src="actuator_options_2026-11-23">120</sector_teeth>
+      <module unit="mm" status="design">2</module>
+      <pinion_teeth status="design">15</pinion_teeth>
+      <gearbox_ratio status="design" src="planetary gearmotor">10</gearbox_ratio>
+      <torque_at_bar unit="N.m" status="derived" src="actuator_options_2026-11-23: about 128 N.m">128</torque_at_bar>
+    </yaw_drive>
+  </drawbar>
+
+  <!-- ===== Hinge chain: pin, roll swivel, pin. Used on the drawbar AND at every cable hitch point. ===== -->
+  <hinge_chain id="default">
+    <axes status="design" src="Subdesigns/Shaftmodel.xml">Y_pin X_swivel Z_pin</axes>
+    <pin_limit unit="deg" status="design" src="sim coupling_yaw_range_deg">85</pin_limit>
+    <swivel_range unit="deg" status="model" src="configs/VariableDrawbarController.toml coupling_swivel_range_deg">45</swivel_range>
+    <swivel_singularity unit="deg" status="derived" src="geometry of the swivel">90</swivel_singularity>
+    <!-- The two clevis pins are 158 mm apart, so the ball is NOT a point. bar_geometry.hitch_transform must use this
+         (about 54 mm of error at 20 deg pitch if it treats the hitch as a point). Now included in the hitch kinematics and the
+         sim (commit 2d8db9c). -->
+    <pin_spacing unit="m" status="design" src="Balljoint part.fcmacro">0.158</pin_spacing>
+    <!-- Worst pin angles from the kinematic check with the rods locked against rotation. The 85 deg pin limit and the
+         90 deg swivel singularity leave plenty of margin. -->
+    <worst_case status="derived" src="scratchpad ball_freedom.py (actuator_options_2026-11-23)">
+      <pitch unit="deg">25</pitch>
+      <yaw unit="deg">40</yaw>
+      <swivel unit="deg">25</swivel>
+    </worst_case>
+  </hinge_chain>
+
+  <!-- ===== The cable ===== -->
+  <cable>
+    <diameter unit="m" status="design" src="user, 2026-11-25">0.003</diameter>
+    <preload_offset unit="m" status="model" src="configs/common.toml cable_preload_offset_m">0.002</preload_offset>
+    <!-- 10 x diameter is a rule of thumb for steel rope. The real figure depends on the construction. -->
+    <min_bend_radius unit="m" status="estimate" src="10 x diameter">0.030</min_bend_radius>
+    <!-- Steel 7x7 versus Dyneema changes the sheave size, the stiffness and the stretch. -->
+    <construction status="tbd"/>
+    <breaking_load unit="N" status="tbd"/>
+    <!-- Fill from the bar load run (configs/test/t_walk_cable_load.toml, then uv run cable_sizing.py LOG).
+         The stored sim_test_log.csv (1.05 m/s, anchors 240/165 mm) gave about 758 N peak, but it is a return-leg
+         jackknife run, so it probably overstates the real load. Do not size from it. -->
+    <working_tension>
+      <nominal unit="N" status="tbd"/>
+      <peak unit="N" status="tbd"/>
+    </working_tension>
+  </cable>
+
+  <!-- ===== Strain gauge at the hitch (passive) end of each cable ===== -->
+  <strain_gauge id="sg_hitch">
+    <location status="design">hitch end of cable</location>
+    <retention status="design" src="user">two ring nuts</retention>
+    <model status="tbd"/>
+    <capacity unit="N" status="tbd"/>
+    <!-- Tension accuracy may matter more than cable length accuracy if the controller trims length to hold tension. -->
+    <accuracy unit="N" status="tbd"/>
+  </strain_gauge>
+
+  <!-- ===== One hitch = the four cables between two neighbouring trailers. Repeated for every trailer pair. ===== -->
+  <hitch>
+    <!-- Cable anchors sit beside and above/below the drawbar axis. Planned 200 mm either side and 150 mm above and below.
+         The sim config (configs/common.toml) still has 0.24 and 0.165; t_walk_cable_load overrides to 0.20 and 0.15.
+         Signs match telemetry_pack.CORNER_SIGNS: lateral +1 = left, vertical +1 = top. -->
+    <cable_line id="tl" lateral_sign="1" vertical_sign="1"/>
+    <cable_line id="tr" lateral_sign="-1" vertical_sign="1"/>
+    <cable_line id="bl" lateral_sign="1" vertical_sign="-1"/>
+    <cable_line id="br" lateral_sign="-1" vertical_sign="-1"/>
+    <anchor_lateral_offset unit="m" status="design" src="user, 2026-11-25: 200 mm from the drawbar centre">0.200</anchor_lateral_offset>
+    <anchor_vertical_offset unit="m" status="design" src="user, 2026-11-25: +-150 mm from the drawbar">0.150</anchor_vertical_offset>
+
+    <!-- Passive end (trailer B): pin, roll swivel, pin on each cable, then the strain gauge with its two ring nuts. -->
+    <passive_end>
+      <chain ref="default"/>
+      <strain_gauge ref="sg_hitch"/>
+      <anchor_trailer status="design">B</anchor_trailer>
+      <!-- Position along the bar axis in the trailer B chassis frame, for each cable line. -->
+      <position_x unit="m" status="tbd"/>
+    </passive_end>
+
+    <!-- Active end (trailer A): one motor-driven drum per cable. -->
+    <active_end>
+      <!-- "drum" = anchored, wound cable, length is rotation x radius. "capstan" = friction drive, slips, needs a tail
+           tensioner. Drum chosen so that rotation gives length directly. -->
+      <type status="design">drum</type>
+      <!-- At least twice the cable bend radius, so 60 mm or more. -->
+      <drum_dia unit="m" status="tbd"/>
+      <groove_pitch unit="m" status="tbd"/>
+      <!-- Where the cable leaves the drum, in the trailer A frame. Leaves tangent to the groove. Unit vector for the
+           direction. There is no standard point: it is a design parameter, and it feeds the cable length calculation. -->
+      <exit_point cable="tl" status="tbd"/>
+      <exit_point cable="tr" status="tbd"/>
+      <exit_point cable="bl" status="tbd"/>
+      <exit_point cable="br" status="tbd"/>
+      <!-- Under about 1.5 deg on a grooved drum, up to 2-3 deg on a smooth one. -->
+      <max_fleet_angle unit="deg" status="estimate" src="rule of thumb">1.5</max_fleet_angle>
+      <!-- Two redirect pulleys are proposed. A bell mouth only suits roughly +-20 deg of exit angle; the hitch needs more
+           (about 40 deg yaw plus pitch), so a swivelling pulley is the likelier exit. Open item. -->
+      <redirect_pulleys count="2" status="estimate" src="user proposal 2026-11-25">
+        <efficiency_each>0.97</efficiency_each>
+        <min_diameter unit="m">0.060</min_diameter>
+      </redirect_pulleys>
+      <actuator status="tbd"/>
+      <!-- Drum decisions to finalise together (see docs/assembly_spec_list.md section 8): turns vs diameter vs motor power
+           and gearing vs shock absorbing vs holding with no power or electric braking. Travel = turns x pi x diameter. -->
+      <turns status="tbd"/>
+      <cable_speed unit="m/s" status="tbd"/>
+      <gear_ratio status="tbd"/>
+      <shock_absorber status="tbd"/>
+      <holding_brake status="tbd" src="user, 2026-12-08: lock on no power, or electric braking, for e-stop and normal stop stability"/>
+      <!-- Assumed to be on the motor shaft. That measures drum rotation, not cable length: fine on an anchored drum with
+           one layer of wraps, but stretch and pulley backlash then sit outside the loop. Open item. -->
+      <position_sensor location="motor_shaft" status="assumed"/>
+      <!-- Needed only down the rows (near-straight hitch angles); the turn can be coarser. Per cable. First-order estimate
+           from [tracking] below, NOT yet checked in the sim: compare joint[N]/cable_[corner]_err_mm with the lateral
+           tracking error in a run. The earlier +-0.5 mm was only an estimate (actuator_options_2026-11-23), not from a
+           control response. -->
+      <position_accuracy unit="m" status="estimate" src="derivation in tracking below">0.001</position_accuracy>
+      <!-- Sizing inputs for the drum and motor: fill from t_walk_cable_load via cable_sizing.py. The old log
+           (1.05 m/s, anchors 240/165 mm, jackknife run) gave about 0.84 m/s peak and 0.69 m of travel, which is far
+           above my first estimates of 0.3 m/s and 0.4 m. Treat as an upper bound only. -->
+      <cable_speed_peak unit="m/s" status="tbd"/>
+      <cable_travel unit="m" status="tbd"/>
+    </active_end>
+  </hitch>
+
+  <!-- ===== Vehicle ===== -->
+  <vehicle>
+    <!-- Walking pace 4 km/h plus 10 percent. -->
+    <cruise_speed unit="m/s" status="design" src="user, 2026-11-25: 4.4 km/h">1.22</cruise_speed>
+  </vehicle>
+
+  <!-- ===== Trailer position requirement ===== -->
+  <tracking>
+    <!-- The tight figure applies ONLY while travelling down the rows (cutters working beside the trees). The U-turn at the
+         row end has no such limit. -->
+    <in_row_position_tol unit="m" status="design" src="user, 2026-11-25: +-15 mm to keep the cutters clear of the trees">0.015</in_row_position_tol>
+    <!-- The alternative under discussion: what it replaces or allows still needs writing down. -->
+    <alternative_position_tol unit="m" status="assumed" src="user, 2026-11-25: the 300 mm alternative being discussed">0.300</alternative_position_tol>
+    <!-- Share of the +-15 mm budget that cable length error may use. UNDER REVIEW (user, 2026-12-08): the earlier first-order
+         figure of about 3 mm of position per 1 mm of cable error (2.5 mrad per mm of hitch yaw x 1.25 m) assumes the cables alone
+         set the hitch yaw. That is an upper bound, and it is for both cables on one side being off; a single cable is about half.
+         With the bars held stiffly by the yaw drives, much of a cable length error becomes cable tension and bar torque rather than
+         position: position error = free error x K_c / (K_c + K_b), with K_c = 4 k a^2 (cables) and K_b the bar yaw stiffness.
+         Neither stiffness is known for the real build. See docs/sim_review_cable_error.md. Treat 0.2 as a placeholder. -->
+    <cable_error_budget_share status="estimate">0.2</cable_error_budget_share>
+  </tracking>
+
+  <!-- ===== Inter-chassis comms: one CAN FD bus through the drawbars ===== -->
+  <!-- Concept sizing only; nothing built or bench-tested. Frame times are estimates from standard CAN FD frame structure
+       (11-bit ID, bit-rate switching) and must be checked against the chosen transceiver and controller. Full write-up:
+       docs/can_fd_comms.md. Every chassis runs identical firmware; only the Node ID differs. -->
+  <comms>
+    <bus>
+      <type status="design" src="user, 2026-12-06">CAN FD</type>
+      <arbitration_rate unit="bit/s" status="assumed">1000000</arbitration_rate>
+      <!-- At 2 Mbit/s data the same traffic is about 90 percent load, so 5 Mbit/s is required. -->
+      <data_rate unit="bit/s" status="assumed">5000000</data_rate>
+      <max_chassis status="design" src="user, 2026-12-06">6</max_chassis>
+      <!-- Keep total under about 50 percent for e-stop, time sync, commands and commissioning. -->
+      <load_limit unit="percent" status="estimate">50</load_limit>
+      <load_at_placeholder_rates unit="percent" status="derived" src="docs/can_fd_comms.md">37</load_at_placeholder_rates>
+      <transceiver status="tbd"/>
+      <cable_capacitance status="tbd"/>
+    </bus>
+
+    <!-- Lower CAN ID wins arbitration, so safety and sync sit lowest. Node_ID is 1..N (position in the train, set by
+         enumeration), added to the base ID. Receivers decode by id & 0xFF (node) and id & 0x700 (stream). -->
+    <frames>
+      <estop base_id="0x000" status="design">E-stop / fault broadcast, highest priority, works without the base link</estop>
+      <time_sync base_id="0x010" status="design">Broadcast from the lead; timestamps the fast kinematic frames</time_sync>
+
+      <kinematics base_id="0x100" status="design">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only">500</rate_placeholder>
+        <dlc unit="byte" status="design">48</dlc>
+        <!-- 16 channels (32 B) + 8 spare + counter/flags word. About 115 us per frame; 6.9 percent of the bus per 100 Hz
+             with 6 chassis (34.5 percent at 500 Hz). -->
+        <channels status="design">strain x4, bar length x2, bar angle x2, wheel speed x2, accel xyz, gyro xyz</channels>
+        <word_format status="design">little-endian int16, fixed scaling in a shared header</word_format>
+      </kinematics>
+
+      <slow_kinematics base_id="0x200" status="design">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only; RTK is typically 1-10 Hz">30</rate_placeholder>
+        <dlc unit="byte" status="design">24</dlc>
+        <channels status="design">GPS xyz, camera relative roll/pitch/yaw (ball joint angles), camera relative xyz (cross-check against bar length), GPS age, camera age, counter + flags (GPS_PRESENT, fix quality none/float/RTK fixed)</channels>
+        <!-- Chassis without an active receiver send GPS_PRESENT = 0 and 0x8000 in the GPS words. Find the GPS source by
+             scanning for GPS_PRESENT = 1; never assume it is Node 1. -->
+        <invalid_sentinel status="design">0x8000</invalid_sentinel>
+      </slow_kinematics>
+
+      <attachment base_id="0x300" status="tbd">
+        <rate unit="Hz" status="tbd"/>
+        <rate_placeholder unit="Hz" status="assumed" src="sizing only">10</rate_placeholder>
+        <dlc unit="byte" status="tbd"/>
+        <!-- Proposed: byte 0 type ID, byte 1 state (absent, idle, running, fault), then type-specific status and
+             setpoints. Two attachments on one chassis would need a sub-ID byte. Commands sit behind the e-stop. -->
+        <type_ids status="tbd">0 none, 1 pump, 2 sprayer, 3 mower, 4-255 reserved</type_ids>
+      </attachment>
+
+      <health base_id="0x400" status="design">
+        <rate unit="Hz" status="design" src="user, 2026-12-06">10</rate>
+        <dlc unit="byte" status="design">64</dlc>
+        <channels status="design">4 battery voltages (one per 54 V pack) + 21 spare for pack currents, fuse blown flags (4 packs plus the inter-chassis link in and out), inter-chassis feed present, temperatures, status, faults</channels>
+      </health>
+
+      <command base_id="0x700" status="design">Commands to a chassis (cable / bar setpoints)</command>
+      <enumeration base_id="0x7E0" status="design">Node-ID enumeration and commissioning (0x7E0-0x7EF)</enumeration>
+    </frames>
+
+    <!-- Daisy-chain enumeration: an ENUM wire runs through each drawbar connector (in front, out back). The lead (no
+         valid ENUM-in) takes ID 1 and releases ENUM-out; each next node requests the next free ID. IDs are train
+         position, so a lead swap to the caboose re-enumerates from the other end. -->
+    <node_id>
+      <method status="design" src="docs/can_fd_comms.md">daisy-chain enumeration on an ENUM wire</method>
+      <fallback status="design">3-bit DIP strap; fault on 0x00x if IDs duplicate or chain length disagrees</fallback>
+      <termination status="design">120 ohm switched by firmware on the two end chassis only</termination>
+      <drawbar_connector status="design">CAN_H, CAN_L, ENUM, instrument +54 V (emergency supply, user 2026-12-09), signal ground</drawbar_connector>
+    </node_id>
+
+    <!-- Fixed by hardware, not by train position. Same firmware: both roles are config options (boot detect or
+         commissioning bit); boards without the antennas keep the chips unused and powered down. -->
+    <gateway>
+      <rtk_gps_chassis status="tbd"/>
+      <!-- RTK GPS and the WiFi antenna are on the same chassis, the only one that talks to base. It forwards CAN to WiFi
+           (no extra CAN load), relays base commands onto the bus, and receives RTK corrections over the same WiFi link. -->
+      <wifi_chassis status="design" src="user, 2026-12-06">same chassis as the RTK GPS</wifi_chassis>
+      <base_link status="design">WiFi</base_link>
+      <wifi_range unit="m" status="tbd"/>
+      <telemetry_to_base status="tbd"/>
+      <link_loss_behaviour status="tbd"/>
+    </gateway>
+
+    <!-- Per chassis: 29 channels (kinematics 16, slow 9, health 4) of the 50 + slow slots budgeted. -->
+    <sensor_count_per_chassis status="derived" src="docs/can_fd_comms.md">29</sensor_count_per_chassis>
+  </comms>
+
+  <!-- ===== Camera: sees the neighbouring chassis' AprilTag prism ===== -->
+  <!-- Pixels across a tag = tag size x ((resolution width / 2) / tan(HFOV / 2)) / distance. A wide FOV to follow the hitch
+       swing (about 95 deg or more looking straight back, first order) costs pixels per tag. See docs/assembly_spec_list.md. -->
+  <camera>
+    <horizontal_fov unit="deg" status="tbd"/>
+    <vertical_fov unit="deg" status="tbd"/>
+    <resolution status="tbd"/>
+    <lens status="tbd"/>
+    <mount_position status="tbd"/>
+    <min_tag_distance unit="m" status="tbd"/>
+    <max_tag_distance unit="m" status="tbd"/>
+    <min_pixels_per_tag status="estimate" src="rule of thumb: about 10 px across the tag to detect; more for accuracy">10</min_pixels_per_tag>
+  </camera>
+
+  <!-- ===== Alignment targets for the camera (relative roll, pitch, yaw, and x, y, z, between neighbouring chassis) ===== -->
+  <alignment_targets>
+    <type status="design" src="user, 2026-12-08">AprilTag fiducials printed for infrared (identifiable icons, not plain points)</type>
+    <frame status="design" src="user, 2026-12-08">rectangular prism on the chassis</frame>
+    <frame_width unit="m" status="model" src="user, 2026-12-08: equals the chassis width">0.5</frame_width>
+    <frame_height unit="m" status="tbd"/>
+    <frame_depth unit="m" status="tbd"/>
+    <!-- Four tags, not all 8 corners, to avoid overlapping targets. Layout is a reading of the user's note: two high at the
+         back, two low at the front. To confirm. Each tag has its own ID, so no asymmetry is needed to tell them apart. -->
+    <layout status="design" src="user, 2026-12-08 (reading to confirm)">four tags, two high at the back and two low at the front</layout>
+    <target_count status="design" src="user, 2026-12-08">4</target_count>
+    <tag_family status="tbd"/>
+    <tag_size unit="m" status="tbd"/>
+    <tag_ids status="tbd"/>
+    <ir_print_method status="tbd"/>
+    <frame_material status="tbd"/>
+  </alignment_targets>
+
+  <!-- ===== Hitch concept B (proposed 2026-12-10, not adopted): no cables ===== -->
+  <!-- Both bars have driven yaw. The follower's front bar can roll about its own axis and has fixed pitch. The leader's rear bar has
+       a pitch joint controlled by a variable-length brace with a sliding ring on the telescoping bar. Roll with non-zero yaw needs a
+       brace pitch change of asin(tan(yaw) x sin(roll)). The four-cable design above stays in force until the user decides.
+       See docs/hitch_brace_concept.md. -->
+  <!-- Nomenclature (user, 2026-12-10), see docs/nomenclature.md: c1 and c2 = front and rear chassis of an adjacent pair; cNM = chassis N of an M chassis
+       chain; c1rdb = c1 rear drawbar; c2fdb = c2 front drawbar; joint suffixes y yaw, o roll, p pitch (c1rdby, c1rdbp, c2fdby, c2fdbo);
+       bb = brace bar (c1bb); cc = control cable (cctl, cctr, ccbl, ccbr, top and bottom, left and right: reading to confirm).
+       Names are physical positions, not leader or follower roles. -->
+  <hitch_concept_b status="proposed" src="user, 2026-12-10">
+    <cables status="proposed">removed</cables>
+    <leader_rear_bar status="proposed">driven yaw; pitch joint controlled by a variable-length brace; sliding ring on the telescoping bar</leader_rear_bar>
+    <follower_front_bar status="proposed">driven yaw; pitch fixed; free roll about its own axis</follower_front_bar>
+    <tip_coupling status="design" src="user, 2026-12-11">c1rdb and c2fdb are rigidly fixed together at the tip; c1bb acts on both</tip_coupling>
+    <pitch_hinge status="design" src="user, 2026-12-10">c1rdbp at the root of c1rdb, on c1 above the yaw pivot</pitch_hinge>
+    <brace_mount status="design" src="user, 2026-12-11">c1bb mount point high on c1; acts at the c1rdb ring (c1rdb fully retracted: the point of action is at the rigid c1rdb/c2fdb joint)</brace_mount>
+    <brace_lever_arm unit="m" status="tbd"/>
+    <brace_stroke unit="m" status="tbd"/>
+    <brace_actuator status="tbd"/>
+    <roll_sensor status="tbd"/>
+    <brace_load_cell status="tbd"/>
+    <yaw_limit_for_roll unit="deg" status="tbd"/>
+  </hitch_concept_b>
+
+  <!-- ===== Operating modes: direction and recovery (user, 2026-12-10) ===== -->
+  <!-- Always pull, except for very limited stuck recovery. Reverse is by lead swap (the caboose leads), still pulling. With hitch
+       concept B the train is not a mirror image, so control gains and roles are kept per direction. On a stuck push, abandon and
+       take a default: ask for help, or lead swap and retrace (to decide). See docs/hitch_brace_concept.md. -->
+  <operating_modes>
+    <always_pull status="design" src="user, 2026-12-10">pull except for very limited stuck recovery</always_pull>
+    <reverse status="design" src="user, 2026-12-10; handoff open item 3">lead swap to the caboose, still pulling</reverse>
+    <control_tables_per_direction status="design" src="user, 2026-12-10: reversing is not a mirror image">true</control_tables_per_direction>
+    <push_recovery status="design" src="user, 2026-12-10">very limited</push_recovery>
+    <push_speed_limit unit="m/s" status="tbd"/>
+    <push_distance_limit unit="m" status="tbd"/>
+    <push_compression_limit unit="N" status="tbd"/>
+    <push_time_limit unit="s" status="tbd"/>
+    <abandon_default status="design" src="user, 2026-12-11: lead swap, with further fallback to ask for help">lead swap and retrace; if that fails, ask for help</abandon_default>
+    <stuck_forward_ladder status="design" src="user, 2026-12-11: it got stuck forward, so try lower-level recovery before giving up">
+      <level n="1">lower-level recovery while still pulling forward: wheel slip (reduce torque/traction control), motor over-strain (current limit, back off and retry); other causes tba</level>
+      <level n="2">lead swap and retrace the path, pulling</level>
+      <level n="3">ask for help (stop, hold, alert base via the gateway)</level>
+      <level n="4" status="tbd">limited push recovery (see push limits)</level>
+    </stuck_forward_ladder>
+    <direction_flag_in_can status="tbd"/>
+    <gps_chassis_not_lead_after_swap status="design">lead position from the GPS chassis plus the chain measurements</gps_chassis_not_lead_after_swap>
+  </operating_modes>
+
+  <!-- ===== Simulator notes ===== -->
+  <sim>
+    <reverse_wheel_sign_fixed status="design" src="handoff_2026-11-22">true</reverse_wheel_sign_fixed>
+    <!-- The planner assumes two equal bars and a point hitch; it needs the three-part drawbar version
+         (planner_hitch_model = "three_part" exists but is flag-gated; see the README changelog). -->
+  </sim>
+
+</design>

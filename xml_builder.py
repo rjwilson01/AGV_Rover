@@ -1,4 +1,4 @@
-from bar_geometry import pivot_x_m, validate_bar_config
+from bar_geometry import bar_packaging_warnings, pivot_x_m, validate_bar_config, warn_once
 from config import AGVConfig
 
 SITE_CORNERS = (
@@ -9,16 +9,38 @@ SITE_CORNERS = (
 )
 
 
+
+def wheel_marks_xml(cfg) -> list[str]:
+    """Contrasting cross on each wheel face (two thin bars, a little proud of the tyre) so rotation can be seen."""
+    r, hw = 0.92 * cfg.wheel_radius_m, cfg.wheel_half_width_m + 0.004
+    return [
+        f'<geom type="box" size="{r:.3f} {hw:.3f} 0.012" contype="0" conaffinity="0" mass="0.001" material="wheel_mark"/>',
+        f'<geom type="box" size="0.012 {hw:.3f} {r:.3f}" contype="0" conaffinity="0" mass="0.001" material="wheel_mark"/>',
+    ]
+
+
+def _battery_xml(idx: int, cfg: AGVConfig, indent: str) -> str:
+    """Battery pack as its own (non-colliding) mass block, so its height is part of the cart's CG."""
+    if cfg.battery_mass_kg <= 0.0:
+        return ""
+    z = cfg.battery_z_m if cfg.battery_z_m is not None else cfg.wheel_z_offset_m
+    return (
+        f'{indent}<geom name="t{idx}_battery" type="box" pos="0 0 {z:.3f}" '
+        f'size="{cfg.chassis_half_len_m * 0.6:.3f} {cfg.chassis_half_width_m * 0.8:.3f} 0.04" '
+        f'mass="{cfg.battery_mass_kg:.1f}" rgba="0.9 0.8 0.1 0.5" contype="0" conaffinity="0"/>\n'
+    )
+
+
 def _build_slosh_tank_xml(idx: int, cfg: AGVConfig, indent: str) -> str:
     if cfg.water_liters_per_trailer <= 0.0:
         return ""
     total_water_kg = cfg.water_liters_per_trailer
     m_slosh = total_water_kg * cfg.slosh_mass_fraction
     m_rigid = total_water_kg - m_slosh
-    pivot_z = cfg.chassis_half_height_m + cfg.slosh_pendulum_len_m
+    pivot_z = cfg.slosh_pivot_z_m if cfg.slosh_pivot_z_m is not None else cfg.chassis_half_height_m + cfg.slosh_pendulum_len_m
 
     return (
-        f'{indent}<geom name="t{idx}_water_rigid" type="box" pos="0 0 0.06" '
+        f'{indent}<geom name="t{idx}_water_rigid" type="box" pos="0 0 {cfg.water_rigid_z_m:g}" '
         f'size="{cfg.chassis_half_len_m * 0.75:.3f} {cfg.chassis_half_width_m * 0.80:.3f} 0.05" '
         f'mass="{m_rigid:.1f}" rgba="0.1 0.5 0.9 0.35" contype="0" conaffinity="0"/>\n'
         f'{indent}<body name="t{idx}_slosh_pivot" pos="0 0 {pivot_z:.3f}">\n'
@@ -73,7 +95,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
             stroke_f = f_max - f_min
             lines.append(
                 f'{ind}\t\t<joint name="slide_front_{idx}" type="slide" axis="1 0 0" '
-                f'limited="true" range="0 {stroke_f:.4f}" damping="300"/>'
+                f'limited="true" range="0 {stroke_f:.4f}" damping="{cfg.bar_slide_damping:g}"/>'
             )
             # Outer sleeve fixed to chassis from +cx to +f_min
             sleeve_end_f = max(cx + 0.05, f_min)
@@ -100,8 +122,13 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
 
     lines.append(
         f'{b_ind}\t<geom name="t{idx}_chassis" type="box" '
-        f'size="{cx:.3f} {cfg.chassis_half_width_m:.3f} {cfg.chassis_half_height_m:.3f}" mass="{mass:.1f}" material="{mat}"/>'
+        f'size="{cx:.3f} {cfg.chassis_half_width_m:.3f} {cfg.chassis_half_height_m:.3f}" mass="{mass - cfg.battery_mass_kg:.1f}" material="{mat}"/>'
     )
+    if cfg.imu_enabled:
+        lines.append(f'{b_ind}\t<site name="t{idx}_imu" pos="0 0 0" size="0.01"/>')
+    batt_xml = _battery_xml(idx, cfg, b_ind + "\t")
+    if batt_xml:
+        lines.append(batt_xml.rstrip("\n"))
     slosh_xml = _build_slosh_tank_xml(idx, cfg, b_ind + "\t")
     if slosh_xml:
         lines.append(slosh_xml)
@@ -114,6 +141,8 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
             f'{b_ind}\t\t<geom type="cylinder" size="{cfg.wheel_radius_m:.3f} {cfg.wheel_half_width_m:.3f}" '
             f'euler="90 0 0" mass="{cfg.wheel_mass_kg:.1f}" material="tire"/>'
         )
+        for mark in wheel_marks_xml(cfg):
+            lines.append(f'{b_ind}\t\t{mark}')
         lines.append(f'{b_ind}\t</body>')
 
     # Rear drawbar + sites + nested next trailer
@@ -136,7 +165,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
             lines.append(f'{b_ind}\t<body name="t{idx}_rear_slider" pos="-{r_max:.3f} 0 0">')
             lines.append(
                 f'{b_ind}\t\t<joint name="slide_rear_{idx}" type="slide" axis="1 0 0" '
-                f'limited="true" range="0 {stroke_r:.4f}" damping="300"/>'
+                f'limited="true" range="0 {stroke_r:.4f}" damping="{cfg.bar_slide_damping:g}"/>'
             )
             # Inner telescoping rod extending from hitch tip (0 0 0) back into outer sleeve
             rod_len_r = max(0.05, r_max - cx)
@@ -182,6 +211,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     s_f_min, s_f_max = f_min - p, f_max - p      # pivot-to-ball reach of the front bar
     has_rear_slider = r_max > r_min
     has_front_slider = f_max > f_min
+    d = cfg.coupling_pin_spacing_m      # > 0: ball replaced by the pitch pin / swivel / yaw pin coupling part
     margin = cfg.bar_yaw_hinge_margin_deg
     rear_lo, rear_hi = cfg.rear_bar_yaw_range_deg[0] - margin, cfg.rear_bar_yaw_range_deg[1] + margin
     front_lo, front_hi = cfg.front_bar_yaw_range_deg[0] - margin, cfg.front_bar_yaw_range_deg[1] + margin
@@ -194,9 +224,25 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     else:
         j_idx = idx - 1
         rod_len_f = max(0.05, s_f_min - 0.02)
-        add(0, f'<body name="t{idx}_front_socket" pos="0 0 0">')
-        add(1, f'<joint name="ball_joint_{j_idx}" type="ball" pos="0 0 0" '
-               f'damping="{cfg.ball_joint_damping}" limited="true" range="0 {cfg.ball_joint_limit_deg}"/>')
+        if d > 0:
+            # Coupling part: pitch pin (horizontal), roll swivel, yaw pin (vertical) d further along. Rb = Ry(a) Rx(phi) Rz(b).
+            sw, yw = cfg.coupling_swivel_range_deg, cfg.coupling_yaw_pin_range_deg
+            add(0, f'<body name="t{idx}_pitch_pin" pos="{d:.4f} 0 0">')
+            add(1, f'<joint name="pitch_pin_{j_idx}" type="hinge" axis="0 1 0" damping="{cfg.ball_joint_damping}" '
+                   f'limited="true" range="-{cfg.ball_joint_limit_deg:g} {cfg.ball_joint_limit_deg:g}"/>')
+            add(1, f'<body name="t{idx}_swivel" pos="0 0 0">')
+            add(2, f'<joint name="swivel_{j_idx}" type="hinge" axis="1 0 0" damping="{cfg.ball_joint_damping}" '
+                   f'limited="true" range="-{sw:g} {sw:g}"/>')
+            add(2, f'<body name="t{idx}_yaw_pin" pos="-{d:.4f} 0 0">')
+            add(3, f'<joint name="yaw_pin_{j_idx}" type="hinge" axis="0 0 1" damping="{cfg.ball_joint_damping}" '
+                   f'limited="true" range="-{yw:g} {yw:g}"/>')
+            add(3, f'<geom name="hitch_{j_idx}_coupling" type="capsule" fromto="{d:.4f} 0 0 0 0 0" size="0.016" '
+                   f'mass="0.5" material="drawbar" contype="0" conaffinity="0"/>')
+            add(3, f'<body name="t{idx}_front_socket" pos="0 0 0">')
+        else:
+            add(0, f'<body name="t{idx}_front_socket" pos="0 0 0">')
+            add(1, f'<joint name="ball_joint_{j_idx}" type="ball" pos="0 0 0" '
+                   f'damping="{cfg.ball_joint_damping}" limited="true" range="0 {cfg.ball_joint_limit_deg}"/>')
         add(1, f'<geom name="hitch_{j_idx}_ball" type="sphere" pos="0 0 0" size="0.036" material="cable_mat"/>')
         # Front bar (rod) is fixed to the ball socket and slides inside the front tube
         add(1, f'<geom name="t{idx}_drawbar_front_rod" type="capsule" fromto="0 0 0 -{rod_len_f:.3f} 0 0" '
@@ -205,7 +251,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         add(1, f'<body name="t{idx}_front_tube" pos="{-s_f_max:.3f} 0 0">')
         if has_front_slider:
             add(2, f'<joint name="slide_front_{idx}" type="slide" axis="1 0 0" '
-                   f'limited="true" range="0 {f_max - f_min:.4f}" damping="300"/>')
+                   f'limited="true" range="0 {f_max - f_min:.4f}" damping="{cfg.bar_slide_damping:g}"/>')
         add(2, f'<geom name="t{idx}_drawbar_front_tube" type="capsule" fromto="0 0 0 {max(0.05, s_f_min - 0.02):.3f} 0 0" '
                f'size="0.032" mass="3.0" material="drawbar" contype="0" conaffinity="0"/>')
         # The trailer pivots about the tube origin (its front pivot, p ahead of the trailer centre)
@@ -220,7 +266,12 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     mass = cfg.lead_dry_mass_kg if is_lead else cfg.trailer_dry_mass_kg
     mat = "chassis_lead" if is_lead else "chassis_trl"
     add(lv, f'<geom name="t{idx}_chassis" type="box" '
-            f'size="{cx:.3f} {cfg.chassis_half_width_m:.3f} {cfg.chassis_half_height_m:.3f}" mass="{mass:.1f}" material="{mat}"/>')
+            f'size="{cx:.3f} {cfg.chassis_half_width_m:.3f} {cfg.chassis_half_height_m:.3f}" mass="{mass - cfg.battery_mass_kg:.1f}" material="{mat}"/>')
+    if cfg.imu_enabled:
+        add(lv, f'<site name="t{idx}_imu" pos="0 0 0" size="0.01"/>')
+    batt_xml = _battery_xml(idx, cfg, "\t" * (depth + lv))
+    if batt_xml:
+        out.append(batt_xml.rstrip("\n"))
     slosh_xml = _build_slosh_tank_xml(idx, cfg, "\t" * (depth + lv))
     if slosh_xml:
         out.append(slosh_xml)
@@ -230,6 +281,8 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         add(lv + 1, f'<joint name="j_t{idx}_{side}" type="hinge" axis="0 1 0"/>')
         add(lv + 1, f'<geom type="cylinder" size="{cfg.wheel_radius_m:.3f} {cfg.wheel_half_width_m:.3f}" '
                     f'euler="90 0 0" mass="{cfg.wheel_mass_kg:.1f}" material="tire"/>')
+        for mark in wheel_marks_xml(cfg):
+            add(lv + 1, mark)
         add(lv, '</body>')
 
     if not is_last:
@@ -247,8 +300,8 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         add(lv + 1, f'<body name="t{idx}_rear_slider" pos="{-s_r_max:.3f} 0 0">')
         if has_rear_slider:
             add(lv + 2, f'<joint name="slide_rear_{idx}" type="slide" axis="1 0 0" '
-                        f'limited="true" range="0 {r_max - r_min:.4f}" damping="300"/>')
-        add(lv + 2, f'<geom name="t{idx}_drawbar_rear_rod" type="capsule" fromto="{max(0.05, s_r_min - 0.02):.3f} 0 0 0 0 0" '
+                        f'limited="true" range="0 {r_max - r_min:.4f}" damping="{cfg.bar_slide_damping:g}"/>')
+        add(lv + 2, f'<geom name="t{idx}_drawbar_rear_rod" type="capsule" fromto="{max(0.05, s_r_min - 0.02):.3f} 0 0 {(f'{d:.4f}' if d > 0 else '0')} 0 0" '
                     f'size="0.022" mass="2.0" material="drawbar" contype="0" conaffinity="0"/>')
         out.append(_build_trailer_body_bars(idx + 1, cfg, depth + lv + 2))
         add(lv + 1, '</body>')
@@ -258,6 +311,8 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     if not is_lead:
         add(1, '</body>')           # front tube
         add(0, '</body>')           # front socket
+        if d > 0:
+            add(0, '</body></body></body>')    # yaw pin, swivel, pitch pin
     return "\n".join(out)
 
 
@@ -268,6 +323,8 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
         raise ValueError("[bars] yaw_control = true requires drawbar mode = \"variable\"")
     if bars:
         validate_bar_config(cfg)
+        for w in bar_packaging_warnings(cfg):
+            warn_once("bars", w)
     trailers_xml = _build_trailer_body_bars(1, cfg) if bars else _build_trailer_body(1, cfg)
     tendons, wheel_acts, capstan_acts, slide_acts = [], [], [], []
     r_min, r_max = cfg.rear_bar_range_m
@@ -283,7 +340,7 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
         for code, _, _ in SITE_CORNERS:
             t_name = f"t{i}_t{nxt}_{code}"
             tendons.append(
-                f'\t\t<spatial name="{t_name}" width="0.005" damping="200" material="cable_mat">\n'
+                f'\t\t<spatial name="{t_name}" width="{cfg.cable_width_m:g}" damping="{cfg.cable_damping:g}" material="cable_mat">\n'
                 f'\t\t\t<site site="j_t{i}_f{code}"/>\n'
                 f'\t\t\t<site site="j_t{nxt}_b{code}"/>\n'
                 f'\t\t</spatial>'
@@ -315,28 +372,37 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
                 f'forcerange="-{cfg.telescoping_max_force_n} {cfg.telescoping_max_force_n}"/>'
             )
 
+    sensor_xml = ""
+    if cfg.imu_enabled:
+        rows = []
+        for i in range(1, cfg.num_trailers + 1):
+            rows.append(f'\t\t<accelerometer name="t{i}_acc" site="t{i}_imu"/>')
+            rows.append(f'\t\t<gyro name="t{i}_gyro" site="t{i}_imu"/>')
+        sensor_xml = "\t<sensor>\n" + "\n".join(rows) + "\n\t</sensor>\n"
     return f"""<mujoco model="agv_{cfg.num_trailers}trailer_{cfg.drawbar_mode}">
-\t<option timestep="0.002" gravity="0 0 -9.81" integrator="RK4"/>
+\t<option timestep="{cfg.sim_timestep_s:g}" gravity="0 0 -{cfg.sim_gravity_mps2:g}" integrator="{cfg.sim_integrator}"/>
 \t<visual>
 \t\t<global offwidth="1280" offheight="720"/>
-\t\t<rgba haze="0.15 0.25 0.35 1"/>
+\t\t<headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8"/>
+\t\t<rgba haze="0.2 0.3 0.4 1"/>
 \t</visual>
 \t<asset>
-\t\t<texture type="skybox" builtin="gradient" rgb1="0.4 0.6 0.8" rgb2="0.1 0.15 0.2" width="512" height="512"/>
-\t\t<texture name="grid" type="2d" builtin="checker" rgb1="0.28 0.36 0.22" rgb2="0.33 0.42 0.26" width="512" height="512"/>
-\t\t<material name="paddock" texture="grid" texrepeat="20 20" reflectance="0.1"/>
+\t\t<texture type="skybox" builtin="gradient" rgb1="0.85 0.9 0.95" rgb2="0.2 0.3 0.4" width="512" height="512"/>
+\t\t<texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.25 0.3" rgb2="0.3 0.35 0.4" width="512" height="512" mark="edge" markrgb="0.8 0.8 0.8"/>
+\t\t<material name="paddock" texture="grid" texrepeat="1 1" texuniform="true" reflectance="0.2"/>
+\t\t<material name="rut" rgba="0.38 0.42 0.47 1"/>
 \t\t<material name="chassis_lead" rgba="0.20 0.40 0.65 1"/>
 \t\t<material name="chassis_trl" rgba="0.25 0.55 0.35 1"/>
 \t\t<material name="drawbar" rgba="0.35 0.35 0.38 1"/>
-\t\t<material name="tire" rgba="0.12 0.12 0.14 1"/>
+\t\t<material name="tire" rgba="0.12 0.12 0.14 1"/>\n\t\t<material name="wheel_mark" rgba="0.95 0.95 0.95 1"/>
 \t\t<material name="cable_mat" rgba="0.90 0.25 0.15 1"/>
 \t</asset>
 \t<worldbody>
-\t\t<light pos="0 0 8" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
-\t\t<geom name="ground" type="plane" size="50 50 0.1" material="paddock" friction="0.85 0.005 0.0005"/>
-\t\t<geom name="rut_1" type="box" pos="2.2 0.30 0.025" size="0.35 0.25 0.025" euler="0 5 0" material="paddock"/>
-\t\t<geom name="rut_2" type="box" pos="3.6 -0.30 0.030" size="0.40 0.25 0.030" euler="0 -6 0" material="paddock"/>
-\t\t<geom name="rut_3" type="box" pos="5.0 0.28 0.028" size="0.35 0.25 0.028" euler="4 0 0" material="paddock"/>
+\t\t<light pos="0 0 8" dir="0 0 -1" diffuse="0.9 0.9 0.9" directional="true"/>
+\t\t<geom name="ground" type="plane" size="50 50 0.1" material="paddock" friction="{cfg.ground_friction[0]:g} {cfg.ground_friction[1]:g} {cfg.ground_friction[2]:g}"/>
+\t\t<geom name="rut_1" type="box" pos="2.2 0.30 0.025" size="0.35 0.25 0.025" euler="0 5 0" material="rut"/>
+\t\t<geom name="rut_2" type="box" pos="3.6 -0.30 0.030" size="0.40 0.25 0.030" euler="0 -6 0" material="rut"/>
+\t\t<geom name="rut_3" type="box" pos="5.0 0.28 0.028" size="0.35 0.25 0.028" euler="4 0 0" material="rut"/>
 {trailers_xml}
 \t</worldbody>
 \t<tendon>
@@ -347,4 +413,4 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
 {chr(10).join(capstan_acts)}
 {chr(10).join(slide_acts)}
 \t</actuator>
-</mujoco>"""
+{sensor_xml}</mujoco>"""

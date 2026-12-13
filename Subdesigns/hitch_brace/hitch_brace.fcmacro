@@ -1,0 +1,188 @@
+import math
+import FreeCAD as App
+import Part
+
+# Hitch concept B (no cables) for an adjacent pair c1 (front) and c2 (rear). See docs/hitch_brace_concept.md and docs/nomenclature.md.
+# Chain: c1 --c1rdby (yaw)-- c1rdbp (pitch hinge at the ROOT of c1rdb, set by the brace bar c1bb) -- c1rdb + c2fdb (one rigid bar,
+# tip coupling assumed rigid) --c2fdbo (roll freedom)-- c2fdby (yaw) -- c2.   Five joints give the five relative DOF (x, y, heading, pitch, roll).
+# Written to the repo's macro style but NOT run: FreeCAD is not available where this was written. Check it on your machine and tell me what breaks.
+# Dimensions are millimetres. +X points REARWARD, Z is up. c1's yaw axis is the Z axis through the origin. c1 lies at -X, c2 at +X.
+# Angles in degrees. Positive pitch lifts the bar tip. Positive yaw turns the bar towards +Y.
+
+# --------------------------- editable dimensions ---------------------------
+PSI1_DEG = 20.0     # c1rdby yaw
+PSI2_DEG = 20.0     # c2fdby yaw (angle between c2 axis and the bar, at c2's pivot)
+THETA_DEG = 0.0     # c1rdbp pitch, used when AUTO_BRACE is False
+RHO_DEG = 0.0       # c2fdbo roll, used when AUTO_BRACE is False
+AUTO_BRACE = True   # True: solve pitch and roll so c2 sits at C2_ROLL_DEG / C2_PITCH_DEG on the ground
+C2_ROLL_DEG = 5.0   # terrain roll that c2 must follow (ground contact sets it)
+C2_PITCH_DEG = 0.0  # chassis pitch target (the hitch holds it)
+BAR_LENGTH = 900.0  # c1rdbp pivot to c2fdby pivot, along the bar
+TIP_COUPLING_FRACTION = 0.5  # where c1rdb meets c2fdb along the bar (assumed rigid, only for drawing)
+TUBE_OD = 44.0
+TUBE_WALL = 3.2
+
+CHASSIS_LENGTH = 900.0
+CHASSIS_WIDTH = 500.0
+CHASSIS_HEIGHT = 150.0
+PIVOT_INSET = 50.0   # pivot is this far inside the chassis end (0.40 m from the centre of a 0.9 m chassis)
+CHASSIS_TOP_Z = -40.0  # chassis top below the bar axis
+
+# Brace c1bb: runs from a mast on c1 to a ring that slides on the bar.
+BRACE_ON_YAW_AXIS = True       # True: mast top on the c1rdby axis and turning with the bar (brace stays in the bar's vertical plane)
+BRACE_FIXED_TOP_XY = (-150.0, 0.0)  # used when BRACE_ON_YAW_AXIS is False: fixed on c1, off the yaw axis (x, y)
+BRACE_MAST_HEIGHT = 400.0      # mast top height above the bar axis
+RING_DISTANCE = 450.0          # ring position along the bar from the c1rdbp root
+BRACE_DIA = 20.0
+RING_WIDTH = 40.0
+
+# --- kinematics (pure Python, no FreeCAD) ---
+def rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]
+
+def ry(a):
+    c, s = math.cos(a), math.sin(a)
+    return [[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]]
+
+def rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return [[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]]
+
+def mm(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+def mv(A, v):
+    return [sum(A[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+def bar_frame(psi1, theta):
+    # bar axis is the frame's x axis; positive theta lifts the tip
+    return mm(rz(psi1), ry(-theta))
+
+def chassis2_frame(psi1, theta, rho, psi2):
+    # c2 = bar frame, then roll about the bar axis, then yaw about c2's own vertical axis
+    return mm(mm(bar_frame(psi1, theta), rx(-rho)), rz(-psi2))
+
+def c2_tilt(theta, rho, psi2):
+    # slopes of c2's x and y axes (independent of psi1): the pitch and roll the chassis has
+    RC = mm(mm(ry(-theta), rx(-rho)), rz(-psi2))
+    return RC[2][0], RC[2][1]
+
+def solve_hitch(psi2, roll_t, pitch_t):
+    # find pitch theta (brace) and roll rho (c2fdbo) that give c2 the terrain roll and the held pitch
+    th, rho = 0.0, 0.0
+    for _ in range(60):
+        f1, f2 = c2_tilt(th, rho, psi2)
+        f1 -= math.sin(pitch_t)
+        f2 -= math.sin(roll_t)
+        if abs(f1) < 1e-13 and abs(f2) < 1e-13:
+            break
+        e = 1e-7
+        a1, a2 = c2_tilt(th + e, rho, psi2)
+        b1, b2 = c2_tilt(th, rho + e, psi2)
+        j11, j21 = (a1 - (f1 + math.sin(pitch_t))) / e, (a2 - (f2 + math.sin(roll_t))) / e
+        j12, j22 = (b1 - (f1 + math.sin(pitch_t))) / e, (b2 - (f2 + math.sin(roll_t))) / e
+        det = j11 * j22 - j12 * j21
+        if abs(det) < 1e-12:
+            raise ValueError("no roll solution at this yaw (roll freedom gone)")
+        th -= (f1 * j22 - f2 * j12) / det
+        rho -= (j11 * f2 - j21 * f1) / det
+    return th, rho
+
+def brace_geometry(psi1, theta, ring_s, mast_h, top_xy):
+    # top_xy = (0, 0) for a mast on the yaw axis turning with the bar; the fixed offset otherwise
+    d = mv(bar_frame(psi1, theta), [1.0, 0.0, 0.0])
+    ring = [ring_s * d[i] for i in range(3)]
+    if top_xy == (0.0, 0.0):
+        top = [0.0, 0.0, mast_h]
+        out = 0.0
+    else:
+        top = [top_xy[0], top_xy[1], mast_h]
+        out = top_xy[0] * math.sin(psi1) - top_xy[1] * math.cos(psi1)  # offset of the top from the bar's vertical plane
+    v = [ring[i] - top[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in v))
+    return ring, top, n, out, out / n
+# --- end kinematics ---
+
+# --------------------------- build the model ---------------------------
+D = math.radians
+psi1, psi2 = D(PSI1_DEG), D(PSI2_DEG)
+if AUTO_BRACE:
+    theta, rho = solve_hitch(psi2, D(C2_ROLL_DEG), D(C2_PITCH_DEG))
+else:
+    theta, rho = D(THETA_DEG), D(RHO_DEG)
+
+RB = bar_frame(psi1, theta)
+RC = chassis2_frame(psi1, theta, rho, psi2)
+d = mv(RB, [1.0, 0.0, 0.0])
+q = [BAR_LENGTH * d[i] for i in range(3)]
+top_xy = (0.0, 0.0) if BRACE_ON_YAW_AXIS else BRACE_FIXED_TOP_XY
+ring, top, brace_len, out_dist, sin_delta = brace_geometry(psi1, theta, RING_DISTANCE, BRACE_MAST_HEIGHT, top_xy)
+
+doc = App.newDocument("hitch_brace")
+V = lambda p: App.Vector(p[0], p[1], p[2])
+
+def add(name, shape, color=None):
+    obj = doc.addObject("Part::Feature", name)
+    obj.Shape = shape
+    obj.Label = name
+    if color is not None and App.GuiUp:
+        obj.ViewObject.ShapeColor = color
+    return obj
+
+def tube(p0, p1, od, wall):
+    v = [p1[i] - p0[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in v))
+    u = [c / n for c in v]
+    outer = Part.makeCylinder(od / 2.0, n, V(p0), V(u))
+    inner = Part.makeCylinder(od / 2.0 - wall, n, V(p0), V(u))
+    return outer.cut(inner)
+
+def rod(p0, p1, dia):
+    v = [p1[i] - p0[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in v))
+    return Part.makeCylinder(dia / 2.0, n, V(p0), V([c / n for c in v]))
+
+def place(shape, R, t):
+    m = App.Matrix(R[0][0], R[0][1], R[0][2], t[0],
+                   R[1][0], R[1][1], R[1][2], t[1],
+                   R[2][0], R[2][1], R[2][2], t[2],
+                   0, 0, 0, 1)
+    shape.Placement = App.Placement(m)
+    return shape
+
+along = lambda s: [s * d[i] for i in range(3)]
+
+# chassis: c1 lies behind -X of its pivot, c2 hangs from its pivot in its own frame
+box_base = App.Vector(0, -CHASSIS_WIDTH / 2.0, CHASSIS_TOP_Z - CHASSIS_HEIGHT)
+c1 = Part.makeBox(CHASSIS_LENGTH, CHASSIS_WIDTH, CHASSIS_HEIGHT, box_base + App.Vector(-(CHASSIS_LENGTH - PIVOT_INSET), 0, 0))
+add("c1", c1, (0.7, 0.7, 0.75))
+c2 = Part.makeBox(CHASSIS_LENGTH, CHASSIS_WIDTH, CHASSIS_HEIGHT, box_base + App.Vector(-PIVOT_INSET, 0, 0))
+add("c2", place(c2, RC, q), (0.7, 0.75, 0.7))
+
+# bar: c1rdb from the root to the coupling, c2fdb from the coupling to c2's pivot
+pc = along(TIP_COUPLING_FRACTION * BAR_LENGTH)
+add("c1rdb", tube([0, 0, 0], pc, TUBE_OD, TUBE_WALL), (0.85, 0.55, 0.2))
+add("c2fdb", tube(pc, q, TUBE_OD, TUBE_WALL), (0.2, 0.55, 0.85))
+add("coupling", tube([pc[i] - 30 * d[i] for i in range(3)], [pc[i] + 30 * d[i] for i in range(3)], TUBE_OD + 12, 6.0), (0.3, 0.3, 0.3))
+add("c2fdbo_roll_bearing", tube([q[i] - 140 * d[i] for i in range(3)], [q[i] - 100 * d[i] for i in range(3)], TUBE_OD + 16, 6.0), (0.9, 0.2, 0.2))
+
+# joints
+add("c1rdby_yaw_pin", rod([0, 0, -60], [0, 0, 60], 20.0), (0.9, 0.9, 0.1))
+a = mv(rz(psi1), [0.0, 1.0, 0.0])  # pitch hinge axis, horizontal and across the bar
+add("c1rdbp_pitch_pin", rod([-50 * a[0], -50 * a[1], 0], [50 * a[0], 50 * a[1], 0], 16.0), (0.9, 0.5, 0.1))
+zc = mv(RC, [0.0, 0.0, 1.0])
+add("c2fdby_yaw_pin", rod([q[i] - 60 * zc[i] for i in range(3)], [q[i] + 60 * zc[i] for i in range(3)], 20.0), (0.9, 0.9, 0.1))
+
+# brace bar c1bb, mast and sliding ring
+mast_base = [top[0], top[1], CHASSIS_TOP_Z]
+add("c1bb_mast", rod(mast_base, top, 28.0), (0.4, 0.4, 0.4))
+add("c1bb", rod(top, ring, BRACE_DIA), (0.9, 0.2, 0.2))
+add("c1bb_ring", tube([ring[i] - (RING_WIDTH / 2.0) * d[i] for i in range(3)], [ring[i] + (RING_WIDTH / 2.0) * d[i] for i in range(3)], TUBE_OD + 24, 10.0), (0.9, 0.2, 0.2))
+
+doc.recompute()
+print("hitch_brace: psi1 %.1f  c1rdbp pitch %.2f  c2fdbo roll %.2f  psi2 %.1f deg" % (PSI1_DEG, math.degrees(theta), math.degrees(rho), PSI2_DEG))
+print("c1bb length %.1f mm; brace top offset from the bar's vertical plane %.1f mm (sin of out-of-plane angle %.3f)" % (brace_len, out_dist, sin_delta))
+if App.GuiUp:
+    import FreeCADGui
+    FreeCADGui.SendMsgToActiveView("ViewFit")

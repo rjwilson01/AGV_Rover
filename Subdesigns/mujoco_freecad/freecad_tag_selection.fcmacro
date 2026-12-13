@@ -1,0 +1,36 @@
+# FreeCAD macro: make hand-added objects (bolts, nuts, plates ...) part of the animation and the BOM.
+# Select the objects, run this, enter the MuJoCo body they move with (e.g. c2, c2lw) and the part id
+# (e.g. X13).  Their current placement is stored as the build pose, so rebuilding the train
+# (freecad_build_train.fcmacro) leaves them alone and the receiver moves them with that body.  UNTESTED.
+import os, sys
+import FreeCAD as App
+import FreeCADGui
+from PySide import QtGui
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\FC Macros\AGV_Rover\Subdesigns\mujoco_freecad"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec
+importlib.reload(train_spec)
+
+sel = FreeCADGui.Selection.getSelection()
+spec = train_spec.build(train_spec.N_CHASSIS)
+if not sel:
+    QtGui.QMessageBox.warning(None, "Tag", "Select the objects first.")
+else:
+    body, ok = QtGui.QInputDialog.getText(None, "MuJoCo body", "Body name (one of: %s)" % ", ".join(spec["bodies"]))
+    if ok and body in spec["bodies"]:
+        pid, ok2 = QtGui.QInputDialog.getText(None, "BOM part id", "Part id (e.g. P7, X13) - may be empty")
+        for o in sel:
+            def ensure(t, n, g, v):
+                if n not in o.PropertiesList:
+                    o.addProperty(t, n, g)
+                setattr(o, n, v)
+            ensure("App::PropertyString", "MjBody", "Mujoco", body)
+            ensure("App::PropertyString", "PartId", "BOM", pid if ok2 else "")
+            ensure("App::PropertyPlacement", "MjBodyPlacement0", "Mujoco", App.Placement(App.Vector(*spec["bodies"][body]["pos"]), App.Rotation()))
+            ensure("App::PropertyPlacement", "MjBuildPlacement", "Mujoco", App.Placement(o.Placement))
+        App.Console.PrintMessage("tagged %d objects to %s\n" % (len(sel), body))
+    elif ok:
+        QtGui.QMessageBox.warning(None, "Tag", "Unknown body: %s" % body)

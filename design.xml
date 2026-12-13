@@ -170,6 +170,8 @@
       <sub_assembly status="design">planned SA, rigid: plate + 1 battery pack mount + 1 motor + 1 gearbox + sprocket + outboard bearing + controller (VESC) box</sub_assembly>
       <outboard_bearing_options status="design" src="user, 2026-12-13">slim 6004-2RS (20 x 42 x 12 mm) pressed into an outboard plate, or a compact UFL004 / KFL004 two-bolt flange bearing (15 to 16 mm thick)</outboard_bearing_options>
       <battery_fit status="tbd">pack to be chosen to fit</battery_fit>
+      <bench_testable status="design" src="user, 2026-12-13">A working motor assembly (plate, battery, motor and gearbox, controller) is built and tested on its own, separate from the rest of the chassis, and fitted as a unit. The interface to the chassis is therefore only: the plate bolts (slotted for tension), the chain, and whatever leaves the plate electrically.</bench_testable>
+      <plate_interface status="tbd">electrical connections that leave the plate (CAN or control signal, e-stop, charge port, any chassis ground) and their connectors: not yet defined; the motor power and battery leads stay on the plate. The motor negative goes to the chassis and the motor side is isolated from the instrument side (see the grounds design), so the isolation boundary sits at this plate's signal connector.</plate_interface>
     </powertrain_plate>
   </wheel_drive>
 

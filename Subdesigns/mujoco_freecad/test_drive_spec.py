@@ -30,7 +30,7 @@ assert cm >= 5.0, "chain clips the cross member"
 assert jb >= 5.0, "chain clips the jack bracket"
 
 # axle sprocket against the cross member (it sits directly under it)
-top = D.AXLE_Z + D.D_AXLE / 2
+top = D.AXLE_Z + D.OD_AXLE / 2
 gap = (D.FRAME_Z1 - D.CROSS_H) - top
 print("axle sprocket top to cross member underside: %.1f mm" % gap)
 assert gap >= 10.0

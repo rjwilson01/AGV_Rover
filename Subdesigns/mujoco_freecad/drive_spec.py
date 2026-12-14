@@ -26,8 +26,8 @@ import math
 RAIL_W, RAIL_H = 40.0, 80.0             # edge rails: 40 wide, 80 tall
 CROSS_W, CROSS_H = 80.0, 40.0           # central member: 80 wide (X), 40 tall (Z)
 FRAME_L, FRAME_W = 900.0, 480.0         # outer size, X by Y
-FRAME_Z0 = 250.0                        # underside of the edge rails (raised from 230 so the chain clears the cross member)
-FRAME_Z1 = FRAME_Z0 + RAIL_H            # 330 = top of rails and of the cross member (flush)
+FRAME_Z0 = 230.0                        # underside of the edge rails (chain clears the cross member by about 11 mm here)
+FRAME_Z1 = FRAME_Z0 + RAIL_H            # 310 = top of rails and of the cross member (flush)
 
 # ---- wheel and axle (wheel numbers as in train_spec) ----
 WHEEL_D, WHEEL_W, TYRE_OD = 270.0, 60.0, 300.0
@@ -37,13 +37,16 @@ WHEEL_Y = 335.0                         # wheel centre (right side)
 HUB_D, HUB_L = 60.0, 80.0
 AXLE_Y0, AXLE_Y1 = 55.0, 375.0
 SPR_Y = 135.0                           # drive and axle sprockets share this Y (chain plane)
-# 5/8" chain (pitch 15.875): pitch diameter = p / sin(180/N)
-CHAIN_P = 15.875
-N_DRIVE, N_AXLE = 18, 36
-D_DRIVE = CHAIN_P / math.sin(math.pi / N_DRIVE)     # about 91.4
-D_AXLE = CHAIN_P / math.sin(math.pi / N_AXLE)       # about 182.2
-SPR_W = 10.0
-CHAIN_T = 12.0                          # drawn chain band thickness (radial)
+# chain 08B-1 (ISO 606 simplex, as design.xml): pitch 12.7, roller 8.51, inner width 7.75, plate height about 12
+CHAIN_P = 12.7
+CHAIN_W = 7.75                          # drawn chain width (between the inner plates)
+N_DRIVE, N_AXLE = 18, 36                # 2:1 chain ratio: 20:1 gearbox x 2 = 40:1 overall
+D_DRIVE = CHAIN_P / math.sin(math.pi / N_DRIVE)     # pitch diameters: about 73.1 and 145.7
+D_AXLE = CHAIN_P / math.sin(math.pi / N_AXLE)
+OD_DRIVE = CHAIN_P * (0.6 + 1.0 / math.tan(math.pi / N_DRIVE))   # outside diameters: about 79.6 and 152.2 (drawn)
+OD_AXLE = CHAIN_P * (0.6 + 1.0 / math.tan(math.pi / N_AXLE))
+SPR_W = 7.2                             # tooth thickness
+CHAIN_T = 12.0                          # drawn chain band thickness (radial = link plate height)
 
 # ---- bearings and drop plates ----
 DP_T = 10.0
@@ -161,7 +164,7 @@ def drive_plate(prefix="c1r", body="c1", path=("DRIVE_R",), xs=XS):
     parts.append(up)
     parts.append(_part(prefix, "p18", body, path, "cyl", center=(xs, (UPSTAND_Y[1] + SHAFT_Y1) / 2, AXIS_Z), axis="y", dia=SHAFT_D,
                        length=SHAFT_Y1 - UPSTAND_Y[1]))
-    parts.append(_part(prefix, "p17", body, path, "cyl", center=(xs, SPR_Y, AXIS_Z), axis="y", dia=D_DRIVE, length=SPR_W))
+    parts.append(_part(prefix, "p17", body, path, "cyl", center=(xs, SPR_Y, AXIS_Z), axis="y", dia=OD_DRIVE, length=SPR_W))
     h19 = AXIS_Z + BRG["top"] - PLATE_Z1                                                              # base on the plate (riser included)
     parts.append(_part(prefix, "p19", body, path, "box", center=(xs, BRG_Y, PLATE_Z1 + h19 / 2), size=(BRG["x"], BRG["y"], h19)))
     # jack screw: bracket on the cross member top, screw along +X to the pad on the plate
@@ -171,7 +174,7 @@ def drive_plate(prefix="c1r", body="c1", path=("DRIVE_R",), xs=XS):
     parts.append(_part(prefix, "p22", body, path, "box", center=(90.0, SPR_Y, PLATE_Z1 + 25.0), size=(20.0, 40.0, 50.0)))
     # chain: two bands in the chain plane
     for k, run in enumerate(runs, 1):
-        parts.append(_part(prefix, f"p28_{k}", body, path, "prism", poly=_band(run), y0=SPR_Y - 5.0, y1=SPR_Y + 5.0, center=(0, SPR_Y, 0)))
+        parts.append(_part(prefix, f"p28_{k}", body, path, "prism", poly=_band(run), y0=SPR_Y - CHAIN_W / 2, y1=SPR_Y + CHAIN_W / 2, center=(0, SPR_Y, 0)))
     return parts
 
 
@@ -180,7 +183,7 @@ def axle(prefix="c1rw", body="c1rw", path=("AXLE_R",)):
     The wheel parts sit in `body`; the drop plates and bearings are rigid with the frame (body c1)."""
     P = []
     P.append(_part(prefix, "p8", body, path, "cyl", center=(0, (AXLE_Y0 + AXLE_Y1) / 2, AXLE_Z), axis="y", dia=AXLE_D, length=AXLE_Y1 - AXLE_Y0))
-    P.append(_part(prefix, "p7", body, path, "cyl", center=(0, SPR_Y, AXLE_Z), axis="y", dia=D_AXLE, length=SPR_W))
+    P.append(_part(prefix, "p7", body, path, "cyl", center=(0, SPR_Y, AXLE_Z), axis="y", dia=OD_AXLE, length=SPR_W))
     P.append(_part(prefix, "p5", body, path, "cyl", center=(0, WHEEL_Y, AXLE_Z), axis="y", dia=WHEEL_D, length=WHEEL_W))
     P.append(_part(prefix, "p6", body, path, "tube", center=(0, WHEEL_Y, AXLE_Z), axis="y", od=TYRE_OD, id=WHEEL_D, length=WHEEL_W))
     P.append(_part(prefix, "p27", body, path, "cyl", center=(0, WHEEL_Y, AXLE_Z), axis="y", dia=HUB_D, length=HUB_L))
@@ -235,7 +238,7 @@ PARTS = [  # id, short name, description
     ("P14", "motor", "Motor JK86BLS125-X015, 85.8 square x 138.5 body (drawn as a box; shaft inside the gearbox)."),
     ("P15", "gearbox", "Planetary gearbox EG34-G20, 90 square x 132, 20:1; mounts by its output flange."),
     ("P16", "gearbox_upstand", "Vertical plate (normal along the shaft) that carries the gearbox output flange; bolted to the motor plate."),
-    ("P17", "drive_sprocket", "Drive sprocket 18T, 5/8 inch chain, on the output shaft inside the chain slot."),
+    ("P17", "drive_sprocket", "Drive sprocket 18T for 08B-1 chain (pitch dia 73.1, drawn at the 79.6 outside dia), on the output shaft inside the chain slot."),
     ("P18", "output_shaft", "Output shaft dia 20 from the gearbox flange to past the outboard bearing (the gearbox shaft is only 40 mm: extension needed)."),
     ("P19", "outboard_bearing", "Self-aligning outboard pillow block on the motor plate, beyond the sprocket."),
     ("P20", "jack_screw", "Jack screw M10 along X on the cross member bracket, pushing the plate pressure pad."),

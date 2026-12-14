@@ -62,8 +62,10 @@ A separate model from the type A train above, for working out orientations and c
 - Parts P11 to P28 are listed in `drive_spec.PARTS`. P5 to P8 (wheel, tyre, sprocket, axle) reuse the train numbers.
 
 Findings from the placeholder dimensions (run the test to see current values):
-- The upper chain run passes the lower corner of the cross member. With the rails at z 230 it clipped it; at `FRAME_Z0 = 250` and the drive sprocket 350 mm from the axle line it clears by about 8 mm. Raising the frame, moving the sprocket out, or a smaller axle sprocket all help; raising the frame also raises the centre of mass.
-- The chain slot is long (about 245 mm in X) because the runs cross the plate plane far apart. It weakens the plate; a lower shaft height or a steeper chain shortens it.
+- Chain 08B-1 (pitch 12.7), 18T on the gearbox and 36T on the axle (2:1, 40:1 overall with the 20:1 gearbox); pitch diameters 73.1 and 145.7 mm. At the 350 mm drive-sprocket position the centre distance is about 411 mm, which is 92 links (even), with the plate setting about 1 to 2 mm either way.
+- The upper chain run passes the lower corner of the cross member. At `FRAME_Z0 = 230` and the drive sprocket 350 mm from the axle line it clears by about 11 mm; at 250 and 250 mm it clips. Raising the frame or moving the sprocket out helps; raising the frame also raises the centre of mass.
+- The chain slot is long (see the test output) because the runs cross the plate plane far apart. It weakens the plate; a lower shaft height or a steeper chain shortens it.
+- Chain tension (and the gearbox shaft's radial load) is the wheel torque over the 36T pitch radius, so it does not depend on the drive sprocket's tooth count: about 770 N typical and about 1080 N hard against the 1000 N rating, hence the outboard bearing.
 - The outer bearing sits on a drop plate whose normal is the axle direction, so it has to be a flange unit. The inner bearing is a pillow block on a drop plate hung from the cross member, where a pillow block fits.
 - The EG34-G20 mounts by its output flange, so the model has a vertical upstand (P16) on the plate. Its 4 flange bolts are not drawn.
 - The gearbox output shaft is only 40 mm, so P18 is a longer shaft reaching through the outboard bearing. A coupled extension or custom shaft is needed.

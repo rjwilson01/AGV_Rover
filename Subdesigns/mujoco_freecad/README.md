@@ -51,3 +51,20 @@ Every linkable unit is rigid; articulation is only between units, which is what 
 
 ## Mass
 BOM items carry mass rules (`bom.ITEMS[...]["mass"]`): steel density for solid steel shapes, placeholder kg for bought items, kg per metre for the 4080 rails. `masses.py` turns these into mass, centre of mass and inertia per rigid body, and `gen_mjcf.py` writes them as MuJoCo `<inertial>`, so the drawn shapes no longer set the mass. `python masses.py` prints the table (also appended to BOM.md). Undrawn items (batteries, motors, electronics) are not included yet.
+
+## Drive layout (frame, sliding motor plates, jack screws, chain, axles)
+A separate model from the type A train above, for working out orientations and clearances. `drive_spec.py` is its single source of dimensions (all placeholders except datasheet sizes); `freecad_build_drive.fcmacro` (or `make drive`) builds `DRIVE_layout.FCStd` in the OneDrive mirror (`_binary/drive/`); `python test_drive_spec.py` checks clearances without FreeCAD. Not animated and not in the MuJoCo model, BOM or mass tables yet. UNTESTED in FreeCAD.
+
+- Frame `c1`: four edge 4080 rails (80 dimension vertical, P11) and one central 4080 (80 horizontal, P12) directly above the axle line.
+- Two independent drives, point-symmetric (the left one is the right one turned 180 degrees about Z): `c1r` plate on the +X half, shaft pointing +Y; `c1l` on the -X half, shaft pointing -Y. Axle assemblies `c1rw` / `c1lw`.
+- Chain plane = X-Z plane at Y = `SPR_Y`. The chain descends from the drive sprocket (on the plate) to the axle sprocket under the cross member.
+- Jack screws (P20) sit on a bracket on the cross member, in line with the chain slot, and push a pressure pad on the plate away from the axle line. The chain pull is taken by the screws in compression; the slotted T-nut bolts only clamp.
+- Parts P11 to P28 are listed in `drive_spec.PARTS`. P5 to P8 (wheel, tyre, sprocket, axle) reuse the train numbers.
+
+Findings from the placeholder dimensions (run the test to see current values):
+- The upper chain run passes the lower corner of the cross member. With the rails at z 230 it clipped it; at `FRAME_Z0 = 250` and the drive sprocket 350 mm from the axle line it clears by about 8 mm. Raising the frame, moving the sprocket out, or a smaller axle sprocket all help; raising the frame also raises the centre of mass.
+- The chain slot is long (about 245 mm in X) because the runs cross the plate plane far apart. It weakens the plate; a lower shaft height or a steeper chain shortens it.
+- The outer bearing sits on a drop plate whose normal is the axle direction, so it has to be a flange unit. The inner bearing is a pillow block on a drop plate hung from the cross member, where a pillow block fits.
+- The EG34-G20 mounts by its output flange, so the model has a vertical upstand (P16) on the plate. Its 4 flange bolts are not drawn.
+- The gearbox output shaft is only 40 mm, so P18 is a longer shaft reaching through the outboard bearing. A coupled extension or custom shaft is needed.
+- Not modelled: gearbox and motor shaft detail, T-nuts, chain tensioning travel limits, fasteners, bearing bores in the drop plates.

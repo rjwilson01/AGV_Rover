@@ -29,8 +29,13 @@ def make_shape(p):
         big = 4 * p["ro"]
         half = Part.makeBox(big, big, big, c - V(big / 2, big / 2, big / 2) + d * (big / 2))   # half space on the kept side
         sh = shell.common(half)
+    elif k == "prism":      # polygon in the X-Z plane (p["poly"] = [(x, z), ...]) extruded from y0 to y1
+        pts = [V(x, p["y0"], z) for (x, z) in p["poly"]]
+        sh = Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, p["y1"] - p["y0"], 0))
     else:
         raise ValueError(k)
+    for (cc, ss) in p.get("cuts", []):      # rectangular cut-outs (slots, notches): (centre, size)
+        sh = sh.cut(Part.makeBox(ss[0], ss[1], ss[2], V(*cc) - V(ss[0] / 2, ss[1] / 2, ss[2] / 2)))
     for (pt, d, dia, depth) in p.get("holes", []):
         dv = V(*d)
         sh = sh.cut(Part.makeCylinder(dia / 2.0, depth, V(*pt) - dv * 0.5, dv))   # start 0.5 mm outside the face

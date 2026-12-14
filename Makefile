@@ -80,7 +80,7 @@ FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
 BOM_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_export_bom.fcmacro
 PARTS_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_parts.fcmacro
 
-.PHONY: animate parts bom
+.PHONY: animate parts bom drive
 
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
@@ -108,6 +108,17 @@ parts: $(PARTS_STAMP)
 $(PARTS_STAMP): $(PARTS_DEPS) | $(BINLINK)
 	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
 	$(PYTHON) -c "import sys; sys.path.insert(0, r'$(MJDIR)'); import train_spec; open(r'$(MJDIR)/PARTS.md','w',newline='\n').write(train_spec.parts_markdown())"
+
+# drive layout (4080 frame, motor plates, jack screws, chain, axles) as one FreeCAD document in the OneDrive mirror
+DRIVE_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_drive.fcmacro
+DRIVE_STAMP := $(BINLINK)/drive/DRIVE_layout.FCStd
+DRIVE_DEPS := $(MJDIR)/drive_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_drive.fcmacro
+
+drive: $(DRIVE_STAMP)
+
+$(DRIVE_STAMP): $(DRIVE_DEPS) | $(BINLINK)
+	$(PYTHON) $(MJDIR)/test_drive_spec.py
+	"$(FREECADCMD)" "$(DRIVE_SCRIPT)"
 
 # BOM, manufacture and purchase lists counted from the FreeCAD train document (written to the OneDrive mirror)
 bom:

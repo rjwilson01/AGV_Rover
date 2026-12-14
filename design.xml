@@ -81,25 +81,30 @@
       <pitch unit="mm" status="design" src="user, 2026-12-08: 12.7 (1/2 in)">12.7</pitch>
       <roller_diameter unit="mm" status="design" src="user, 2026-12-08">8.51</roller_diameter>
       <inner_width unit="mm" status="design" src="user, 2026-12-08: between inner plates">7.75</inner_width>
-      <length_links status="tbd">72 or 74 for a centre distance of about 300 to 315 mm (derived, see sprockets); an even count avoids an offset link</length_links>
+      <length_links status="tbd" src="derived 2026-12-14 for 18T / 36T from the drive layout model (Subdesigns/mujoco_freecad/drive_spec.py): 92 links at a centre distance of about 411 mm (drive sprocket 350 mm from the axle line, frame underside z 230)">92 (even, no offset link); see the sprockets centre-distance list. Placeholder layout: confirm when the plate and frame are fixed.</length_links>
     </chain>
 
     <sprockets>
       <tooth_thickness unit="mm" status="design" src="user, 2026-12-08: about 7.2, standard 08B-1 simplex">7.2</tooth_thickness>
       <!-- 13 teeth or more on the upper drive sprocket if possible. 11 to 12 teeth works at 4 km/h, but 13 or more runs
            smoother and avoids chordal action (speed pulsing). Pitch diameter = pitch / sin(180 / teeth):
-           11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm. -->
-      <upper teeth="12" status="design" src="user, 2026-12-13: 12T on the 20 mm gearbox output shaft">
-        <bore unit="mm" status="design" src="user, 2026-12-13; the gearbox shaft keyway is 6 mm wide per its datasheet">20, keyed 6 mm (check that a 12T 08B-1 sprocket is available with a 20 mm bore and keyway: the hub is small)</bore>
+           11T 45.1 mm, 12T 49.1 mm, 13T 53.1 mm, 18T 73.1 mm. -->
+      <!-- 2026-12-14: changed from 12T (3:1) to 18T (2:1). The 20:1 gearbox with a 2:1 chain is 40:1 overall, which gives
+           1.18 m/s at 3000 rpm (the cruise speed is 1.22) and about 1.6 N.m typical, 2.2 N.m hard at the motor. The 2:1 also keeps the
+           small sprocket above the 13-tooth preference. Outside diameters (add roughly 6.5 mm to the pitch radius): 18T about 79.6 mm,
+           36T about 152.2 mm. -->
+      <upper teeth="18" status="design" src="user, 2026-12-14: 20:1 gearbox with a 2:1 chain (replaces 12T)">
+        <bore unit="mm" status="design" src="user, 2026-12-13; the gearbox shaft keyway is 6 mm wide per its datasheet">20, keyed 6 mm (check that an 18T 08B-1 sprocket is available with a 20 mm bore and keyway; the drive sprocket must be removable, see the plate layout)</bore>
         <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
         <min_teeth_allowed status="design" src="user, 2026-12-08: 11-12 works at 4 km/h but pulses">11</min_teeth_allowed>
       </upper>
       <lower teeth="36" status="design" src="user, 2026-12-13: 36T on the 25 mm live axle"><bore unit="mm" status="design">25, keyed 8 x 7</bore></lower>
-      <ratio status="design" src="user, 2026-12-13: 36 / 12">3</ratio>
+      <ratio status="design" src="user, 2026-12-14: 36 / 18">2</ratio>
       <centre_distance unit="mm" status="tbd">
-        <!-- 12T / 36T on 08B-1 (pitch 12.7): pitch diameters 49.1 mm and 145.7 mm. Even link counts give these centre distances
-             (derived): 70 links 288.0 mm, 72 links 300.9, 74 links 313.7, 76 links 326.6, 78 links 339.4, 80 links 352.3. The chosen
-             value comes from the plate layout; the slot range (10 to 15 mm) takes up chain stretch. At 300 mm the wrap on the 12T is about 161 deg. -->
+        <!-- 18T / 36T on 08B-1 (pitch 12.7): pitch diameters 73.1 mm and 145.7 mm. Even link counts give these centre distances
+             (derived 2026-12-14): 84 links 360.1 mm, 86 links 372.9, 88 links 385.6, 90 links 398.4, 92 links 411.1, 94 links 423.9,
+             96 links 436.6. The chosen value comes from the plate layout (the drive layout model uses 411 mm, 92 links); the plate
+             travel (about 30 mm) takes up fitment and chain stretch. (The earlier 12T / 36T list, 70 to 80 links, is superseded.) -->
       </centre_distance>
       <!-- Outside diameter is slightly larger than the pitch circle: add roughly 6 to 7 mm to the pitch radius when
            checking clearance against the skid plate or the drop-arm housing. -->
@@ -114,9 +119,9 @@
     <tensioning>
       <deflection_percent_of_centre_distance status="design" src="user, 2026-12-08">1 to 2</deflection_percent_of_centre_distance>
       <method status="design" src="user, 2026-12-08: option 1, simplest and best">slotted motor / gearbox mount</method>
-      <slot_length unit="mm" status="design" src="user, 2026-12-08: mill or file 10-15 mm along the chain run">10 to 15</slot_length>
+      <slot_length unit="mm" status="design" src="user, 2026-12-14: plate slides on T-nuts; model 36 mm slots; was 10 to 15 mm on 2026-12-08">about 30 of plate travel: one pitch (12.7 mm) to close the connecting link plus one pitch of wear, divided by the cosine of the chain angle (about 32 deg) gives about 30 mm</slot_length>
       <set_up_play unit="mm" status="design" src="user, 2026-12-08: 5-10 mm total vertical play assembled, then torque the bolts">5 to 10</set_up_play>
-      <jackscrew status="assumed" src="user, 2026-12-08: single jackscrew behind the motor plate if the build is heavy">behind motor plate</jackscrew>
+      <jackscrew status="design" src="user, 2026-12-14 (was assumed 2026-12-08: single jackscrew behind the motor plate)">on a bracket on the central 4080 cross member, in line with the chain slot, pushing a pressure pad on the motor plate through a cut-out in the plate; the plate moves away from the axle line to tension the chain. In line with the chain pull there is no twisting moment, so one screw per plate may do (two if keeping the plate square is hard); the screws take the chain pull in compression and the T-nut bolts only clamp. M10 for one screw. The chain pull is horizontal and vertical (the chain descends about 32 deg), so the plate must also be clamped down.</jackscrew>
       <!-- Alternatives if the motor cannot slide:
              2. eccentric bearing hub: lower axle bearings in a round aluminium puck, bore 5 to 8 mm off centre, rotated
                 to take up slack, then pinch-bolted.
@@ -137,28 +142,29 @@
          Wheel rpm = speed / (2 pi x radius); total reduction = motor rpm / wheel rpm = gearbox ratio x (lower teeth / upper teeth). -->
     <thrust_per_wheel unit="N" status="estimate" src="my estimate 2026-12-13: 236 kg wet, rolling resistance 0.15, 10 deg slope, each chassis drives itself">about 370 (110 on firm flat ground, about 520 in the hard case: 0.20 and 15 deg)</thrust_per_wheel>
     <wheel_torque unit="N.m" status="estimate" src="thrust x 0.15 m">about 56 (17 to 78 over the cases above); peak for starting and stuck recovery about double</wheel_torque>
-    <total_reduction status="derived" src="gearbox 20 x chain 3">60</total_reduction>
-    <!-- SPEED CONFLICT (2026-12-13): 3000 rpm / 60 = 50 rpm at the wheel = 0.79 m/s (2.8 km/h), against the 1.22 m/s (4.4 km/h) cruise speed, which needs 4660 rpm. At 54 V instead of 48 V a brushless motor runs about 12 percent faster (about 3375 rpm, 0.88 m/s). Options: a chain ratio of about 2:1 (36T on the axle with an 18T on the gearbox, 1.18 m/s at 3000 rpm) or about 1.9:1 (19T, 1.24 m/s), accept 0.8 to 0.9 m/s, or the 10:1 gearbox (1.57 m/s at 3000 rpm), which the user set aside. -->
-    <motor status="design" src="user, 2026-12-13: datasheet table with JK86BLS125-X015 boxed in red; assumed to replace the 86BSA108-48-01 considered earlier (2.9 kg, 107.6 mm body, torque and power never confirmed). Confirm.">
+    <total_reduction status="derived" src="user, 2026-12-14: gearbox 20 x chain 2 (18T / 36T)">40</total_reduction>
+    <!-- RESOLVED 2026-12-14 (user): 20:1 gearbox with an 18T / 36T chain, 40:1 overall. 3000 rpm / 40 = 75 rpm at the wheel = 1.18 m/s (4.2 km/h) against the 1.22 m/s cruise; at 3375 rpm (54 V) it would be 1.33 m/s, so the controller caps it. Motor torque about 1.6 N.m typical and 2.2 N.m hard (docs/datasheets/fit_checks.md), so the JK86BLS125-X015 (2.1 N.m) is just enough and the 86BSA108 (1.40 N.m) is not; both are cheaper only if the speed is cut. The older conflict note follows. -->
+    <!-- SPEED CONFLICT (2026-12-13, superseded): 3000 rpm / 60 = 50 rpm at the wheel = 0.79 m/s (2.8 km/h), against the 1.22 m/s (4.4 km/h) cruise speed, which needs 4660 rpm. At 54 V instead of 48 V a brushless motor runs about 12 percent faster (about 3375 rpm, 0.88 m/s). Options: a chain ratio of about 2:1 (36T on the axle with an 18T on the gearbox, 1.18 m/s at 3000 rpm) or about 1.9:1 (19T, 1.24 m/s), accept 0.8 to 0.9 m/s, or the 10:1 gearbox (1.57 m/s at 3000 rpm), which the user set aside. -->
+    <motor status="design" src="user, 2026-12-13: datasheet table with JK86BLS125-X015 boxed in red; user confirmed 2026-12-14 that it replaces the 86BSA108-48-01 (undersized, about a third of the cost of the alternative the user found). Supplier drawing: https://static.jkongmotor.com/JK86BLS125-X015-aidlkBprKrkloSRrlpnnrkkko.pdf (checked 2026-12-14)">
       <model>JK86BLS125-X015, 86 mm brushless, 3 phase, 8 poles, 48 V, 3000 rpm</model>
       <rated_torque unit="N.m" status="design">2.1</rated_torque>
       <rated_current unit="A" status="design">18</rated_current>
       <rated_power unit="W" status="design">660</rated_power>
       <peak_torque unit="N.m" status="design">6.3</peak_torque>
       <peak_current unit="A" status="design">54</peak_current>
-      <back_emf unit="V/krpm" status="design">13.5</back_emf>
-      <torque_constant unit="N.m/A" status="design">0.13</torque_constant>
+      <back_emf unit="V/krpm" status="design" src="supplier drawing 2026-12-14 (the series table said 13.5)">13</back_emf>
+      <torque_constant unit="N.m/A" status="design" src="supplier drawing 2026-12-14 (the series table said 0.13)">0.124</torque_constant>
       <rotor_inertia unit="g.cm2" status="design">2400</rotor_inertia>
       <body_length unit="mm" status="design">138.5</body_length>
       <mass unit="kg" status="design">4</mass>
       <sensor status="design">Honeywell (Hall)</sensor>
       <ingress_protection status="design">IP30</ingress_protection>
       <operating_limits status="design">-15 to +50 C, 85 percent RH no condensation; outdoor but no direct sunlight, no corrosive gas, no oil mist, no dust; altitude 1000 m or less</operating_limits>
-      <shaft unit="mm" status="tbd">not in the table; check against the gearbox input (14 mm bore direct, or 19 mm with the sleeve)</shaft>
+      <shaft unit="mm" status="design" src="supplier drawing 2026-12-14">dia 14 (0/-0.012) x 32 +/-1 mm; 5 mm key (0/-0.03 per drawing tolerance block +0.03/0), keyway 25 long, 11 deep; fits the gearbox 14 mm bore and 22 to 41 mm input range. Check the gearbox input key width. Flange 85.8 square, 4 x dia 5.5 on a 69.6 square pattern, pilot dia 73 (0/-0.05); body 138.5 +/-1; leads 330 +/-30 mm. No-load 3700 rpm and 2.8 A max; phase resistance 0.13 ohm; rotation CW seen from the lead end; class B.</shaft>
       <supply status="tbd">the packs are 54 V nominal (18 V cells x 3), up to about 63 V charged; check against the 48 V rating and the controller voltage limit. No-load speed from the back EMF: about 3560 rpm at 48 V, 4000 at 54 V, 4670 at 63 V.</supply>
       <check status="tbd">IP30 is not suitable for mud, spray and dust unaided: needs an enclosure or cover on the plate, or an IP65 variant. The 50 C limit is also close to a field in summer.</check>
-      <previously_considered>86BSA108-48-01 (48 V, 3000 rpm, 2.9 kg, 107.6 mm body): datasheet figures saved in docs/datasheets/. Rated 1.40 N.m, 440 W, 11.7 A, 9.72 V/krpm, no-load 3600 rpm; undersized for the typical 1.22 m/s case (about 450 W of shaft power). Shaft dia 14 x 35 mm with a 5 mm keyway (from the drawing).</previously_considered>
-      <gearbox_fit status="design" src="86BSA108 drawing, docs/datasheets/86BSA108-48-01.pdf">shaft dia 14 x 35 mm, 5 mm keyway 25 long: fits the 22 to 41 mm input range. Confirm the gearbox input key width. For the JK86BLS125-X015 the shaft is unknown, check it is 22 to 41 mm.</gearbox_fit>
+      <previously_considered>86BSA108-48-01 (48 V, 3000 rpm, 2.9 kg, 107.6 mm body; about a third of the cost, user 2026-12-14; the 1.2 N.m the user recalled is not what the drawing says): datasheet figures saved in docs/datasheets/. Rated 1.40 N.m, 440 W, 11.7 A, 9.72 V/krpm, no-load 3600 rpm; undersized for the typical 1.22 m/s case (about 450 W of shaft power). Shaft dia 14 x 35 mm with a 5 mm keyway (from the drawing).</previously_considered>
+      <gearbox_fit status="design" src="86BSA108 drawing, docs/datasheets/86BSA108-48-01.pdf">shaft dia 14 x 35 mm, 5 mm keyway 25 long: fits the 22 to 41 mm input range. Confirm the gearbox input key width. JK86BLS125-X015: shaft dia 14 x 32 +/-1 mm, 5 mm key, 25 mm keyway (supplier drawing 2026-12-14): also fits.</gearbox_fit>
     </motor>
     <gearbox status="design" src="user, 2026-12-13: EG34-G20 (20:1) chosen for now; the 10:1 EG34-G10 needs consideration (it fixes the speed shortfall, see the speed conflict) and is not discarded. Figures from the datasheet, see docs/datasheets/">
       <model>EG34-G20, 20:1</model>
@@ -172,9 +178,10 @@
       <output_mounting status="design" src="datasheet (corrects my earlier entry)">the gearbox mounts to the plate through its output flange: 90 mm square, 4 x dia 6.5 holes on a dia 100 circle, pilot dia 80h7. The 69.6 mm pattern is the motor side.</output_mounting>
       <output_shaft unit="mm" status="design" src="datasheet">dia 20h7 x 40, 6 mm keyway (key 30 long), M6 tapped 16 deep in the end</output_shaft>
       <total_length_with_motor unit="mm" status="derived">gearbox 132 + motor body + 40 shaft; with the 107.6 mm 86BSA108 about 280, with the 138.5 mm JK86BLS125 about 310; add about 45 for the cable bend</total_length_with_motor>
-      <radial_load unit="N" status="design" src="datasheet: max 1000, load point not stated (the 1200 in the text pasted earlier was not from the datasheet)">The chain pull is about 770 N in the typical case and about 1080 N in the hard case (wheel torque over the 36T pitch radius), so the margin is thin or negative. Keep the sprocket close to the gearbox face; the outboard bearing below is the fix.</radial_load>
+      <radial_load unit="N" status="design" src="datasheet: max 1000, load point not stated (the 1200 in the text pasted earlier was not from the datasheet)">The chain pull is about 770 N in the typical case and about 1080 N in the hard case (wheel torque over the 36T pitch radius; it does not depend on the drive sprocket tooth count, only on the axle sprocket radius), so the margin is thin or negative. Keep the sprocket close to the gearbox face; the outboard bearing below is the fix (user 2026-12-14: an outboard bearing is in the design).</radial_load>
       <axial_load unit="N" status="design" src="datasheet">800 maximum</axial_load>
       <outboard_bearing status="proposed" src="user, 2026-12-13">An end bearing on the 20 mm output shaft takes the chain's RADIAL (overhung) load; the chain gives no axial load. It goes on the powertrain-plate sub-assembly so it moves with the gearbox when the chain is tensioned. It supports the shaft at two points, so it needs a self-aligning unit and alignment to the gearbox. Only about 15 to 18 mm of the 40 mm shaft is left beyond the sprocket, so a thin bearing (a 6004-2RS 12 mm wide, or a UFL004 / KFL004 flange unit) is needed. Not yet checked against the real sprocket hub width.</outboard_bearing>
+      <shaft_extension status="proposed" src="drive layout model 2026-12-14, Subdesigns/mujoco_freecad/drive_spec.py">The gearbox output shaft is only 40 mm, so the sprocket (in the plate slot, about 30 to 35 mm from the flange) and an outboard bearing beyond it need a longer shaft: a coupled extension or a custom shaft, dia 20 keyed. The model draws a 95 mm shaft from the gearbox upstand.</shaft_extension>
     </gearbox>
     <holding_brake status="tbd"/>
 
@@ -186,6 +193,16 @@
     <powertrain_plate status="design" src="user, 2026-12-13" per="wheel">
       <sub_assembly status="design">planned SA, rigid: plate + 1 battery pack mount + 1 motor + 1 gearbox + sprocket + outboard bearing + controller (VESC) box</sub_assembly>
       <outboard_bearing_options status="design" src="user, 2026-12-13">slim 6004-2RS (20 x 42 x 12 mm) pressed into an outboard plate, or a compact UFL004 / KFL004 two-bolt flange bearing (15 to 16 mm thick)</outboard_bearing_options>
+      <layout status="design" src="user sketch and description 2026-12-14; model in Subdesigns/mujoco_freecad/drive_spec.py (make drive, test_drive_spec.py)">
+        <frame>four edge 4080 sections with the 80 dimension vertical, and one central 4080 with the 80 dimension horizontal directly above the axles (the axles are central). The jack screws mount on the central section.</frame>
+        <plates>one motor plate per wheel, resting on the 4080 sections, T-nuts through slotted holes into the 4080 slots; the two plates are staggered (one on each side of the central member) and the right is the left turned 180 degrees. Each plate has a cut-out for its jack screw with a pressure pad in line with the chain slot, and bolt holes lined up with the 4080 sections.</plates>
+        <chain_slot>a slot in the plate where the drive sprocket sits and the chain passes down to the axle sprocket, close to the self-aligning outboard bearing mount. The slot is narrow along the shaft and long along the chain (about 220 mm in the model), because both runs cross the plate; it weakens the plate.</chain_slot>
+        <gearbox_mount>the gearbox mounts by its output flange, whose face is normal to the shaft, so a vertical upstand on the plate carries it; the motor and gearbox sit on the plate.</gearbox_mount>
+        <assembly_order status="design" src="user, 2026-12-14">Close the chain with a connecting link at the wheel sprocket, the most accessible one: remove the wheel (3 or 4 nuts) and the chain guard (a few nylock bolts, fit new nylocks), retract the plate with the jack screws, fit the chain, close the link, then tension. The drive sprocket and shaft are removable so they can be assembled last. No idlers: they would sit under the chassis and collect dirt.</assembly_order>
+        <not_animated status="design" src="user, 2026-12-14">the shaft, sprocket and chain are not animated; the motor plate group, motor, battery box and electronics box may be.</not_animated>
+      </layout>
+      <axle_support status="design" src="user, 2026-12-14; orientation resolved in the model">axle assembly: tyre, rim, hub, axle shaft and sprocket. Two drop plates per axle side: the outer one on the outside face of the outer 4080 (carries a flange bearing unit, because the plate normal is along the axle and a pillow block cannot mount there), and an inner one further in, hung from the central 4080 (carries a pillow block, whose axis is parallel to its base). Fit and sizes are placeholders.</axle_support>
+      <open_points status="tbd" src="drive layout model 2026-12-14">The upper chain run passes the lower corner of the cross member: it clears by about 11 mm with the frame underside at z 230 and the drive sprocket 350 mm out, and clips it at lower heights or closer. A real hub, bearing and fastener layout is not modelled.</open_points>
       <battery_fit status="tbd">pack to be chosen to fit</battery_fit>
       <bench_testable status="design" src="user, 2026-12-13">A working motor assembly (plate, battery, motor and gearbox, controller) is built and tested on its own, separate from the rest of the chassis, and fitted as a unit. The interface to the chassis is therefore only: the plate bolts (slotted for tension), the chain, and whatever leaves the plate electrically.</bench_testable>
       <plate_interface status="tbd">electrical connections that leave the plate (CAN or control signal, e-stop, charge port, any chassis ground) and their connectors: not yet defined; the motor power and battery leads stay on the plate. The motor negative goes to the chassis and the motor side is isolated from the instrument side (see the grounds design), so the isolation boundary sits at this plate's signal connector.</plate_interface>

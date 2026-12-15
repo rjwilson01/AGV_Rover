@@ -40,6 +40,6 @@ m.parseString(gen_mjcf.main()); m.parseString(gen_mjcf.main(5, True)); print("mj
 # paths: binary mirror of the clone folder
 import os, agv_paths
 os.environ["AGV_LOCAL_HEAD"] = os.path.join(os.sep, "tmp", "lh"); os.environ["AGV_BIN_HEAD"] = os.path.join(os.sep, "tmp", "bh")
-assert agv_paths.mirror_dir(os.path.join(os.sep, "tmp", "lh", "GitProjects", "FC Macros", "AGV_Rover", "Subdesigns", "x")) == \
-    os.path.join(os.sep, "tmp", "bh", "GitProjects", "FC Macros", "AGV_Rover", "Subdesigns", "x")
+assert agv_paths.mirror_dir(os.path.join(os.sep, "tmp", "lh", "GitProjects",  "AGV_Rover", "Subdesigns", "x")) == \
+    os.path.join(os.sep, "tmp", "bh", "GitProjects",  "AGV_Rover", "Subdesigns", "x")
 print("paths ok")

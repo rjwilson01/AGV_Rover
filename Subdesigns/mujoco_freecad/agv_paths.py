@@ -1,8 +1,8 @@
 """Where things live.  Text and code are in the git clone; binaries (.FCStd) go to the OneDrive mirror
 of the same folder, so they are viewable and backed up but not in git.
 
-  clone:   <LOCAL_HEAD>\\GitProjects\\FC Macros\\AGV_Rover\\Subdesigns\\mujoco_freecad
-  mirror:  <BIN_HEAD>\\GitProjects\\FC Macros\\AGV_Rover\\Subdesigns\\mujoco_freecad
+  clone:   <LOCAL_HEAD>\\GitProjects\\AGV_Rover\\Subdesigns\\mujoco_freecad
+  mirror:  <BIN_HEAD>\\GitProjects\\AGV_Rover\\Subdesigns\\mujoco_freecad
 
 Nothing is hard-coded to the clone's location: the folder of this file is found at run time and its path
 below LOCAL_HEAD is reused below BIN_HEAD.  Moving the clone up one level just works as long as it stays

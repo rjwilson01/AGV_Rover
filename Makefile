@@ -136,3 +136,27 @@ train: $(PARTS_STAMP)
 bom:
 	"$(FREECADCMD)" "$(BOM_SCRIPT)"
 	$(PYTHON) $(MJDIR)/bom.py
+
+.PHONY: patch
+
+.PHONY: patch
+
+patch:
+	@pwsh -NoProfile -Command '\
+		New-Item -ItemType Directory -Force -Path "patches/applied" | Out-Null; \
+		$$files = Get-ChildItem -Path "patches" -File -ErrorAction SilentlyContinue; \
+		if (-not $$files) { Write-Host "No patches found in patches/"; exit 0 } \
+		foreach ($$f in $$files) { \
+			Write-Host "Checking $$($$f.Name)..."; \
+			$$out = (git am --quiet "$$($$f.FullName)" 2>&1) | Out-String; \
+			if ($$LASTEXITCODE -eq 0 -and [string]::IsNullOrWhiteSpace($$out)) { \
+				Move-Item -Path "$$($$f.FullName)" -Destination "patches/applied/" -Force; \
+				Write-Host "Applied and moved $$($$f.Name)"; \
+			} else { \
+				Write-Error "Stopped on $$($$f.Name) (exit $$LASTEXITCODE):`n$$out"; \
+				exit 1; \
+			} \
+		}'
+abandon_csv:
+	git checkout HEAD -- sim_test_log.csv
+	git restore sim_test_log.csv

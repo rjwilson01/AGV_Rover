@@ -15,6 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="override one config value (TOML syntax); beats every test file. Repeatable.",
     )
     parser.add_argument("--plotjuggler", action="store_true", help="launch PlotJuggler (off by default)")
+    parser.add_argument("--freecad", action="store_true", help="animate the FreeCAD train from the simulation (starts FreeCAD; needs make parts first)")
     parser.add_argument("--selfcheck", action="store_true", help="measure the sign conventions with short open-loop moves, then exit")
     parser.add_argument("--view", action="store_true",
                         help="MANUAL review: show the model (preset + the first --tests group) with physics running and every actuator "

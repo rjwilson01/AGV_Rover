@@ -65,7 +65,7 @@ SHOW_KEYS = {290: "main", 291: "forces", 292: "config", 293: "params", 294: "all
 
 
 def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionless: bool = False, session=None,
-               plotjuggler: bool = False) -> int:
+               plotjuggler: bool = False, fc=None) -> int:
     """Open the model with physics running, the REAL controller in the loop on manual inputs, and a pop-out Tk window
     with a switch per algorithm, the set-points, and live commanded-vs-measured values. Nothing is logged.
 
@@ -113,6 +113,8 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
         model = mujoco.MjModel.from_xml_string(xml)
         data = mujoco.MjData(model)
         mujoco.mj_forward(model, data)
+        if fc is not None:
+            fc.bind(model, data, cfg.num_trailers)
         sb = Sandbox(cfg, model, data)
         if prev_ctl is not None:
             sb.ctl.copy_state_from(prev_ctl)
@@ -153,6 +155,8 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
                     mujoco.mj_forward(model, data)
                 else:
                     mujoco.mj_step(model, data)
+                    if fc is not None:
+                        fc.send(data)
                     if app["tm"] is not None:
                         sb.record_sample(app["tm"])
                 if win is not None:
@@ -176,6 +180,8 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
                 time.sleep(max(0.0, model.opt.timestep - (time.time() - t0)))
         if not reload_requested:
             set_recording(False)
+            if fc is not None:
+                fc.close()
             return 0
         prev_ctl = ctl
         print("[view] reloading the model with the current settings ...")

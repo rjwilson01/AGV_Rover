@@ -1,0 +1,98 @@
+"""Runs the FreeCAD macros end to end against a fake FreeCAD/Part (no FreeCAD needed), to catch Python errors and check the
+files, links and properties they would make.  Real FreeCAD behaviour (App::Link resolution, saving) is NOT tested here.
+python test_macros.py"""
+import os, sys, tempfile, types
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+
+class Vec:
+    def __init__(s, x=0, y=0, z=0): s.x, s.y, s.z = x, y, z
+    def __add__(s, o): return Vec(s.x + o.x, s.y + o.y, s.z + o.z)
+    def __sub__(s, o): return Vec(s.x - o.x, s.y - o.y, s.z - o.z)
+    def __neg__(s): return Vec(-s.x, -s.y, -s.z)
+    def __mul__(s, k): return Vec(s.x * k, s.y * k, s.z * k)
+
+
+class Rot:
+    def __init__(s, *a): s.a = a
+
+
+class Plc:
+    def __init__(s, v=None, r=None):
+        if isinstance(v, Plc): v, r = v.Base, v.Rotation
+        s.Base, s.Rotation = v or Vec(), r or Rot()
+    def multiply(s, o): return s
+    def inverse(s): return s
+
+
+class Shape:
+    def translate(s, v): return s
+    def cut(s, o): return s
+    def fuse(s, o): return s
+    def common(s, o): return s
+    def extrude(s, v): return s
+
+
+class Obj:
+    def __init__(s, doc, tid, name):
+        s.__dict__.update(Document=doc, TypeId=tid, Name=name, Label=name, PropertiesList=[], Placement=Plc(), Group=[], Shape=None)
+    def addProperty(s, t, n, g=""):
+        s.PropertiesList.append(n); setattr(s, n, None); return s
+    def addObject(s, o): s.Group.append(o)
+    def setLink(s, t): s.LinkedObject = t
+
+
+class Doc:
+    def __init__(s, name): s.Name, s.Objects, s.FileName = name, [], ""
+    def addObject(s, tid, name):
+        o = Obj(s, tid, name); s.Objects.append(o); return o
+    def getObject(s, name): return next((o for o in s.Objects if o.Name == name), None)
+    def removeObject(s, name): s.Objects = [o for o in s.Objects if o.Name != name]
+    def recompute(s): pass
+    def saveAs(s, path):
+        s.FileName = path; open(path, "w").write(s.Name); App.saved[path] = s
+
+
+App = types.ModuleType("FreeCAD")
+App.saved, App._docs = {}, {}
+App.Vector, App.Placement, App.Rotation = Vec, Plc, Rot
+App.Console = types.SimpleNamespace(PrintMessage=lambda m: None, PrintWarning=lambda m: None)
+def _new(n): d = Doc(n); App._docs[n] = d; return d
+App.newDocument = _new
+App.listDocuments = lambda: dict(App._docs)
+App.closeDocument = lambda n: App._docs.pop(n)
+App.openDocument = lambda p: next(d for d in App.saved.values() if d.FileName == p)
+Part = types.ModuleType("Part")
+for f in ("makeBox", "makeCylinder", "makeSphere", "makePolygon"):
+    setattr(Part, f, lambda *a, **k: Shape())
+Part.Face = lambda w: Shape()
+sys.modules.update(FreeCAD=App, Part=Part)
+
+tmp = tempfile.mkdtemp()
+os.environ["AGV_LOCAL_HEAD"] = os.path.dirname(os.path.dirname(HERE))
+os.environ["AGV_BIN_HEAD"] = tmp
+import train_spec as S
+
+
+def run(name):
+    g = {"__file__": os.path.join(HERE, name), "__name__": "__main__"}
+    exec(compile(open(os.path.join(HERE, name), encoding="utf-8").read(), name, "exec"), g)
+
+
+run("freecad_build_parts.fcmacro")
+files = sorted(os.listdir(os.path.join(tmp, os.path.relpath(HERE, os.environ["AGV_LOCAL_HEAD"]), "parts")))
+assert len([f for f in files if f.startswith("P") and f.endswith(".FCStd")]) == len(S.PARTS), files
+assert len([f for f in files if f.startswith("SA") and f.endswith(".FCStd")]) == len(S.ASSEMBLIES), files
+assert "README.md" in files
+sa6 = next(d for d in App.saved.values() if d.Name == "SA6")
+links = [o for o in sa6.Objects if o.TypeId == "App::Link"]
+assert len(links) == 5 and sorted(o.SAId for o in links) == ["SA2", "SA2", "SA4", "SA5", "SA5"]
+run("freecad_build_train.fcmacro")
+tr = next(d for d in App.saved.values() if d.Name == "train%d" % S.N_CHASSIS)
+tl = [o for o in tr.Objects if o.TypeId == "App::Link"]
+assert len(tl) == 5 * S.N_CHASSIS and all(o.MjBody and o.SAId for o in tl)
+run("freecad_build_train.fcmacro")      # rerun updates in place
+print("macros ok:", len(files), "files,", len(tl), "train links")

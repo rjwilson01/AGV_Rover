@@ -7,6 +7,7 @@ import train_spec as S
 import masses
 
 M = 1e-3
+COLLIDE = {"P4", "P11", "P12", "P6"}      # rails, cross member and tyre touch the floor
 
 
 def fmt(v):
@@ -25,8 +26,8 @@ def geom_for(p, bpos, collide):
         attrs.update(contype="0", conaffinity="0")
     if k == "box":
         attrs.update(type="box", pos=fmt(c), size=fmt([s / 2 for s in p["size"]]))
-    elif k in ("cyl", "tube"):
-        d = p["dia"] if k == "cyl" else p["od"]
+    elif k in ("cyl", "tube", "rim"):
+        d = p["od"] if k == "tube" else p["dia"]
         h = p["length"] / 2
         ax = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[p["axis"]]
         a = [c[i] - ax[i] * h for i in range(3)]
@@ -35,7 +36,7 @@ def geom_for(p, bpos, collide):
     elif k == "sphere":
         attrs.update(type="sphere", pos=fmt(c), size=f"{p['dia'] / 2 * M:.6g}")
     else:
-        return None   # cups: drawing only
+        return None   # cups and the chain: drawing only
     return attrs
 
 
@@ -73,7 +74,7 @@ def main(n=S.N_CHASSIS, gravity=False):
         elif j == "wheel":
             ET.SubElement(e, "joint", name=f"{name}_spin", type="hinge", axis="0 1 0", damping=f"{S.WHEEL_DAMPING:g}", armature=f"{S.WHEEL_ARMATURE:g}")
         for p in by_body.get(name, []):
-            collide = gravity and (p["name"].endswith("_p4") or p["name"].endswith("_p6"))
+            collide = gravity and S.part_id(p) in COLLIDE
             g = geom_for(p, b["pos"], collide)
             if g:
                 ET.SubElement(e, "geom", **g)

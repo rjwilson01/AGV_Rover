@@ -8,6 +8,10 @@ import bom
 import train_spec as S
 
 
+def _area(poly):
+    return abs(sum(x1 * z2 - x2 * z1 for (x1, z1), (x2, z2) in zip(poly, poly[1:] + poly[:1]))) / 2
+
+
 def volume_mm3(p):
     k = p["kind"]
     if k == "box":
@@ -16,6 +20,11 @@ def volume_mm3(p):
         return math.pi * (p["dia"] / 2) ** 2 * p["length"]
     if k == "tube":
         return math.pi * ((p["od"] / 2) ** 2 - (p["id"] / 2) ** 2) * p["length"]
+    if k == "rim":      # barrel + web
+        d, t, w, bore = p["dia"], p["barrel_t"], p["web_t"], p["bore"]
+        return math.pi * ((d / 2) ** 2 - (d / 2 - t) ** 2) * p["length"] + math.pi * ((d / 2 - t) ** 2 - (bore / 2) ** 2) * w
+    if k == "prism":
+        return sum(_area(q) for q in p["polys"]) * (p["y1"] - p["y0"])
     if k == "sphere":
         return 4 / 3 * math.pi * (p["dia"] / 2) ** 3
     if k == "cup":   # half spherical shell
@@ -24,8 +33,7 @@ def volume_mm3(p):
 
 
 def part_id(p):
-    m = re.search(r"_p(\d+)", p["name"])
-    return "P" + m.group(1) if m else ""
+    return S.part_id(p)
 
 
 def part_mass_kg(p):
@@ -36,8 +44,8 @@ def part_mass_kg(p):
         return rule["kg"]
     if "density" in rule:
         return rule["density"] * volume_mm3(p) * 1e-9
-    if "kg_per_m" in rule:      # frame: the four rails of the drawn box footprint
-        return rule["kg_per_m"] * 2 * (S.CH_L + S.CH_W) / 1000.0
+    if "kg_per_m" in rule:      # 4080 section: per metre of its longest side
+        return rule["kg_per_m"] * max(p["size"]) / 1000.0
     return 0.0
 
 
@@ -47,9 +55,9 @@ def part_inertia_kgm2(p, m):
     if k == "box":
         a, b, c = (x * 1e-3 for x in p["size"])
         return np.diag([m / 12 * (b * b + c * c), m / 12 * (a * a + c * c), m / 12 * (a * a + b * b)])
-    if k in ("cyl", "tube"):
+    if k in ("cyl", "tube", "rim"):
         L = p["length"] * 1e-3
-        if k == "cyl":
+        if k in ("cyl", "rim"):
             r2 = (p["dia"] / 2e3) ** 2; axial = 0.5 * m * r2; trans = m / 12 * (3 * r2 + L * L)
         else:
             ro2, ri2 = (p["od"] / 2e3) ** 2, (p["id"] / 2e3) ** 2
@@ -59,7 +67,21 @@ def part_inertia_kgm2(p, m):
         return np.diag(I)
     if k == "sphere":
         return np.eye(3) * (0.4 * m * (p["dia"] / 2e3) ** 2)
+    if k == "prism":    # chain: inertia of its bounding box
+        xs = [x for q in p["polys"] for x, _ in q]; zs = [z for q in p["polys"] for _, z in q]
+        a, b, c = (max(xs) - min(xs)) * 1e-3, (p["y1"] - p["y0"]) * 1e-3, (max(zs) - min(zs)) * 1e-3
+        return np.diag([m / 12 * (b * b + c * c), m / 12 * (a * a + c * c), m / 12 * (a * a + b * b)])
     return np.zeros((3, 3))     # cup: treated as a point mass
+
+
+def centre_mm(p):
+    """Centre of mass of a part: its centre, except the chain (centroid of its polygons)."""
+    if p["kind"] != "prism":
+        return p["center"]
+    A = [_area(q) for q in p["polys"]]
+    cx = sum(a * sum(x for x, _ in q) / len(q) for a, q in zip(A, p["polys"])) / sum(A)
+    cz = sum(a * sum(z for _, z in q) / len(q) for a, q in zip(A, p["polys"])) / sum(A)
+    return (cx, p["center"][1], cz)
 
 
 def body_table(n=S.N_CHASSIS):
@@ -74,7 +96,7 @@ def body_table(n=S.N_CHASSIS):
             m = part_mass_kg(p)
             if m <= 0:
                 continue
-            ms.append(m); cs.append(np.array(p["center"]) * 1e-3 - bpos); Is.append(part_inertia_kgm2(p, m))
+            ms.append(m); cs.append(np.array(centre_mm(p)) * 1e-3 - bpos); Is.append(part_inertia_kgm2(p, m))
         M = sum(ms)
         com = sum(m * c for m, c in zip(ms, cs)) / M
         I = np.zeros((3, 3))

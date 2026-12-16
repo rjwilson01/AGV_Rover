@@ -32,11 +32,21 @@ docs/architecture.drawio docs/hitch_forces.drawio: make_diagram.py
 docs/design.html: design.xml make_design_html.py
 	$(PYTHON) make_design_html.py
 
-compile:  ## byte-compile every .py file to catch syntax errors
-	$(PYTHON) -m compileall -q .
+# compile and selfcheck only run when a .py file (or, for selfcheck, a config) is newer than their marker file.  make -B compile selfcheck forces them.
+PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
 
-selfcheck: ## run selfcheck.py
+compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
+
+.compile.stamp: $(PY_FILES)
+	$(PYTHON) -m compileall -q $(PY_FILES)
+	$(PYTHON) -c "open('.compile.stamp', 'w').close()"
+
+selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs changed)
+
+# own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it
+.selfcheck.stamp: $(PY_FILES) $(wildcard configs/*.toml)
 	$(PYTHON) selfcheck.py
+	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck  ## open the manual sandbox 
 	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ)

@@ -217,7 +217,14 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
     finished = False
     last_status = -1.0
-    with (mujoco.viewer.launch_passive(model, data) if show_viewer else nullcontext(_NullViewer())) as viewer:
+    paused = [False]
+
+    def on_key(code):                       # the viewer's own Pause button is disabled for scripted (passive) runs, so Space does it here
+        if code == 32:
+            paused[0] = not paused[0]
+            print("[Sim] PAUSED (Space to continue)" if paused[0] else "[Sim] running")
+
+    with (mujoco.viewer.launch_passive(model, data, key_callback=on_key) if show_viewer else nullcontext(_NullViewer())) as viewer:
         if show_viewer:
             viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
             viewer.cam.trackbodyid = lead_body_id
@@ -226,6 +233,12 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
             viewer.cam.elevation = cfg.camera_elevation_deg
 
         while viewer.is_running():
+            if paused[0]:                   # hold the whole loop: physics, controller, telemetry and the FreeCAD stream
+                if show_viewer:
+                    _set_status(viewer, status_label, "PAUSED - Space to continue")
+                    viewer.sync()
+                time.sleep(0.05)
+                continue
             if duration_s is not None and data.time >= duration_s:
                 finished = True
                 break

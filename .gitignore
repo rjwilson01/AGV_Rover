@@ -24,3 +24,4 @@ Subdesigns/mujoco_freecad/_binary
 *.lck
 *-backups/
 *.kicad_prl
+patches/

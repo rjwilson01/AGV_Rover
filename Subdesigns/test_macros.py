@@ -35,8 +35,10 @@ class Mat:
 
 class Shape:
     moved = None
+    c = None                                    # where this shape's geometry is centred (set by the mock Part constructors)
+    def __init__(s, c=None): s.c = c
     def translate(s, v): raise AssertionError("translate() only sets a location; the link would override it: use transformShape")
-    def transformShape(s, m): s.moved = m.t
+    def transformShape(s, m): raise AssertionError("transformShape() only sets a location too: build the part at the origin")
     def cut(s, o): return s
     def fuse(s, o): return s
     def common(s, o): return s
@@ -78,8 +80,11 @@ App.closeDocument = lambda n: App._docs.pop(n)
 App.setActiveDocument = lambda n: None
 App.openDocument = lambda p: next(d for d in App.saved.values() if d.FileName == p)
 Part = types.ModuleType("Part")
-for f in ("makeBox", "makeCylinder", "makeSphere", "makePolygon"):
-    setattr(Part, f, lambda *a, **k: Shape())
+def _v(x): return np.array([x.x, x.y, x.z])
+Part.makeBox = lambda sx, sy, sz, pos: Shape(_v(pos) + np.array([sx, sy, sz]) / 2)
+Part.makeCylinder = lambda r, h, pos, d: Shape(_v(pos) + _v(d) * h / 2)
+Part.makeSphere = lambda r, c: Shape(_v(c))
+Part.makePolygon = lambda pts: Shape()
 Part.Face = lambda w: Shape()
 sys.modules.update(FreeCAD=App, Part=Part)
 
@@ -99,10 +104,12 @@ files = sorted(os.listdir(os.path.join(tmp, os.path.relpath(HERE, os.environ["AG
 assert len([f for f in files if f.startswith("P") and f.endswith(".FCStd")]) == len(S.PARTS), files
 assert len([f for f in files if f.startswith("SA") and f.endswith(".FCStd")]) == len(S.ASSEMBLIES), files
 assert "README.md" in files
-for d in App.saved.values():                       # every part is moved to its own origin in its geometry
+for d in App.saved.values():                       # every part is built AT the origin: a link overrides the object's Placement
     if d.Name.startswith("P") and d.Name[1:].isdigit():
         sh = d.Objects[0].Shape
-        assert sh.moved is not None, d.Name
+        if sh.c is not None and d.Name != "P27":      # the chain is a prism (polygons), centred on its own datum
+            assert np.allclose(sh.c, 0), (d.Name, sh.c)
+            checked = globals().get('checked', 0) + 1
 sa6 = next(d for d in App.saved.values() if d.Name == "SA6")
 links = [o for o in sa6.Objects if o.TypeId == "App::Link"]
 assert len(links) == 5 and sorted(o.SAId for o in links) == ["SA2", "SA2", "SA4", "SA5", "SA5"]
@@ -111,4 +118,5 @@ tr = next(d for d in App.saved.values() if d.Name == "train%d" % int(os.environ.
 tl = [o for o in tr.Objects if o.TypeId == "App::Link"]
 assert len(tl) == 5 * int(os.environ.get("AGV_TRAIN_N") or S.N_CHASSIS) and all(o.MjBody and o.SAId for o in tl)
 run("freecad_build_train.fcmacro")      # rerun updates in place
+assert globals().get("checked", 0) >= 20, "centre check ran on too few parts"
 print("macros ok:", len(files), "files,", len(tl), "train links")

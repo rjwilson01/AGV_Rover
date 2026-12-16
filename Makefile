@@ -138,9 +138,6 @@ bom:
 	$(PYTHON) $(MJDIR)/bom.py
 
 .PHONY: patch
-
-.PHONY: patch
-
 patch:
 	@pwsh -NoProfile -Command '\
 		New-Item -ItemType Directory -Force -Path "patches/applied" | Out-Null; \
@@ -157,6 +154,10 @@ patch:
 				exit 1; \
 			} \
 		}'
+.PHONY: abandon_csv
 abandon_csv:
 	git checkout HEAD -- sim_test_log.csv
 	git restore sim_test_log.csv
+
+.PHONY: cycle
+cycle: abandon_csv patch git

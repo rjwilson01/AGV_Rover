@@ -41,6 +41,14 @@ def save(doc, fname):
     App.Console.PrintMessage("saved %s\n" % path)
 
 
+def show(o):
+    """Visible by default: a document saved headless (FreeCADCmd) has no view data, so say it in the document itself."""
+    try:
+        o.Visibility = True
+    except Exception:
+        pass
+
+
 def link(doc, parent, target, label, pos, turn, extra=None):
     ln = doc.addObject("App::Link", label)
     ln.Label = label
@@ -49,6 +57,7 @@ def link(doc, parent, target, label, pos, turn, extra=None):
     except Exception:
         ln.LinkedObject = target
     ln.Placement = App.Placement(V(*pos), App.Rotation(V(0, 0, 1), 180.0 if turn else 0.0))
+    show(ln)
     for k, v in (extra or {}).items():
         ln.addProperty("App::PropertyString", k, "BOM")
         setattr(ln, k, v)
@@ -66,6 +75,7 @@ for pid, nm, desc in train_spec.PARTS:
     o = doc.addObject("Part::Feature", pid)
     o.Label = pid
     o.Shape = sh
+    show(o)
     o.addProperty("App::PropertyString", "PartId", "BOM").PartId = pid
     o.addProperty("App::PropertyString", "Description", "BOM").Description = desc
     save(doc, "%s_%s" % (pid, nm))
@@ -78,6 +88,7 @@ for sid, nm, desc in train_spec.ASSEMBLIES:
     save_as(doc, "%s_%s" % (sid, nm))         # links to other files need the owner document saved first
     part = doc.addObject("App::Part", "%s_%s" % (sid, nm))
     part.Label = "%s_%s" % (sid, nm)
+    show(part)
     part.addProperty("App::PropertyString", "Description", "BOM").Description = desc
     for m in train_spec.sa_members(sid):
         link(doc, part, main_obj[m["id"]], m["label"], m["pos"], m["turn"],

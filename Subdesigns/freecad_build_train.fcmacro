@@ -56,6 +56,7 @@ def make_doc(path):
             o.setLink(target)
         except Exception:
             o.LinkedObject = target
+        o.Visibility = True
         o.Placement = App.Placement(V(*i["pos"]), App.Rotation(V(0, 0, 1), 180.0 if i["turn"] else 0.0))
         ensure(o, "App::PropertyBool", "Generated", "Mujoco", True)
         ensure(o, "App::PropertyString", "MjBody", "Mujoco", i["body"])
@@ -74,6 +75,16 @@ doc = make_doc(FCSTD)
 doc.saveAs(FCSTD)          # build pose is saved before any animation moves the parts
 App.setActiveDocument(doc.Name)      # opening the sub-assembly files made one of them active; the receiver needs the train
 App.Console.PrintMessage("saved %s\n" % FCSTD)
+for d in App.listDocuments().values():     # everything visible, in the files and in the open view
+    for o in d.Objects:
+        try:
+            o.Visibility = True
+        except Exception:
+            pass
+        try:
+            o.ViewObject.Visibility = True
+        except Exception:
+            pass
 try:
     import FreeCADGui
     FreeCADGui.SendMsgToActiveView("ViewFit")

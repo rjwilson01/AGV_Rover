@@ -44,11 +44,19 @@ else:
         sock.close()
         App._mj_rx = None
         App.Console.PrintMessage("MuJoCo sender said STOP, receiver closed\n")
-        if CLOSE_DOC_ON_STOP and doc is not None:
-            try:
-                App.closeDocument(doc.Name)      # closing it discards changes, so there is no save prompt
-            except Exception as e:
-                App.Console.PrintWarning("could not close document: %s\n" % e)
+        if CLOSE_DOC_ON_STOP:
+            # the train links to ~30 part and sub-assembly files that FreeCAD opened with it: close the train first, then the rest, all
+            # discarding changes (closing from a macro never asks), or quitting asks to save each one
+            for _ in range(4):
+                docs = list(App.listDocuments().values())
+                if not docs:
+                    break
+                docs.sort(key=lambda d: (not d.Name.startswith("train"), d.Name))
+                for d in docs:
+                    try:
+                        App.closeDocument(d.Name)
+                    except Exception as e:
+                        App.Console.PrintWarning("could not close %s: %s\n" % (d.Name, e))
         if QUIT_ON_STOP:
             QtCore.QCoreApplication.quit()
 

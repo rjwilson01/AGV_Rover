@@ -90,11 +90,13 @@ how_to_trace:
 
 git:
 	git add .
-	git commit
+	git diff --cached --quiet || git commit
 	git pull
-	git push origin main:refs/heads/main  
-	git push github main:refs/heads/main  
+	git push origin main:refs/heads/main
+	git push github main:refs/heads/main
 	git status
+
+	
 animate:
 MJMODEL := $(MJDIR)/mjmodel.xml
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe

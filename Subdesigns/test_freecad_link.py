@@ -22,20 +22,24 @@ for n in (1, 2, 3, 5):
     assert set(L.body_map(n).values()) == set(S.build(n)["bodies"]), n
 # no motion -> the body sits at its build pose
 R0, p0 = Rz(0.3), np.array([1.0, 2.0, 0.15])
-pos, q = L.freecad_pose(R0, p0, R0, p0, [0.5, 0.0, 0.27])
+pos, q, _ = L.freecad_pose(R0, p0, R0, p0, [0.5, 0.0, 0.27])
 assert np.allclose(pos, [0.5, 0.0, 0.27]) and np.allclose(quat_to_mat(q), np.eye(3))
 # the sim leads in +X, FreeCAD in -X: 1 m forward in the sim is 1 m along -X in FreeCAD
-pos, q = L.freecad_pose(np.eye(3), np.zeros(3), np.eye(3), np.array([1.0, 0, 0]), [0, 0, 0.27])
+pos, q, _ = L.freecad_pose(np.eye(3), np.zeros(3), np.eye(3), np.array([1.0, 0, 0]), [0, 0, 0.27])
 assert np.allclose(pos, [-1.0, 0, 0.27])
 # a left turn (yaw +90 about the sim's z, vehicle on the +x axis going +y) stays a left turn in FreeCAD: same sense of rotation about z
-pos, q = L.freecad_pose(np.eye(3), np.zeros(3), Rz(np.pi / 2), np.zeros(3), [0, 0, 0])
+pos, q, _ = L.freecad_pose(np.eye(3), np.zeros(3), Rz(np.pi / 2), np.zeros(3), [0, 0, 0])
 assert np.allclose(quat_to_mat(q), Rz(np.pi / 2))
-# a body that moved and turned: its FreeCAD pose is the sim displacement conjugated by Rz180 applied to the build pose
+# a chassis that turns on the spot turns about its own origin: the FreeCAD body does not swing about the world origin
+pos, q, Rf = L.freecad_pose(np.eye(3), np.array([5.0, 7.0, 0.1]), Rz(1.0), np.array([5.0, 7.0, 0.1]), [2.0, 0.0, 0.27])
+assert np.allclose(pos, [2.0, 0.0, 0.27]) and np.allclose(Rf, Rz(1.0))
+# moved and turned: origin moves by the sim displacement turned 180 about z, rotation is the sim's about z
 R, p = Rz(0.7), np.array([3.0, -1.0, 0.0])
-pos, q = L.freecad_pose(R0, p0, R, p, [0.5, 0.0, 0.27])
-Rd = R @ R0.T
-pd = p - Rd @ p0
-Z = np.diag([-1.0, -1, 1])
-assert np.allclose(quat_to_mat(q), Z @ Rd @ Z)
-assert np.allclose(pos, Z @ Rd @ Z @ [0.5, 0.0, 0.27] + Z @ pd)
+pos, q, Rf = L.freecad_pose(R0, p0, R, p, [0.5, 0.0, 0.27])
+assert np.allclose(pos, np.array([0.5, 0.0, 0.27]) + np.diag([-1.0, -1, 1]) @ (p - p0))
+assert np.allclose(quat_to_mat(q), Rf) and np.allclose(Rf, Rz(0.7 - 0.3))
+# a wheel stays on its chassis at FreeCAD's own offset, whatever the chassis does
+cpos, cRf = np.array([1.0, 2.0, 0.27]), Rz(np.pi / 2)
+w = L.attach(cpos, cRf, [0.0, 0.0, 0.27], [0.0, 0.335, 0.15])       # wheel 0.335 to the +y of the chassis, 0.12 lower
+assert np.allclose(w, cpos + cRf @ [0.0, 0.335, -0.12])
 print("freecad_link math ok")

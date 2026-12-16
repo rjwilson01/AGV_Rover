@@ -77,6 +77,8 @@ App.setActiveDocument(doc.Name)      # opening the sub-assembly files made one o
 App.Console.PrintMessage("saved %s\n" % FCSTD)
 for d in App.listDocuments().values():     # everything visible, in the files and in the open view
     for o in d.Objects:
+        if o.TypeId not in ("Part::Feature", "App::Link", "App::Part"):      # not the origins (axes and planes)
+            continue
         try:
             o.Visibility = True
         except Exception:

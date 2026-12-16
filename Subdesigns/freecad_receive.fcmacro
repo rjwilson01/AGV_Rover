@@ -10,6 +10,7 @@ PORT = int(os.environ.get("AGV_UDP_PORT") or 9871)
 CLOSE_DOC_ON_STOP = True     # close the drawing (unsaved changes are discarded) when the sender says STOP
 QUIT_ON_STOP = True          # and quit FreeCAD
 RATE_HZ = 30
+TRACK_BODY = os.environ.get("AGV_FC_TRACK", "c1")   # the camera follows this body like MuJoCo's tracking camera (empty string = camera stays put)
 MM = 1000.0
 
 old = getattr(App, "_mj_rx", None)
@@ -76,7 +77,25 @@ else:
                 App.Console.PrintWarning("could not close %s: %s\n" % (old_doc.Name, e))
         map_objects()
         state["unknown"].clear()
+        state["track"] = None
         App.Console.PrintMessage("loaded train%d, %d bodies mapped\n" % (n, len(objs)))
+
+    def follow(q):
+        """Move the camera by the tracked body's movement since the last packet: the view keeps its angle and zoom, like MuJoCo's tracking camera."""
+        pos = (q[0] * MM, q[1] * MM, q[2] * MM)
+        last = state.get("track")
+        state["track"] = pos
+        if last is None:
+            return
+        try:
+            import FreeCADGui
+            cam = FreeCADGui.ActiveDocument.ActiveView.getCameraNode()      # the Coin3D camera (pivy is shipped with FreeCAD)
+            c = cam.position.getValue()
+            cam.position.setValue(c[0] + pos[0] - last[0], c[1] + pos[1] - last[1], c[2] + pos[2] - last[2])
+        except Exception as e:
+            if not state.get("track_warned"):
+                state["track_warned"] = True
+                App.Console.PrintWarning("camera tracking unavailable: %s (set AGV_FC_TRACK= to turn it off)\n" % e)
 
     def poll():
         pkt = None
@@ -108,6 +127,8 @@ else:
             tb = App.Placement(App.Vector(q[0] * MM, q[1] * MM, q[2] * MM), App.Rotation(q[4], q[5], q[6], q[3]))
             for (o, p0, b0) in objs[name]:
                 o.Placement = tb.multiply(b0.inverse()).multiply(p0)
+        if TRACK_BODY and TRACK_BODY in msg.get("b", {}):
+            follow(msg["b"][TRACK_BODY])
         state["n"] = msg.get("n", state["n"])
 
     timer = QtCore.QTimer()

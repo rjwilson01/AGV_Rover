@@ -50,3 +50,8 @@ Findings from the placeholder dimensions (run the test to see current values):
 - The EG34-G20 mounts by its output flange, so the model has a vertical upstand (P16) on the plate. Its 4 flange bolts are not drawn.
 - The gearbox output shaft is only 40 mm, so P18 is a longer shaft reaching through the outboard bearing. A coupled extension or custom shaft is needed.
 - Not modelled: gearbox and motor shaft detail, T-nuts, chain tensioning travel limits, fasteners, bearing bores in the drop plates.
+
+## FreeCAD and MuJoCo stay in sync
+FreeCAD holds everything (every part, in sub-assembly files); MuJoCo holds only the articulated bodies. One MuJoCo body is one rigid sub-assembly instance (or several fixed together): `c1` is the SA4 chassis plus its two SA5 motor mounts, `c1lw` / `c1rw` are the SA2 axle assemblies. `train_spec.build()["instances"]` lists the FreeCAD links (`L_c1`, `L_c1lm`, `L_c1rm`, `L_c1lw`, `L_c1rw`) and the body each follows. `test_spec.py` checks both ways: every body has a link and every link names a body, and the parts of each body are exactly the parts of its linked sub-assemblies. The MuJoCo model carries masses from the BOM and only the frame, tyre and rim as geoms.
+
+Running the animation: `make animate` builds the part files if stale, regenerates `mjmodel.xml`, then starts FreeCAD (builds the train from links, starts the receiver) and the sender. `make parts` and `make train` run FreeCAD on its own.

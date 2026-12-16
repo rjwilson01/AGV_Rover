@@ -324,6 +324,12 @@ def sa_part_ids(sid):
     return [part_id(p) for p in expand(sid, "c1", "c1")]
 
 
+def sa_part_ids_local(sid, own_body=False):
+    """Part ids of one linked sub-assembly instance as the MuJoCo body sees them: for a sub-assembly that is not its own body
+    (SA4, SA5) this leaves out the contained sub-assemblies that are their own body (the SA2 axle assemblies)."""
+    return [part_id(p) for p in expand(sid, "x", "x" if own_body else "b") if own_body or p["body"] == "b"]
+
+
 def part_instance(pid):
     """One instance of a part (the first one that is not turned) in the flat powered chassis: the part's own shape."""
     cand = [p for p in expand("SA6", "c1", "c1") if part_id(p) == pid]

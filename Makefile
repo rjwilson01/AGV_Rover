@@ -45,7 +45,8 @@ clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 
 git:
 	git pull
-	git push
+	git push origin main:refs/heads/main  
+	git push github main:refs/heads/main  
 	git status
 animate:
 MJDIR := Subdesigns

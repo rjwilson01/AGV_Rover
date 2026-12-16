@@ -28,8 +28,15 @@ class Plc:
     def inverse(s): return s
 
 
+class Mat:
+    def __init__(s): s.t = Vec()
+    def move(s, v): s.t = s.t + v
+
+
 class Shape:
-    def translate(s, v): return s
+    moved = None
+    def translate(s, v): raise AssertionError("translate() only sets a location; the link would override it: use transformShape")
+    def transformShape(s, m): s.moved = m.t
     def cut(s, o): return s
     def fuse(s, o): return s
     def common(s, o): return s
@@ -62,7 +69,7 @@ class Doc:
 
 App = types.ModuleType("FreeCAD")
 App.saved, App._docs = {}, {}
-App.Vector, App.Placement, App.Rotation = Vec, Plc, Rot
+App.Vector, App.Placement, App.Rotation, App.Matrix = Vec, Plc, Rot, Mat
 App.Console = types.SimpleNamespace(PrintMessage=lambda m: None, PrintWarning=lambda m: None)
 def _new(n): d = Doc(n); App._docs[n] = d; return d
 App.newDocument = _new
@@ -92,6 +99,10 @@ files = sorted(os.listdir(os.path.join(tmp, os.path.relpath(HERE, os.environ["AG
 assert len([f for f in files if f.startswith("P") and f.endswith(".FCStd")]) == len(S.PARTS), files
 assert len([f for f in files if f.startswith("SA") and f.endswith(".FCStd")]) == len(S.ASSEMBLIES), files
 assert "README.md" in files
+for d in App.saved.values():                       # every part is moved to its own origin in its geometry
+    if d.Name.startswith("P") and d.Name[1:].isdigit():
+        sh = d.Objects[0].Shape
+        assert sh.moved is not None, d.Name
 sa6 = next(d for d in App.saved.values() if d.Name == "SA6")
 links = [o for o in sa6.Objects if o.TypeId == "App::Link"]
 assert len(links) == 5 and sorted(o.SAId for o in links) == ["SA2", "SA2", "SA4", "SA5", "SA5"]

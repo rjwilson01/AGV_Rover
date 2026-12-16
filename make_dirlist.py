@@ -3,7 +3,7 @@
 Columns: path, in_git, created_by_python, makefile, internal_to_tool
   in_git             yes / no ("yes" for a folder that holds tracked files); from `git ls-files`
   created_by_python  the script that writes the file (blank if none)
-  makefile           /C created or /U updated, then the make targets that do it, comma separated
+  makefile           /C created or /U updated, then the make targets that do it, semicolon separated
                      (/U if the file is tracked in git, /C if it is not)
   internal_to_tool   the tool that owns the file or folder (git, python, uv)
 The rules below are maintained by hand: add a line when a script or target starts writing a new file.
@@ -18,7 +18,7 @@ PY = {  # glob -> script that writes it
     "docs/design.html": "make_design_html.py", "Subdesigns/BOM.csv": "bom.py", "Subdesigns/BOM.md": "bom.py",
     "BOM.csv": "bom.py (stale copy: bom.py used to write to the current folder)", "BOM.md": "bom.py (stale copy: as BOM.csv)",
     "Subdesigns/PARTS.md": "train_spec.py --parts", "Subdesigns/mjmodel.xml": "gen_mjcf.py", "mjmodel.xml": "viewmodel.py (dump_xml)",
-    "sim_log.csv": "telemetry.py", "sim_log_*.csv": "telemetry.py", "sim_test_log.csv": "selfcheck.py", "plotjuggler.log": "pj_launcher.py",
+    "sim_log.csv": "telemetry.py", "sim_log_*.csv": "telemetry.py", "sim_test_log.csv": "selfcheck.py", "plotjuggler.log": "pj_launcher.py", "pj_auto_layout.pj4.xml": "pj_launcher.py (build_plotjuggler_layout)",
     "configs/test/*.toml": "configsession.py (when saved from the --view window)",
     "*/__pycache__/*": "python", "__pycache__/*": "python",
 }
@@ -48,7 +48,7 @@ def main():
         pl = p.lower()
         in_git = pl in tracked or any(t.startswith(pl + "/") for t in tracked)
         mk = first(list(MAKE.items()), p)
-        mk_txt = f"{'/U' if in_git else '/C'} {mk}" if mk else ""
+        mk_txt = f"{'/U' if in_git else '/C'} {mk.replace(',', ';')}" if mk else ""
         tool = first(TOOL, p)
         rows.append([p, "yes" if in_git else "no", first(list(PY.items()), p), mk_txt, tool])
     with open(OUT, "w", encoding="utf-8", newline="") as f:

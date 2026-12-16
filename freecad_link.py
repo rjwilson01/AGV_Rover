@@ -6,8 +6,9 @@
 FreeCAD holds every part; the simulation only supplies the motion of its articulated bodies:
     sim trailer_<i>   ->  FreeCAD body c<i>          (the chassis SA4 and the motor mounts SA5 fixed to it)
     sim t<i>_l / _r   ->  FreeCAD body c<i>lw / c<i>rw   (the axle assemblies SA2)
-The two models are the same machine but their hitch geometry is not identical (the simulation has sliding drawbars), so only the MOTION of
-each body is sent: its displacement since the run started, expressed in FreeCAD's frame, applied to that body's build pose. FreeCAD's frame is the
+The two models are the same machine but their geometry is not identical (sliding drawbars, different wheel offsets), so only the MOTION is sent: a
+chassis turns about its own origin by the simulation's rotation and moves by its displacement, expressed in FreeCAD's frame; a wheel is attached to its chassis at
+FreeCAD's own offset and takes the simulation's rotation (so it spins). FreeCAD's frame is the
 simulation's turned 180 degrees about Z (the FreeCAD train leads in -X, the simulation in +X; left is -Y there and +Y here).
 A different number of chassis in the next test segment makes the receiver load the matching train (train<N>.FCStd), built on the fly.
 
@@ -59,13 +60,17 @@ def mat_to_quat(R):
 
 def freecad_pose(R0, p0, R, p, body_pos_m):
     """Pose of a FreeCAD body now, from the simulation body's start pose (R0, p0) and current pose (R, p), world frame, metres.
-    displacement D = T * T0^-1, turned into FreeCAD's frame (conjugated by Rz180), applied to the body's build position."""
+    The body turns about ITS OWN origin by the simulation's rotation (turned into FreeCAD's frame, conjugated by Rz180) and its origin moves by
+    the simulation's displacement (turned 180 degrees about Z); the two layouts need not coincide, so nothing is rotated about the world origin."""
     Rd = R @ R0.T
-    pd = p - Rd @ p0
     Rf = RZ180 @ Rd @ RZ180
-    pf = RZ180 @ pd
-    pos = Rf @ np.asarray(body_pos_m) + pf
-    return pos, mat_to_quat(Rf)
+    pos = np.asarray(body_pos_m) + RZ180 @ (p - p0)
+    return pos, mat_to_quat(Rf), Rf
+
+
+def attach(parent_pos, parent_Rf, parent_build_m, child_build_m):
+    """A body that is part of another (a wheel on its chassis): where it sits is the parent's pose applied to its offset in FreeCAD's own layout."""
+    return parent_pos + parent_Rf @ (np.asarray(child_build_m) - np.asarray(parent_build_m))
 
 
 class FreeCadLink:
@@ -94,8 +99,9 @@ class FreeCadLink:
             if bid < 0 or fc_name not in build:
                 print(f"[FreeCAD] no body {sim_name} in the simulation for {fc_name}: not animated")
                 continue
+            parent = fc_name[:-2] if fc_name.endswith("w") else None          # c1lw sits on c1
             self.bodies.append((bid, fc_name, np.array(build[fc_name]["pos"]) * 1e-3,
-                                data.xmat[bid].reshape(3, 3).copy(), data.xpos[bid].copy()))
+                                data.xmat[bid].reshape(3, 3).copy(), data.xpos[bid].copy(), parent))
         self.t_next = 0.0
         if self.n is None and self.launch:
             self._start(n_trailers)
@@ -121,9 +127,13 @@ class FreeCadLink:
         if data.time < self.t_next or not self.bodies:
             return
         self.t_next = data.time + self.period
-        b = {}
-        for bid, name, pos0, R0, p0 in self.bodies:
-            pos, q = freecad_pose(R0, p0, data.xmat[bid].reshape(3, 3), data.xpos[bid], pos0)
+        poses, b = {}, {}
+        for bid, name, pos0, R0, p0, parent in self.bodies:          # chassis first (they come first in body_map), then the wheels on them
+            pos, q, Rf = freecad_pose(R0, p0, data.xmat[bid].reshape(3, 3), data.xpos[bid], pos0)
+            if parent in poses:
+                ppos, pRf, ppos0 = poses[parent]
+                pos = attach(ppos, pRf, ppos0, pos0)
+            poses[name] = (pos, Rf, pos0)
             b[name] = [float(pos[0]), float(pos[1]), float(pos[2]), *map(float, q)]
         self.seq += 1
         self.sock.sendto(json.dumps({"v": 1, "t": float(data.time), "n": self.seq, "b": b}).encode(), self.addr)

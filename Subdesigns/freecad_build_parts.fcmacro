@@ -69,12 +69,11 @@ def link(doc, parent, target, label, pos, turn, extra=None):
 # ---- single parts, each at its own origin (its centre) ----
 for pid, nm, desc in train_spec.PARTS:
     p = train_spec.part_instance(pid)
-    sh = make_shape(p)
-    # Move the GEOMETRY to the origin.  sh.translate() only sets the shape's location, which Part::Feature turns into the object's Placement, and
-    # an App::Link overrides that Placement with its own: the part would then sit twice its offset away (the exploded look).
-    mv = App.Matrix()
-    mv.move(-V(*p["center"]))
-    sh.transformShape(mv)
+    # Build the part AT the origin: shift the spec's numbers, not the finished shape.  Shape.translate() and transformShape() only change the
+    # shape's location, which Part::Feature turns into the object's Placement, and an App::Link overrides that Placement with its own (the part
+    # would sit twice its offset away).  The geometry itself must be at the origin.
+    p0 = train_spec.place([p], (-p["center"][0], -p["center"][1], -p["center"][2]))[0]
+    sh = make_shape(p0)
     doc = App.newDocument(pid)
     o = doc.addObject("Part::Feature", pid)
     o.Label = pid

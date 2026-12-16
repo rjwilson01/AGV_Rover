@@ -92,24 +92,24 @@ PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
 
 .PHONY: animate parts train bom
 
+# Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
+# they upset git and OneDrive).  Only asked for when a goal needs it.
+ifneq ($(filter parts train bom animate,$(MAKECMDGOALS)),)
+BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
+endif
+PARTS_STAMP := $(BINDIR)/parts/README.md
+PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
 	$(PYTHON) $(MJDIR)/gen_mjcf.py -o $(MJMODEL)
 
 # the sender sends STOP when it ends (window closed or Ctrl-C), which closes FreeCAD
-animate: $(MJMODEL)
+animate: $(MJMODEL) $(PARTS_STAMP)   ## MuJoCo to FreeCAD animation (builds the part files first if stale)
 	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)" \
 		-FreeCadPath "$(FREECAD)" \
 		-AnimateScript "$(ANIMATE_SCRIPT)" \
 		-SenderScript "$(SENDER_SCRIPT)"
 
-# Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
-# they upset git and OneDrive).  Only asked for when a goal needs it.
-ifneq ($(filter parts train bom,$(MAKECMDGOALS)),)
-BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
-endif
-PARTS_STAMP := $(BINDIR)/parts/README.md
-PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
 TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 
 # all part and sub-assembly .FCStd files are rebuilt together; the README is written last and is the marker.

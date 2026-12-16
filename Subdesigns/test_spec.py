@@ -77,6 +77,20 @@ n = S.chain_length_links()
 assert 60 < n < 110, n
 # rods go from the ball and cup to the chassis rails
 assert S.ROD_L > 0 and S.BALL_OFF > S.CUP_T
+# MuJoCo and FreeCAD are in sync: every body is one rigid sub-assembly instance (or several fixed to it), every FreeCAD link
+# names an existing body, and the parts of a body are exactly the parts of its linked sub-assemblies
+inst = sp["instances"]
+assert {i["body"] for i in inst} == set(sp["bodies"]), "every MuJoCo body has a FreeCAD link and vice versa"
+assert len({i["name"] for i in inst}) == len(inst)
+for b in sp["bodies"]:
+    from_links = sorted(x for i in inst if i["body"] == b for x in S.sa_part_ids_local(i["sid"], own_body=(i["sid"] in S.OWN_BODY)))
+    from_parts = sorted(S.part_id(p) for p in sp["parts"] if p["body"] == b)
+    assert from_links == from_parts, (b, from_links, from_parts)
+import xml.etree.ElementTree as ET
+mj = ET.fromstring(gen_mjcf.main())
+mj_bodies = {e.get("name") for e in mj.iter("body")}
+assert mj_bodies == set(sp["bodies"]), (mj_bodies ^ set(sp["bodies"]))
+assert len(list(mj.iter("geom"))) < 10 * S.N_CHASSIS, "MuJoCo carries only the few geoms needed, FreeCAD has the parts"
 # mass, bom
 t = masses.body_table()
 assert all(v["mass"] > 0 for v in t.values())

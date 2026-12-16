@@ -64,6 +64,7 @@ def _new(n): d = Doc(n); App._docs[n] = d; return d
 App.newDocument = _new
 App.listDocuments = lambda: dict(App._docs)
 App.closeDocument = lambda n: App._docs.pop(n)
+App.setActiveDocument = lambda n: None
 App.openDocument = lambda p: next(d for d in App.saved.values() if d.FileName == p)
 Part = types.ModuleType("Part")
 for f in ("makeBox", "makeCylinder", "makeSphere", "makePolygon"):

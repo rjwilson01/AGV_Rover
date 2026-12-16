@@ -71,6 +71,7 @@ def make_doc(path):
 FCSTD = agv_paths.binary_path("train%d.FCStd" % N_CHASSIS, SPEC_DIR)
 doc = make_doc(FCSTD)
 doc.saveAs(FCSTD)          # build pose is saved before any animation moves the parts
+App.setActiveDocument(doc.Name)      # opening the sub-assembly files made one of them active; the receiver needs the train
 App.Console.PrintMessage("saved %s\n" % FCSTD)
 try:
     import FreeCADGui

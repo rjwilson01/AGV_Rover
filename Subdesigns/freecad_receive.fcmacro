@@ -19,7 +19,9 @@ if old is not None:
     App._mj_rx = None
     App.Console.PrintMessage("MuJoCo receiver stopped\n")
 else:
-    doc = App.ActiveDocument
+    doc = App.ActiveDocument      # the train; if a sub-assembly file is active instead, use the document that holds the tagged links
+    if doc is None or not any(hasattr(o, "MjBody") for o in doc.Objects):
+        doc = next((d for d in App.listDocuments().values() if any(hasattr(o, "MjBody") for o in d.Objects)), doc)
     objs = {}     # body -> list of (object, build placement)
     for o in doc.Objects:
         if hasattr(o, "MjBody") and hasattr(o, "MjBodyPlacement0"):

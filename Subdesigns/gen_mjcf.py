@@ -7,7 +7,10 @@ import train_spec as S
 import masses
 
 M = 1e-3
+# FreeCAD holds every part; MuJoCo only needs the articulated bodies (one per rigid sub-assembly instance, see train_spec.build()
+# "instances") with their mass from the BOM.  The few geoms kept are just enough to see and collide: the frame and the tyre.
 COLLIDE = {"P4", "P11", "P12", "P6"}      # rails, cross member and tyre touch the floor
+GEOMS = COLLIDE | {"P5"}                  # plus the rim, so the wheel's spin shows in the viewer
 
 
 def fmt(v):
@@ -75,7 +78,7 @@ def main(n=S.N_CHASSIS, gravity=False):
             ET.SubElement(e, "joint", name=f"{name}_spin", type="hinge", axis="0 1 0", damping=f"{S.WHEEL_DAMPING:g}", armature=f"{S.WHEEL_ARMATURE:g}")
         for p in by_body.get(name, []):
             collide = gravity and S.part_id(p) in COLLIDE
-            g = geom_for(p, b["pos"], collide)
+            g = geom_for(p, b["pos"], collide) if S.part_id(p) in GEOMS else None
             if g:
                 ET.SubElement(e, "geom", **g)
         for ch in kids.get(name, []):

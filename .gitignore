@@ -24,3 +24,5 @@ OneDrive.lnk
 *-backups/
 *.kicad_prl
 patches/
+trace_calls/
+dirlist.csv

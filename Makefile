@@ -64,6 +64,9 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD)
 
+.PHONY: cycle
+cycle: abandon_csv patch git
+
 run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD)
 
@@ -159,5 +162,3 @@ abandon_csv:
 	git checkout HEAD -- sim_test_log.csv
 	git restore sim_test_log.csv
 
-.PHONY: cycle
-cycle: abandon_csv patch git

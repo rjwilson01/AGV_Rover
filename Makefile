@@ -6,9 +6,9 @@ ifeq ($(OS),Windows_NT)
 else
 	make-menu
 endif
-# Convenience and build targets. Works with GNU make (winget install ezwinports.make) and Linux/macOS.
 PYTHON ?= uv run python
-
+TRACE  ?= 
+PJ ?= --plotjuggler
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 
 .PHONY:  all docs readme diagrams design compile selfcheck view clean-logs
@@ -20,6 +20,7 @@ docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.ht
 readme: README.md  ## regenerate README.md if script, cli.py, or configs changed
 diagrams: docs/architecture.drawio docs/hitch_forces.drawio  ## regenerate docs/architecture.drawio and docs/hitch_forces.drawio
 design: docs/design.html  ## regenerate docs/design.html from design.xml (fails if the XML does not parse)
+ 
 
 # Real file targets (only run when inputs are newer than the output)
 README.md: $(README_DEPS)
@@ -37,11 +38,29 @@ compile:  ## byte-compile every .py file to catch syntax errors
 selfcheck: ## run selfcheck.py
 	$(PYTHON) selfcheck.py
 
-view: compile selfcheck  ## open the manual sandbox (uv run main.py VariableDrawbarController --view)
-	$(PYTHON) main.py VariableDrawbarController --view
+view: compile selfcheck  ## open the manual sandbox 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ)
+
+run_timed_test: compile selfcheck  ## run a test 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ)
+
+run_normal: compile selfcheck  ## open the manual sandbox 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ)
+
+run_step_response: compile selfcheck  ## open loop test
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0
+
+run_sign_check: compile selfcheck  ## Sign-convention self-check
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --selfcheck --tests 1-t_real_layout,t_w35_p03
 
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
+
+how_to_trace: 
+# $env:TRACE = "trace_calls.py"
+# make view
+# Remove-Item Env:TRACE   # turn it back off
+
 
 git:
 	git pull

@@ -42,6 +42,7 @@ def make_doc(path):
         doc = App.openDocument(path)
     else:
         doc = App.newDocument("train%d" % N_CHASSIS)
+        doc.saveAs(path)                         # links to other files need the owner document saved first
     spec = train_spec.build(N_CHASSIS)
     names = set("L_" + i["name"] for i in spec["instances"])
     for i in spec["instances"]:

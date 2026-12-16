@@ -42,7 +42,10 @@ class Obj:
     def addProperty(s, t, n, g=""):
         s.PropertiesList.append(n); setattr(s, n, None); return s
     def addObject(s, o): s.Group.append(o)
-    def setLink(s, t): s.LinkedObject = t
+    def setLink(s, t):
+        if not s.Document.FileName:
+            raise RuntimeError("Owner document not saved")      # what real FreeCAD does for a link to another file
+        s.LinkedObject = t
 
 
 class Doc:
@@ -54,6 +57,7 @@ class Doc:
     def recompute(s): pass
     def saveAs(s, path):
         s.FileName = path; open(path, "w").write(s.Name); App.saved[path] = s
+    def save(s): assert s.FileName, "save() needs a file name"
 
 
 App = types.ModuleType("FreeCAD")

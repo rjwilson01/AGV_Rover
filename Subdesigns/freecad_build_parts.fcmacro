@@ -25,13 +25,19 @@ docs = []            # every document made, closed at the end
 main_obj = {}        # part or sub-assembly id -> its object (the link target)
 
 
-def save(doc, fname):
-    doc.recompute()
+def save_as(doc, fname):
+    """First save of a new document (a document must have a file before it can hold links to other files)."""
     path = os.path.join(OUT, fname + ".FCStd")
     if os.path.exists(path):                  # inputs changed: keep the old file as a backup, then rebuild
         shutil.copyfile(path, path + ".old")
         App.Console.PrintWarning("%s rebuilt; previous copy kept as %s.FCStd.old\n" % (fname, fname))
     doc.saveAs(path)
+    return path
+
+
+def save(doc, fname):
+    doc.recompute()
+    path = save_as(doc, fname)
     App.Console.PrintMessage("saved %s\n" % path)
 
 
@@ -69,13 +75,16 @@ for pid, nm, desc in train_spec.PARTS:
 # ---- sub-assemblies, each an App::Part of links, in dependency order ----
 for sid, nm, desc in train_spec.ASSEMBLIES:
     doc = App.newDocument(sid)
+    save_as(doc, "%s_%s" % (sid, nm))         # links to other files need the owner document saved first
     part = doc.addObject("App::Part", "%s_%s" % (sid, nm))
     part.Label = "%s_%s" % (sid, nm)
     part.addProperty("App::PropertyString", "Description", "BOM").Description = desc
     for m in train_spec.sa_members(sid):
         link(doc, part, main_obj[m["id"]], m["label"], m["pos"], m["turn"],
              {"PartId": m["id"]} if m["kind"] == "part" else {"SAId": m["id"]})
-    save(doc, "%s_%s" % (sid, nm))
+    doc.recompute()
+    doc.save()
+    App.Console.PrintMessage("saved %s\n" % doc.FileName)
     docs.append(doc)
     main_obj[sid] = part
 

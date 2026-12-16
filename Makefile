@@ -9,8 +9,9 @@ endif
 PYTHON ?= uv run python
 TRACE  ?= 
 PJ ?= --plotjuggler
-FC ?= --freecad
-# FC is on by default (like PJ): runs animate the FreeCAD train.  make run_normal FC=  turns it off (no FreeCAD needed).
+# not FC: make has a built-in FC (the Fortran compiler, f77) that ?= would not override
+FCAD ?= --freecad
+# FCAD is on by default (like PJ): runs animate the FreeCAD train.  make run_normal FCAD=  turns it off (no FreeCAD needed).
 FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
@@ -20,7 +21,7 @@ BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
 endif
 PARTS_STAMP := $(BINDIR)/parts/README.md
 PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
-FC_DEP := $(if $(strip $(FC)),$(PARTS_STAMP))   # the part files must exist when FreeCAD is animated
+FC_DEP := $(if $(strip $(FCAD)),$(PARTS_STAMP))   # the part files must exist when FreeCAD is animated
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 
 .PHONY:  all docs readme diagrams design compile selfcheck view clean-logs
@@ -61,13 +62,13 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ) $(FC)
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ) $(FCAD)
 
 run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FC)
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD)
 
 run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ) $(FC)
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ) $(FCAD)
 
 run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0

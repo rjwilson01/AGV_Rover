@@ -86,6 +86,8 @@ how_to_trace:
 
 
 git:
+	git add .
+	git commit
 	git pull
 	git push origin main:refs/heads/main  
 	git push github main:refs/heads/main  

@@ -9,9 +9,9 @@ endif
 PYTHON     ?= uv run python
 CONTROLLER ?= VariableDrawbarController #? VariableDrawbarController, FixedDrawbarController, BaseSnakeController
 TRACE      ?=                           #? , trace_calls.py
-PJ         ?= --plotjuggler             #? --plotjuggler,
+PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= --freecad                 #? --freecad,
-# FCAD is on by default (like PJ): runs animate the FreeCAD train.  make run_normal FCAD=  turns it off (no FreeCAD needed).
+
 FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:

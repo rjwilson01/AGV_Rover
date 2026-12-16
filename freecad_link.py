@@ -6,9 +6,10 @@
 FreeCAD holds every part; the simulation only supplies the motion of its articulated bodies:
     sim trailer_<i>   ->  FreeCAD body c<i>          (the chassis SA4 and the motor mounts SA5 fixed to it)
     sim t<i>_l / _r   ->  FreeCAD body c<i>lw / c<i>rw   (the axle assemblies SA2)
-The two models are the same machine but their geometry is not identical (sliding drawbars, different wheel offsets), so only the MOTION is sent: a
-chassis turns about its own origin by the simulation's rotation and moves by its displacement, expressed in FreeCAD's frame; a wheel is attached to its chassis at
-FreeCAD's own offset and takes the simulation's rotation (so it spins). FreeCAD's frame is the
+The two models are the same machine but their geometry is not identical (the simulation has sliding drawbars and its own wheel offsets), so the FreeCAD train is
+posed from the simulation's ROTATIONS, using FreeCAD's own geometry: the lead chassis moves with the simulation's displacement, every later chassis hangs on the
+previous one's rear ball (SA1R / SA1F) with the simulation's rotation, and each wheel sits on its chassis at FreeCAD's offset and spins by the simulation's
+rotation relative to its chassis. So the hitches and the axles always close, whatever the simulation's drawbar lengths and offsets. FreeCAD's frame is the
 simulation's turned 180 degrees about Z (the FreeCAD train leads in -X, the simulation in +X; left is -Y there and +Y here).
 A different number of chassis in the next test segment makes the receiver load the matching train (train<N>.FCStd), built on the fly.
 
@@ -58,19 +59,33 @@ def mat_to_quat(R):
     return q / np.linalg.norm(q)
 
 
-def freecad_pose(R0, p0, R, p, body_pos_m):
-    """Pose of a FreeCAD body now, from the simulation body's start pose (R0, p0) and current pose (R, p), world frame, metres.
-    The body turns about ITS OWN origin by the simulation's rotation (turned into FreeCAD's frame, conjugated by Rz180) and its origin moves by
-    the simulation's displacement (turned 180 degrees about Z); the two layouts need not coincide, so nothing is rotated about the world origin."""
-    Rd = R @ R0.T
-    Rf = RZ180 @ Rd @ RZ180
-    pos = np.asarray(body_pos_m) + RZ180 @ (p - p0)
-    return pos, mat_to_quat(Rf), Rf
+def turn(Rd):
+    """A rotation expressed in the simulation's frame -> in FreeCAD's frame (the two differ by 180 degrees about Z)."""
+    return RZ180 @ Rd @ RZ180
 
 
-def attach(parent_pos, parent_Rf, parent_build_m, child_build_m):
-    """A body that is part of another (a wheel on its chassis): where it sits is the parent's pose applied to its offset in FreeCAD's own layout."""
-    return parent_pos + parent_Rf @ (np.asarray(child_build_m) - np.asarray(parent_build_m))
+def train_poses(bodies, rear_m, ball_m):
+    """FreeCAD poses of every body, from the simulation's.
+    bodies: {name: dict(pos0=FreeCAD build position m, R0, p0=simulation start rotation / position, R, p=now, parent=chassis name or None)}
+    returns {name: (position m, quaternion w x y z)}."""
+    chassis = sorted((n for n, b in bodies.items() if b["parent"] is None), key=lambda n: int(n[1:]))
+    Rc = {n: turn(bodies[n]["R"] @ bodies[n]["R0"].T) for n in chassis}
+    pos = {}
+    if chassis:
+        b = bodies[chassis[0]]
+        pos[chassis[0]] = np.asarray(b["pos0"]) + RZ180 @ (b["p"] - b["p0"])       # the lead chassis: build pose plus the simulation's displacement
+    for prev, n in zip(chassis, chassis[1:]):                                       # each next chassis hangs on the previous one's rear ball
+        pos[n] = pos[prev] + Rc[prev] @ [rear_m, 0, 0] + Rc[n] @ [ball_m, 0, 0]
+    out = {n: (pos[n], mat_to_quat(Rc[n])) for n in chassis}
+    for n, b in bodies.items():
+        if b["parent"] is None:
+            continue
+        c = bodies[b["parent"]]
+        spin = (c["R"].T @ b["R"]) @ (c["R0"].T @ b["R0"]).T                       # wheel relative to its chassis, now against the start
+        Rw = Rc[b["parent"]] @ turn(spin)
+        wp = pos[b["parent"]] + Rc[b["parent"]] @ (np.asarray(b["pos0"]) - np.asarray(c["pos0"]))
+        out[n] = (wp, mat_to_quat(Rw))
+    return out
 
 
 class FreeCadLink:
@@ -81,7 +96,7 @@ class FreeCadLink:
         self.launch = launch
         self.proc = None
         self.n = None            # chassis count of the train FreeCAD has loaded
-        self.bodies = []         # (sim body id, FreeCAD name, build pos m, R0, p0)
+        self.start = {}          # FreeCAD body name -> (sim body id, build position m, R0, p0, parent)
         self.seq = 0
         self.t_next = 0.0
         sys.path.insert(0, str(SUB))
@@ -93,22 +108,21 @@ class FreeCadLink:
         import mujoco
         mujoco.mj_forward(model, data)
         build = self.spec.build(n_trailers)["bodies"]
-        self.bodies = []
+        self.start = {}
         for sim_name, fc_name in body_map(n_trailers).items():
             bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, sim_name)
             if bid < 0 or fc_name not in build:
                 print(f"[FreeCAD] no body {sim_name} in the simulation for {fc_name}: not animated")
                 continue
             parent = fc_name[:-2] if fc_name.endswith("w") else None          # c1lw sits on c1
-            self.bodies.append((bid, fc_name, np.array(build[fc_name]["pos"]) * 1e-3,
-                                data.xmat[bid].reshape(3, 3).copy(), data.xpos[bid].copy(), parent))
+            self.start[fc_name] = (bid, np.array(build[fc_name]["pos"]) * 1e-3, data.xmat[bid].reshape(3, 3).copy(), data.xpos[bid].copy(), parent)
         self.t_next = 0.0
         if self.n is None and self.launch:
             self._start(n_trailers)
         elif self.n != n_trailers:
             self.sock.sendto(json.dumps({"train": n_trailers}).encode(), self.addr)
         self.n = n_trailers
-        print(f"[FreeCAD] animating {len(self.bodies)} bodies of a {n_trailers}-chassis train on UDP {self.addr[1]}")
+        print(f"[FreeCAD] animating {len(self.start)} bodies of a {n_trailers}-chassis train on UDP {self.addr[1]}")
 
     def _start(self, n):
         script = SUB / "animate.py"
@@ -124,17 +138,13 @@ class FreeCadLink:
         """Call every simulation step; sends at most `rate_hz` packets per simulated second."""
         if data.time < self.t_next - 1.0:      # a new segment restarted the clock
             self.t_next = 0.0
-        if data.time < self.t_next or not self.bodies:
+        if data.time < self.t_next or not self.start:
             return
         self.t_next = data.time + self.period
-        poses, b = {}, {}
-        for bid, name, pos0, R0, p0, parent in self.bodies:          # chassis first (they come first in body_map), then the wheels on them
-            pos, q, Rf = freecad_pose(R0, p0, data.xmat[bid].reshape(3, 3), data.xpos[bid], pos0)
-            if parent in poses:
-                ppos, pRf, ppos0 = poses[parent]
-                pos = attach(ppos, pRf, ppos0, pos0)
-            poses[name] = (pos, Rf, pos0)
-            b[name] = [float(pos[0]), float(pos[1]), float(pos[2]), *map(float, q)]
+        bodies = {n: dict(pos0=pos0, R0=R0, p0=p0, R=data.xmat[bid].reshape(3, 3), p=data.xpos[bid], parent=parent)
+                  for n, (bid, pos0, R0, p0, parent) in self.start.items()}
+        poses = train_poses(bodies, self.spec.REAR_OFF * 1e-3, self.spec.BALL_OFF * 1e-3)
+        b = {n: [*map(float, pos), *map(float, q)] for n, (pos, q) in poses.items()}
         self.seq += 1
         self.sock.sendto(json.dumps({"v": 1, "t": float(data.time), "n": self.seq, "b": b}).encode(), self.addr)
 

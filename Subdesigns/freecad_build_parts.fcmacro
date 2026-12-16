@@ -1,0 +1,86 @@
+# FreeCAD macro: save every part (P1..P27) and sub-assembly (SA1R..SA6) as its own .FCStd, plus a README,
+# into <mirror>/parts/ (the OneDrive mirror of this folder, see agv_paths.py).  Works in FreeCAD or FreeCADCmd.
+#   Pn_name.FCStd    the part, at its own origin (its centre), one Part::Feature called Pn
+#   SAn_name.FCStd   an App::Part called SAn_name holding App::Link objects to the part files and sub-assembly
+#                    files it contains (train_spec.sa_members), so each part and sub-assembly is drawn once and
+#                    included wherever it is used (SA2, SA3 and SA5 twice, the left one turned 180 degrees about Z).
+# Rebuilds everything every run (make decides when to run it, see the Makefile); an existing file is kept as .old.
+# Sub-assemblies are built in dependency order (train_spec.ASSEMBLIES), all documents stay open until the end so the
+# links resolve.  UNTESTED in FreeCAD.
+import os, shutil, sys
+import FreeCAD as App
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec, agv_paths, fc_shapes
+for m in (train_spec, agv_paths, fc_shapes):
+    importlib.reload(m)
+from fc_shapes import make_shape, V
+
+OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")      # <BIN_HEAD>\...\Subdesigns\parts, no links involved
+os.makedirs(OUT, exist_ok=True)
+docs = []            # every document made, closed at the end
+main_obj = {}        # part or sub-assembly id -> its object (the link target)
+
+
+def save(doc, fname):
+    doc.recompute()
+    path = os.path.join(OUT, fname + ".FCStd")
+    if os.path.exists(path):                  # inputs changed: keep the old file as a backup, then rebuild
+        shutil.copyfile(path, path + ".old")
+        App.Console.PrintWarning("%s rebuilt; previous copy kept as %s.FCStd.old\n" % (fname, fname))
+    doc.saveAs(path)
+    App.Console.PrintMessage("saved %s\n" % path)
+
+
+def link(doc, parent, target, label, pos, turn, extra=None):
+    ln = doc.addObject("App::Link", label)
+    ln.Label = label
+    try:
+        ln.setLink(target)
+    except Exception:
+        ln.LinkedObject = target
+    ln.Placement = App.Placement(V(*pos), App.Rotation(V(0, 0, 1), 180.0 if turn else 0.0))
+    for k, v in (extra or {}).items():
+        ln.addProperty("App::PropertyString", k, "BOM")
+        setattr(ln, k, v)
+    if parent is not None:
+        parent.addObject(ln)
+    return ln
+
+
+# ---- single parts, each at its own origin (its centre) ----
+for pid, nm, desc in train_spec.PARTS:
+    p = train_spec.part_instance(pid)
+    sh = make_shape(p)
+    sh.translate(-V(*p["center"]))
+    doc = App.newDocument(pid)
+    o = doc.addObject("Part::Feature", pid)
+    o.Label = pid
+    o.Shape = sh
+    o.addProperty("App::PropertyString", "PartId", "BOM").PartId = pid
+    o.addProperty("App::PropertyString", "Description", "BOM").Description = desc
+    save(doc, "%s_%s" % (pid, nm))
+    docs.append(doc)
+    main_obj[pid] = o
+
+# ---- sub-assemblies, each an App::Part of links, in dependency order ----
+for sid, nm, desc in train_spec.ASSEMBLIES:
+    doc = App.newDocument(sid)
+    part = doc.addObject("App::Part", "%s_%s" % (sid, nm))
+    part.Label = "%s_%s" % (sid, nm)
+    part.addProperty("App::PropertyString", "Description", "BOM").Description = desc
+    for m in train_spec.sa_members(sid):
+        link(doc, part, main_obj[m["id"]], m["label"], m["pos"], m["turn"],
+             {"PartId": m["id"]} if m["kind"] == "part" else {"SAId": m["id"]})
+    save(doc, "%s_%s" % (sid, nm))
+    docs.append(doc)
+    main_obj[sid] = part
+
+with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(train_spec.parts_markdown())
+for d in docs:
+    App.closeDocument(d.Name)
+App.Console.PrintMessage("parts written to %s\n" % OUT)

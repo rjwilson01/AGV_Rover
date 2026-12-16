@@ -1,7 +1,7 @@
 param(
     [string]$FreeCadPath = "C:\Program Files\FreeCAD 1.1\bin\freecad.exe",
-    [string]$AnimateScript = ".\Subdesigns\mujoco_freecad\animate.py",
-    [string]$SenderScript = ".\Subdesigns\mujoco_freecad\mujoco_sender.py",
+    [string]$AnimateScript = ".\Subdesigns\animate.py",
+    [string]$SenderScript = ".\Subdesigns\mujoco_sender.py",
     [int]$StartupDelaySeconds = 4
 )
 

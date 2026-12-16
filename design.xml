@@ -81,7 +81,7 @@
       <pitch unit="mm" status="design" src="user, 2026-12-08: 12.7 (1/2 in)">12.7</pitch>
       <roller_diameter unit="mm" status="design" src="user, 2026-12-08">8.51</roller_diameter>
       <inner_width unit="mm" status="design" src="user, 2026-12-08: between inner plates">7.75</inner_width>
-      <length_links status="tbd" src="derived 2026-12-14 for 18T / 36T from the drive layout model (Subdesigns/mujoco_freecad/drive_spec.py): 92 links at a centre distance of about 411 mm (drive sprocket 350 mm from the axle line, frame underside z 230)">92 (even, no offset link); see the sprockets centre-distance list. Placeholder layout: confirm when the plate and frame are fixed.</length_links>
+      <length_links status="tbd" src="derived 2026-12-14 for 18T / 36T from the drive layout model (Subdesigns/train_spec.py): 92 links at a centre distance of about 411 mm (drive sprocket 350 mm from the axle line, frame underside z 230)">92 (even, no offset link); see the sprockets centre-distance list. Placeholder layout: confirm when the plate and frame are fixed.</length_links>
     </chain>
 
     <sprockets>
@@ -92,7 +92,7 @@
       <!-- 2026-12-14: changed from 12T (3:1) to 18T (2:1). The 20:1 gearbox with a 2:1 chain is 40:1 overall, which gives
            1.18 m/s at 3000 rpm (the cruise speed is 1.22) and about 1.6 N.m typical, 2.2 N.m hard at the motor. The 2:1 also keeps the
            small sprocket above the 13-tooth preference. Outside diameters (add roughly 6.5 mm to the pitch radius): 18T about 79.6 mm,
-           36T about 152.2 mm. -->
+           36T about 152.8 mm. -->
       <upper teeth="18" status="design" src="user, 2026-12-14: 20:1 gearbox with a 2:1 chain (replaces 12T)">
         <bore unit="mm" status="design" src="user, 2026-12-13; the gearbox shaft keyway is 6 mm wide per its datasheet">20, keyed 6 mm (check that an 18T 08B-1 sprocket is available with a 20 mm bore and keyway; the drive sprocket must be removable, see the plate layout)</bore>
         <min_teeth_preferred status="design" src="user, 2026-12-08">13</min_teeth_preferred>
@@ -181,7 +181,7 @@
       <radial_load unit="N" status="design" src="datasheet: max 1000, load point not stated (the 1200 in the text pasted earlier was not from the datasheet)">The chain pull is about 770 N in the typical case and about 1080 N in the hard case (wheel torque over the 36T pitch radius; it does not depend on the drive sprocket tooth count, only on the axle sprocket radius), so the margin is thin or negative. Keep the sprocket close to the gearbox face; the outboard bearing below is the fix (user 2026-12-14: an outboard bearing is in the design).</radial_load>
       <axial_load unit="N" status="design" src="datasheet">800 maximum</axial_load>
       <outboard_bearing status="proposed" src="user, 2026-12-13">An end bearing on the 20 mm output shaft takes the chain's RADIAL (overhung) load; the chain gives no axial load. It goes on the powertrain-plate sub-assembly so it moves with the gearbox when the chain is tensioned. It supports the shaft at two points, so it needs a self-aligning unit and alignment to the gearbox. Only about 15 to 18 mm of the 40 mm shaft is left beyond the sprocket, so a thin bearing (a 6004-2RS 12 mm wide, or a UFL004 / KFL004 flange unit) is needed. Not yet checked against the real sprocket hub width.</outboard_bearing>
-      <shaft_extension status="proposed" src="drive layout model 2026-12-14, Subdesigns/mujoco_freecad/drive_spec.py">The gearbox output shaft is only 40 mm, so the sprocket (in the plate slot, about 30 to 35 mm from the flange) and an outboard bearing beyond it need a longer shaft: a coupled extension or a custom shaft, dia 20 keyed. The model draws a 95 mm shaft from the gearbox upstand.</shaft_extension>
+      <shaft_extension status="proposed" src="drive layout model 2026-12-14, Subdesigns/train_spec.py">The gearbox output shaft is only 40 mm, so the sprocket (in the plate slot, about 30 to 35 mm from the flange) and an outboard bearing beyond it need a longer shaft: a coupled extension or a custom shaft, dia 20 keyed. The model draws a shaft reaching 95 mm out from the gearbox flange face (83 mm beyond the upstand).</shaft_extension>
     </gearbox>
     <holding_brake status="tbd"/>
 
@@ -193,7 +193,7 @@
     <powertrain_plate status="design" src="user, 2026-12-13" per="wheel">
       <sub_assembly status="design">planned SA, rigid: plate + 1 battery pack mount + 1 motor + 1 gearbox + sprocket + outboard bearing + controller (VESC) box</sub_assembly>
       <outboard_bearing_options status="design" src="user, 2026-12-13">slim 6004-2RS (20 x 42 x 12 mm) pressed into an outboard plate, or a compact UFL004 / KFL004 two-bolt flange bearing (15 to 16 mm thick)</outboard_bearing_options>
-      <layout status="design" src="user sketch and description 2026-12-14; model in Subdesigns/mujoco_freecad/drive_spec.py (make drive, test_drive_spec.py)">
+      <layout status="design" src="user sketch and description 2026-12-14; model in Subdesigns/train_spec.py (SA2 to SA6; make parts, make train; test_spec.py)">
         <frame>four edge 4080 sections with the 80 dimension vertical, and one central 4080 with the 80 dimension horizontal directly above the axles (the axles are central). The jack screws mount on the central section.</frame>
         <plates>one motor plate per wheel, resting on the 4080 sections, T-nuts through slotted holes into the 4080 slots; the two plates are staggered (one on each side of the central member) and the right is the left turned 180 degrees. Each plate has a cut-out for its jack screw with a pressure pad in line with the chain slot, and bolt holes lined up with the 4080 sections.</plates>
         <chain_slot>a slot in the plate where the drive sprocket sits and the chain passes down to the axle sprocket, close to the self-aligning outboard bearing mount. The slot is narrow along the shaft and long along the chain (about 220 mm in the model), because both runs cross the plate; it weakens the plate.</chain_slot>
@@ -622,7 +622,7 @@
       <drawbar_length>fixed</drawbar_length>
       <joint>3-DOF ball joint, passive</joint>
       <cables>none</cables>
-      <current_use>simplest system for animation, BOM and centre-of-mass work (the MuJoCo and FreeCAD test train in Subdesigns/mujoco_freecad is A1, type A chassis)</current_use>
+      <current_use>simplest system for animation, BOM and centre-of-mass work (the MuJoCo and FreeCAD test train in Subdesigns is A1, type A chassis)</current_use>
       <problems>
         <problem status="design" found="sim, user 2026-12-13">Pitch is not held. A passive ball joint cannot carry pitch moment, so a two-wheeled chassis tips about its axle. The simulation showed it at once. The drawn CoM is about 196 mm against a 150 mm axle height (placeholder masses, undrawn items not included).</problem>
         <problem status="tbd" pursued="not yet" src="user doubt, 2026-12-13">Skid steering for several chassis in a chain: each chassis's wheels fight the hitch force, and sharp turns scrub the wheels (ground-dependent). Not yet evaluated.</problem>
@@ -683,11 +683,11 @@
   <chassis_types status="design" src="user, 2026-12-13">
     <drawbar_options status="design">fixed; controlled yaw and length; controlled yaw, length and pitch</drawbar_options>
     <joint_options status="design">fixed; 3-DOF; 2 degrees with pitch adjustment</joint_options>
-    <type id="A" status="design">Fixed: a fixed two-wheel chassis, drawbar fixed. Has the centre-of-mass / pitch problem recorded under algo A1. The test train in Subdesigns/mujoco_freecad is built this way (drawbar halves bolted to the chassis, ball joint between).</type>
+    <type id="A" status="design">Fixed: a fixed two-wheel chassis, drawbar fixed. Has the centre-of-mass / pitch problem recorded under algo A1. The test train in Subdesigns is built this way (drawbar halves bolted to the chassis, ball joint between).</type>
     <type id="B" status="design">With cables and no brace bar (the A2 style).</type>
     <type id="C" status="design">With a brace bar and no cables (the A3 style).</type>
     <maps_to_algo status="tbd" src="my reading, to confirm">type A = algo A1, type B = algo A2, type C = algo A3. The user said the letters can be kept apart; whether they are one and the same thing is to be confirmed.</maps_to_algo>
-    <train_macros status="design" src="user, 2026-12-11">The FreeCAD train macros link a chassis with or without front and rear drawbars. Linkable units are rigid (see Subdesigns/mujoco_freecad/README.md); articulation is between units.</train_macros>
+    <train_macros status="design" src="user, 2026-12-11">The FreeCAD train macros link a chassis with or without front and rear drawbars. Linkable units are rigid (see Subdesigns/README.md); articulation is between units.</train_macros>
   </chassis_types>
 
   <!-- ===== Hitch concept B (proposed 2026-12-10, not adopted): no cables ===== -->

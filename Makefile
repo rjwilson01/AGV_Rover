@@ -68,19 +68,19 @@ git:
 
 
 animate:
-MJDIR := Subdesigns/mujoco_freecad
+MJDIR := Subdesigns
 MJMODEL := $(MJDIR)/mjmodel.xml
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
-SIM_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
-SENDER_SCRIPT := .\Subdesigns\mujoco_freecad\mujoco_sender.py
-ANIMATE_PS1 := .\Subdesigns\mujoco_freecad\animate.ps1
-ANIMATE_SCRIPT := .\Subdesigns\mujoco_freecad\animate.py
+SIM_SCRIPT := .\Subdesigns\animate.py
+SENDER_SCRIPT := .\Subdesigns\mujoco_sender.py
+ANIMATE_PS1 := .\Subdesigns\animate.ps1
+ANIMATE_SCRIPT := .\Subdesigns\animate.py
 
 FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
-BOM_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_export_bom.fcmacro
-PARTS_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_parts.fcmacro
+BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
+PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
 
-.PHONY: animate parts bom drive
+.PHONY: animate parts train bom
 
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
@@ -93,32 +93,27 @@ animate: $(MJMODEL)
 		-AnimateScript "$(ANIMATE_SCRIPT)" \
 		-SenderScript "$(SENDER_SCRIPT)"
 
-# _binary is a junction to the OneDrive mirror folder, so make sees the binaries by relative paths
-BINLINK := $(MJDIR)/_binary
-PARTS_STAMP := $(BINLINK)/parts/README.md
+# Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
+# they upset git and OneDrive).  Only asked for when a goal needs it.
+ifneq ($(filter parts train bom,$(MAKECMDGOALS)),)
+BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
+endif
+PARTS_STAMP := $(BINDIR)/parts/README.md
 PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
-
-$(BINLINK):
-	$(PYTHON) $(MJDIR)/agv_paths.py --link
+TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 
 # all part and sub-assembly .FCStd files are rebuilt together; the README is written last and is the marker.
 # To force: make -B parts   (an existing file is kept as .FCStd.old).  Deleting the parts folder or README.md also rebuilds.
 parts: $(PARTS_STAMP)
 
-$(PARTS_STAMP): $(PARTS_DEPS) | $(BINLINK)
+$(PARTS_STAMP): $(PARTS_DEPS)
+	$(PYTHON) $(MJDIR)/test_spec.py
 	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
-	$(PYTHON) -c "import sys; sys.path.insert(0, r'$(MJDIR)'); import train_spec; open(r'$(MJDIR)/PARTS.md','w',newline='\n').write(train_spec.parts_markdown())"
+	$(PYTHON) $(MJDIR)/train_spec.py --parts
 
-# drive layout (4080 frame, motor plates, jack screws, chain, axles) as one FreeCAD document in the OneDrive mirror
-DRIVE_SCRIPT := .\Subdesigns\mujoco_freecad\freecad_build_drive.fcmacro
-DRIVE_STAMP := $(BINLINK)/drive/DRIVE_layout.FCStd
-DRIVE_DEPS := $(MJDIR)/drive_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_drive.fcmacro
-
-drive: $(DRIVE_STAMP)
-
-$(DRIVE_STAMP): $(DRIVE_DEPS) | $(BINLINK)
-	$(PYTHON) $(MJDIR)/test_drive_spec.py
-	"$(FREECADCMD)" "$(DRIVE_SCRIPT)"
+# the train document: links to the sub-assembly files (updated in place, hand-made work survives)
+train: $(PARTS_STAMP)
+	"$(FREECADCMD)" "$(TRAIN_SCRIPT)"
 
 # BOM, manufacture and purchase lists counted from the FreeCAD train document (written to the OneDrive mirror)
 bom:

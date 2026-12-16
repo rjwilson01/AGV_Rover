@@ -1,0 +1,80 @@
+# FreeCAD macro: build the test train from train_spec.py as links to the sub-assembly files made by
+# freecad_build_parts.fcmacro (run that first).  One App::Link per rigid unit: SA4 chassis, 2 x SA5 motor mount,
+# 2 x SA2 axle assembly for every chassis (the left ones turned 180 degrees about Z), named L_<name>.
+# Every link gets MjBody (name of the MuJoCo body that moves it), SAId, MjBodyPlacement0 (that body's build-pose
+# placement) and MjBuildPlacement, so the receiver macro needs no other data.  The document is updated IN PLACE, so
+# hand-made work survives: generated links (property Generated = True) are rebuilt or removed, others are left alone.
+# UNTESTED in FreeCAD (not available where this was written).
+import os, sys
+import FreeCAD as App
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec, agv_paths
+importlib.reload(train_spec)
+importlib.reload(agv_paths)
+from FreeCAD import Vector as V
+N_CHASSIS = train_spec.N_CHASSIS
+PARTS_DIR = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")
+SA_FILE = {sid: "%s_%s.FCStd" % (sid, nm) for sid, nm, _ in train_spec.ASSEMBLIES}
+
+
+def ensure(o, ptype, name, group, value):
+    if name not in o.PropertiesList:
+        o.addProperty(ptype, name, group)
+    setattr(o, name, value)
+
+
+def sa_object(sid):
+    """The App::Part of a sub-assembly file (opened if needed)."""
+    path = os.path.join(PARTS_DIR, SA_FILE[sid])
+    if not os.path.exists(path):
+        raise RuntimeError("%s not found: run freecad_build_parts.fcmacro first" % path)
+    d = next((x for x in App.listDocuments().values() if os.path.normcase(x.FileName) == os.path.normcase(path)), None)
+    d = d or App.openDocument(path)
+    return next(o for o in d.Objects if o.TypeId == "App::Part")
+
+
+def make_doc(path):
+    if os.path.exists(path):
+        doc = App.openDocument(path)
+    else:
+        doc = App.newDocument("train%d" % N_CHASSIS)
+    spec = train_spec.build(N_CHASSIS)
+    names = set("L_" + i["name"] for i in spec["instances"])
+    for i in spec["instances"]:
+        nm = "L_" + i["name"]
+        o = doc.getObject(nm)
+        if o is None:
+            o = doc.addObject("App::Link", nm)
+            o.Label = nm
+        target = sa_object(i["sid"])
+        try:
+            o.setLink(target)
+        except Exception:
+            o.LinkedObject = target
+        o.Placement = App.Placement(V(*i["pos"]), App.Rotation(V(0, 0, 1), 180.0 if i["turn"] else 0.0))
+        ensure(o, "App::PropertyBool", "Generated", "Mujoco", True)
+        ensure(o, "App::PropertyString", "MjBody", "Mujoco", i["body"])
+        ensure(o, "App::PropertyString", "SAId", "BOM", i["sid"])
+        ensure(o, "App::PropertyPlacement", "MjBodyPlacement0", "Mujoco", App.Placement(V(*spec["bodies"][i["body"]]["pos"]), App.Rotation()))
+        ensure(o, "App::PropertyPlacement", "MjBuildPlacement", "Mujoco", App.Placement(o.Placement))
+    for o in list(doc.Objects):                  # generated links no longer in the spec
+        if "Generated" in o.PropertiesList and o.Generated and o.Name not in names:
+            doc.removeObject(o.Name)
+    doc.recompute()
+    return doc
+
+
+FCSTD = agv_paths.binary_path("train%d.FCStd" % N_CHASSIS, SPEC_DIR)
+doc = make_doc(FCSTD)
+doc.saveAs(FCSTD)          # build pose is saved before any animation moves the parts
+App.Console.PrintMessage("saved %s\n" % FCSTD)
+try:
+    import FreeCADGui
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+except Exception:
+    pass
+App.Console.PrintMessage("train built: %d links\n" % len([o for o in doc.Objects if o.TypeId == "App::Link"]))

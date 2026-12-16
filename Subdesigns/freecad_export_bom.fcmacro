@@ -1,13 +1,13 @@
 # FreeCAD macro: export the BOM, manufacture list and purchase list from a FreeCAD document.
-# Counts the objects by their PartId property (set by freecad_build_train.fcmacro; objects without one
-# are listed as unclassified), adds the not-yet-modelled items by rule (see bom.py), and writes
+# Counts parts by expanding the SAId of each sub-assembly link (set by freecad_build_train.fcmacro) into its part ids, and
+# any loose object by its own PartId (objects without one are listed as unclassified), adds the not-yet-modelled items by rule (see bom.py), and writes
 # BOM.csv and BOM.md next to the train .FCStd in the OneDrive mirror.  Uses the active document, or
 # opens train<N>.FCStd from the mirror when none is open (FreeCADCmd).  UNTESTED in FreeCAD.
 import os, sys
 import FreeCAD as App
 
 SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
-    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns\mujoco_freecad"
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
 if os.path.isdir(SPEC_DIR):
     sys.path.insert(0, SPEC_DIR)
 import importlib, train_spec, agv_paths, bom, masses
@@ -19,7 +19,10 @@ if doc is None:
     doc = App.openDocument(agv_paths.binary_path("train%d.FCStd" % train_spec.N_CHASSIS, SPEC_DIR))
 
 objs = [o for o in doc.Objects if hasattr(o, "MjBody")]
-ids = [getattr(o, "PartId", "") for o in objs]
+ids = []
+for o in objs:
+    sa = getattr(o, "SAId", "")
+    ids += train_spec.sa_part_ids(sa) if sa else [getattr(o, "PartId", "")]
 bodies = set(o.MjBody for o in objs)
 n_wheels = sum(1 for b in bodies if b.endswith("w"))
 n_chassis = sum(1 for b in bodies if b.startswith("c") and b[1:].isdigit())

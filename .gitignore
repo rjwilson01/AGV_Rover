@@ -26,3 +26,5 @@ OneDrive.lnk
 patches/
 trace_calls/
 dirlist.csv
+.compile.stamp
+.selfcheck.stamp

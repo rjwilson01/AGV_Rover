@@ -1,7 +1,7 @@
 # log_version: 1
-# git_commit: da65739-dirty
+# git_commit: 0720d90
 # build_tag: (not set)
-# started: 2026-12-16T17:40:27
+# started: 2026-12-16T20:55:42
 # controller: VariableDrawbarController
 # TestName: Real mass layout (batt at axle, water mid) + Wheels 0.35 m, axle +0.03 (clearance 0.20) + t_wide_uturn + t_ideal_sensors
 # test_sequence: 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors

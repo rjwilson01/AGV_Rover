@@ -6,11 +6,11 @@ ifeq ($(OS),Windows_NT)
 else
 	make-menu
 endif
-PYTHON ?= uv run python
-TRACE  ?= 
-PJ ?= --plotjuggler
-# not FC: make has a built-in FC (the Fortran compiler, f77) that ?= would not override
-FCAD ?= --freecad
+PYTHON     ?= uv run python
+CONTROLLER ?= VariableDrawbarController #? VariableDrawbarController, FixedDrawbarController, BaseSnakeController
+TRACE      ?=                           #? , trace_calls.py
+PJ         ?= --plotjuggler             #? --plotjuggler,
+FCAD       ?= --freecad                 #? --freecad,
 # FCAD is on by default (like PJ): runs animate the FreeCAD train.  make run_normal FCAD=  turns it off (no FreeCAD needed).
 FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
@@ -62,19 +62,19 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ) $(FCAD)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD)
 
 run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD)
 
 run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ) $(FCAD)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) $(PJ) $(FCAD)
 
 run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0
 
 run_sign_check: compile selfcheck  ## Sign-convention self-check
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --selfcheck --tests 1-t_real_layout,t_w35_p03
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
 
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"

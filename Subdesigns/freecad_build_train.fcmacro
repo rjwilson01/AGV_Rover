@@ -16,7 +16,7 @@ import importlib, train_spec, agv_paths
 importlib.reload(train_spec)
 importlib.reload(agv_paths)
 from FreeCAD import Vector as V
-N_CHASSIS = train_spec.N_CHASSIS
+N_CHASSIS = int(os.environ.get("AGV_TRAIN_N") or train_spec.N_CHASSIS)     # one train document per chassis count: train<N>.FCStd
 PARTS_DIR = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")
 SA_FILE = {sid: "%s_%s.FCStd" % (sid, nm) for sid, nm, _ in train_spec.ASSEMBLIES}
 

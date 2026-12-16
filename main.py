@@ -86,13 +86,18 @@ def main():
         changes = config_diff(args.preset, test_files=seg.active_files, set_overrides=args.set)
         plans.append((seg, cfg, duration, changes))
 
+    fc = None
+    if args.freecad:
+        from freecad_link import FreeCadLink
+        fc = FreeCadLink()
+
     if args.view:
         from viewmodel import view_model
         if len(plans) > 1:
             print("[view] only the first test group is shown (one configuration at a time)")
         from configsession import ConfigSession
         session = ConfigSession(args.preset, plans[0][0].active_files, args.set or ())
-        return view_model(plans[0][1], args.dump_xml, args.base, args.no_friction, session=session, plotjuggler=args.plotjuggler)
+        return view_model(plans[0][1], args.dump_xml, args.base, args.no_friction, session=session, plotjuggler=args.plotjuggler, fc=fc)
 
     drive_fn = parse_drive(args.drive) if args.drive else None
     first_cfg = plans[0][1]
@@ -146,7 +151,7 @@ def main():
                 if changes:
                     print("    changes vs defaults: " + ", ".join(f"{k}={v}" for k, v in changes.items()), flush=True)
                 telemetry.set_segment(i, name)
-            finished = run_sim(cfg, telemetry, duration, show_viewer=not args.no_viewer, status_label=label, drive_fn=drive_fn)
+            finished = run_sim(cfg, telemetry, duration, show_viewer=not args.no_viewer, status_label=label, drive_fn=drive_fn, fc=fc)
             telemetry.flush_csv()
             if args.tests and finished:
                 print(f"[Test {i}/{len(plans)}] DONE   {cfg.test_name or '(defaults)'}", flush=True)
@@ -155,15 +160,19 @@ def main():
                 break
     finally:
         telemetry.close()
+        if fc is not None:
+            fc.close()
 
 
-def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", drive_fn=None) -> bool:
+def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", drive_fn=None, fc=None) -> bool:
     """Run one simulation. Returns True if it ran to duration_s, False if the viewer was closed first."""
     print(f"[Sim] Loaded controller={cfg.controller_class} | mode={cfg.drawbar_mode} | path={cfg.active_path}")
 
     xml_str = generate_mujoco_xml(cfg)
     model = mujoco.MjModel.from_xml_string(xml_str)
     data = mujoco.MjData(model)
+    if fc is not None:
+        fc.bind(model, data, cfg.num_trailers)
 
     lead_body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "trailer_1")
     controller = create_controller(cfg)
@@ -392,6 +401,8 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
                 )
 
 
+            if fc is not None:
+                fc.send(data)
             if show_viewer:
                 elapsed = time.time() - step_start
                 if elapsed < model.opt.timestep:

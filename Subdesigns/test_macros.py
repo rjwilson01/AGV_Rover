@@ -92,8 +92,8 @@ sa6 = next(d for d in App.saved.values() if d.Name == "SA6")
 links = [o for o in sa6.Objects if o.TypeId == "App::Link"]
 assert len(links) == 5 and sorted(o.SAId for o in links) == ["SA2", "SA2", "SA4", "SA5", "SA5"]
 run("freecad_build_train.fcmacro")
-tr = next(d for d in App.saved.values() if d.Name == "train%d" % S.N_CHASSIS)
+tr = next(d for d in App.saved.values() if d.Name == "train%d" % int(os.environ.get("AGV_TRAIN_N") or S.N_CHASSIS))
 tl = [o for o in tr.Objects if o.TypeId == "App::Link"]
-assert len(tl) == 5 * S.N_CHASSIS and all(o.MjBody and o.SAId for o in tl)
+assert len(tl) == 5 * int(os.environ.get("AGV_TRAIN_N") or S.N_CHASSIS) and all(o.MjBody and o.SAId for o in tl)
 run("freecad_build_train.fcmacro")      # rerun updates in place
 print("macros ok:", len(files), "files,", len(tl), "train links")

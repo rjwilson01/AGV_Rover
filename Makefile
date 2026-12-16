@@ -9,6 +9,18 @@ endif
 PYTHON ?= uv run python
 TRACE  ?= 
 PJ ?= --plotjuggler
+FC ?= --freecad
+# FC is on by default (like PJ): runs animate the FreeCAD train.  make run_normal FC=  turns it off (no FreeCAD needed).
+FC_GOALS := view run_timed_test run_normal run_step_response
+MJDIR := Subdesigns
+# Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
+# they upset git and OneDrive).  Only asked for when a goal needs it.
+ifneq ($(filter parts train bom animate $(FC_GOALS),$(MAKECMDGOALS)),)
+BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
+endif
+PARTS_STAMP := $(BINDIR)/parts/README.md
+PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
+FC_DEP := $(if $(strip $(FC)),$(PARTS_STAMP))   # the part files must exist when FreeCAD is animated
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 
 .PHONY:  all docs readme diagrams design compile selfcheck view clean-logs
@@ -48,16 +60,16 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 	$(PYTHON) selfcheck.py
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
-view: compile selfcheck  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ)
+view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --view $(PJ) $(FC)
 
-run_timed_test: compile selfcheck  ## run a test 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ)
+run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FC)
 
-run_normal: compile selfcheck  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ)
+run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
+	$(PYTHON) $(TRACE) main.py VariableDrawbarController $(PJ) $(FC)
 
-run_step_response: compile selfcheck  ## open loop test
+run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 	$(PYTHON) $(TRACE) main.py VariableDrawbarController --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0
 
 run_sign_check: compile selfcheck  ## Sign-convention self-check
@@ -78,7 +90,6 @@ git:
 	git push github main:refs/heads/main  
 	git status
 animate:
-MJDIR := Subdesigns
 MJMODEL := $(MJDIR)/mjmodel.xml
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
 SIM_SCRIPT := .\Subdesigns\animate.py
@@ -92,13 +103,6 @@ PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
 
 .PHONY: animate parts train bom
 
-# Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
-# they upset git and OneDrive).  Only asked for when a goal needs it.
-ifneq ($(filter parts train bom animate,$(MAKECMDGOALS)),)
-BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
-endif
-PARTS_STAMP := $(BINDIR)/parts/README.md
-PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
 # MuJoCo model regenerated whenever the shared spec or the generator changes
 $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
 	$(PYTHON) $(MJDIR)/gen_mjcf.py -o $(MJMODEL)

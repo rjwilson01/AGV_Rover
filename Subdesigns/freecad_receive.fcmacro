@@ -2,11 +2,11 @@
 # Run once to start, run again to stop (toggle).  Set PORT to match mujoco_sender.py.
 # Placement math: new = (T_body(t) * T_body0^-1) * P_object_at_build.   No recompute per frame.
 # UNTESTED in FreeCAD.
-import json, socket
+import json, os, runpy, socket
 import FreeCAD as App
 from PySide import QtCore
 
-PORT = 9871
+PORT = int(os.environ.get("AGV_UDP_PORT") or 9871)
 CLOSE_DOC_ON_STOP = True     # close the drawing (unsaved changes are discarded) when the sender says STOP
 QUIT_ON_STOP = True          # and quit FreeCAD
 RATE_HZ = 30
@@ -19,15 +19,21 @@ if old is not None:
     App._mj_rx = None
     App.Console.PrintMessage("MuJoCo receiver stopped\n")
 else:
+    HERE = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+        r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
     doc = App.ActiveDocument      # the train; if a sub-assembly file is active instead, use the document that holds the tagged links
     if doc is None or not any(hasattr(o, "MjBody") for o in doc.Objects):
         doc = next((d for d in App.listDocuments().values() if any(hasattr(o, "MjBody") for o in d.Objects)), doc)
     objs = {}     # body -> list of (object, build placement)
-    for o in doc.Objects:
-        if hasattr(o, "MjBody") and hasattr(o, "MjBodyPlacement0"):
-            if "MjBuildPlacement" in o.PropertiesList:      # the placement it has in the build pose, even if the file was saved mid-animation
-                o.Placement = App.Placement(o.MjBuildPlacement)
-            objs.setdefault(o.MjBody, []).append((o, App.Placement(o.Placement), App.Placement(o.MjBodyPlacement0)))
+
+    def map_objects():
+        objs.clear()
+        for o in doc.Objects:
+            if hasattr(o, "MjBody") and hasattr(o, "MjBodyPlacement0"):
+                if "MjBuildPlacement" in o.PropertiesList:      # the placement it has in the build pose, even if the file was saved mid-animation
+                    o.Placement = App.Placement(o.MjBuildPlacement)
+                objs.setdefault(o.MjBody, []).append((o, App.Placement(o.Placement), App.Placement(o.MjBodyPlacement0)))
+    map_objects()
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", PORT))
     sock.setblocking(False)
@@ -46,6 +52,24 @@ else:
         if QUIT_ON_STOP:
             QtCore.QCoreApplication.quit()
 
+    def load_train(n):
+        """Build (or update in place) and open train<N>.FCStd with freecad_build_train.fcmacro, close the previous one, remap."""
+        global doc
+        if doc is not None and doc.Name == "train%d" % n:
+            return
+        old_doc = doc
+        os.environ["AGV_TRAIN_N"] = str(n)
+        runpy.run_path(os.path.join(HERE, "freecad_build_train.fcmacro"))
+        doc = App.ActiveDocument
+        if old_doc is not None and old_doc.Name != doc.Name:
+            try:
+                App.closeDocument(old_doc.Name)
+            except Exception as e:
+                App.Console.PrintWarning("could not close %s: %s\n" % (old_doc.Name, e))
+        map_objects()
+        state["unknown"].clear()
+        App.Console.PrintMessage("loaded train%d, %d bodies mapped\n" % (n, len(objs)))
+
     def poll():
         pkt = None
         try:
@@ -62,6 +86,9 @@ else:
         try:
             msg = json.loads(pkt.decode())
         except ValueError:
+            return
+        if "train" in msg:                    # the simulation moved on to a different number of chassis: load that train
+            load_train(int(msg["train"]))
             return
         for name, q in msg.get("b", {}).items():
             if name not in objs:

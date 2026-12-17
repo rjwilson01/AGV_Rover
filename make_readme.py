@@ -64,13 +64,13 @@ def cli_section() -> str:
 
 def params_section() -> str:
     common = parse_toml_docs(HERE / "configs" / "common.toml")
-    var = parse_toml_docs(HERE / "configs" / "VariableDrawbarController.toml")
-    fix = parse_toml_docs(HERE / "configs" / "FixedDrawbarController.toml")
+    var = parse_toml_docs(HERE / "configs" / "A2.toml")
+    fix = parse_toml_docs(HERE / "configs" / "A1.toml")
     keys = list(dict.fromkeys([*common, *var, *fix]))
     sections = list(dict.fromkeys(k[0] for k in keys))
-    out = ["Value shown = `common.toml`; the Variable / Fixed columns show a controller-specific override (blank = inherits).", ""]
+    out = ["Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific override (blank = inherits).", ""]
     for sec in sections:
-        out += [f"### `[{sec}]`", "", "| Key | Default | Variable | Fixed | Description |", "|---|---|---|---|---|"]
+        out += [f"### `[{sec}]`", "", "| Key | Default | A2 | A1 | Description |", "|---|---|---|---|---|"]
         for (s, k) in keys:
             if s != sec or k == "":
                 continue

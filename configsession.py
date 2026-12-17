@@ -111,7 +111,7 @@ class ParamRow:
 
 
 class ConfigSession:
-    def __init__(self, impl: str = "FixedDrawbarController", files=(), set_overrides=()):
+    def __init__(self, impl: str = "A1", files=(), set_overrides=()):
         self.impl = impl
         self.enabled: list[str] = list(files)
         self.manual: dict[tuple, object] = {}
@@ -284,7 +284,7 @@ class ConfigSession:
         self.manual.pop(tuple(path), None)
 
     def set_linked(self, path, value) -> list[str]:
-        """Set a parameter and the ones linked to it in ui.toml (e.g. controller class + drawbar mode); a value equal to what the
+        """Set a parameter and the ones linked to it in ui.toml (e.g. controller class + chassis type); a value equal to what the
         files give is not kept as an edit. -> the dotted names that were set."""
         current = _flatten(self.raw_current()[0])
         changes = {dotted(path): value}

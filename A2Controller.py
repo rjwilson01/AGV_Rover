@@ -2,7 +2,7 @@ import numpy as np
 from BaseSnakeController import BaseSnakeController, NUMERIC_EPS, STRAIGHT_LINE_YAW_EPS
 
 
-class VariableDrawbarController(BaseSnakeController):
+class A2Controller(BaseSnakeController):
     """
     Telescoping front/rear drawbars [L_min, L_max] with asymmetric angle bounds.
     Shortens drawbars toward L_min in sharp curves so the train bends tighter

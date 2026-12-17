@@ -11,11 +11,13 @@ import manual as M
 KEYSYMS = {
     "Up": M.KEY_UP, "Down": M.KEY_DOWN, "Left": M.KEY_LEFT, "Right": M.KEY_RIGHT,
     "Prior": M.KEY_PAGE_UP, "Next": M.KEY_PAGE_DOWN, "BackSpace": M.KEY_BACKSPACE,
-    "r": M.KEY_R, "R": M.KEY_R, "space": M.KEY_SPACE,
+    "r": M.KEY_R, "R": M.KEY_R, "space": M.KEY_SPACE, "j": M.KEY_J, "J": M.KEY_J, "l": M.KEY_L, "L": M.KEY_L,
     "plus": M.KEY_UP, "equal": M.KEY_UP, "KP_Add": M.KEY_UP,
     "minus": M.KEY_DOWN, "KP_Subtract": M.KEY_DOWN,
 }
 REPEAT_FIRST_MS, REPEAT_MS, REFRESH_S = 350, 60, 0.1
+PAD_PX = 200                                       # joystick pad: a square this many pixels across (stick range = the whole square)
+KNOB_R = 9
 
 
 class ControlWindow:
@@ -40,9 +42,12 @@ class ControlWindow:
         self.root.protocol("WM_DELETE_WINDOW", self._close)       # closing only hides; F1..F4 in the viewer (or the boxes) bring it back
         self.root.bind("<KeyPress>", self._on_key)
 
-        # --- algorithm switches
-        sw = tk.LabelFrame(self.root, text="Algorithms (checked = the controller's output is used, unchecked = your set-point)")
-        sw.pack(fill="x", padx=6, pady=4)
+        # --- algorithm switches (left) and steering / joystick / lead (right)
+        top = tk.Frame(self.root)
+        top.pack(fill="x", padx=6, pady=4)
+        sw = tk.LabelFrame(top, text="Algorithms (checked = the controller's output is used, unchecked = your set-point)")
+        sw.pack(side="left", fill="both", expand=True)
+        self._build_steering(top)
         self.flag_vars = {}
         for name, _, label, _ in M.FLAGS:
             var = tk.BooleanVar(value=ctl.flags[name])
@@ -76,11 +81,93 @@ class ControlWindow:
         self.reload_lbl.pack(side="right")
 
         # --- set-points
-        self.sp = tk.LabelFrame(self.root, text="Set-points (click a row or use Left/Right; Up/Down or +/- change it, hold to repeat)")
+        self.sp = tk.LabelFrame(self.root, text="Set-points (click a row or use Left/Right; Up/Down or +/- change it, hold to repeat; in joystick mode the arrows move the stick)")
         self.sp.pack(fill="x", padx=6, pady=4)
         self.rows = []
         self._build_setpoints()
         self._build_rest(sandbox)
+
+    def _build_steering(self, parent) -> None:
+        """Steering mode, the lead (front or caboose) and the joystick pad."""
+        tk = self.tk
+        st = tk.LabelFrame(parent, text="Steering and lead")
+        st.pack(side="right", fill="y", padx=(6, 0))
+        row = tk.Frame(st)
+        row.pack(fill="x")
+        self.steer_var = tk.StringVar(value=self.ctl.steer_mode)
+        for value, label in (("setpoints", "Set-points"), ("joystick", "Joystick (J)")):
+            tk.Radiobutton(row, text=label, variable=self.steer_var, value=value, command=self._set_steer).pack(side="left")
+        row2 = tk.Frame(st)
+        row2.pack(fill="x", pady=2)
+        self.lead_lbl = tk.Label(row2, text="", anchor="w", font=("TkDefaultFont", 9, "bold"))
+        self.lead_lbl.pack(side="left")
+        tk.Button(row2, text="Swap lead (L)", command=self._swap_lead).pack(side="right")
+        self.pad = tk.Canvas(st, width=PAD_PX, height=PAD_PX, bg="#f4f4f0", highlightthickness=1, highlightbackground="#888")
+        self.pad.pack(padx=4, pady=2)
+        c = PAD_PX / 2.0
+        self.pad.create_line(c, 4, c, PAD_PX - 4, fill="#bbb")
+        self.pad.create_line(4, c, PAD_PX - 4, c, fill="#bbb")
+        self.pad.create_text(c, 8, text="forward", fill="#888", font=("TkDefaultFont", 8))
+        self.pad.create_text(c, PAD_PX - 8, text="reverse", fill="#888", font=("TkDefaultFont", 8))
+        self.pad.create_text(18, c - 8, text="left", fill="#888", font=("TkDefaultFont", 8))
+        self.pad.create_text(PAD_PX - 20, c - 8, text="right", fill="#888", font=("TkDefaultFont", 8))
+        self.knob = self.pad.create_oval(c - KNOB_R, c - KNOB_R, c + KNOB_R, c + KNOB_R, fill="#c0392b", outline="#7b241c")
+        self.pad.bind("<ButtonPress-1>", self._pad_mouse)
+        self.pad.bind("<B1-Motion>", self._pad_mouse)
+        self.pad.bind("<ButtonRelease-1>", self._pad_release)
+        row3 = tk.Frame(st)
+        row3.pack(fill="x")
+        self.latch_var = tk.BooleanVar(value=bool(self.ctl.joy_latch))
+        tk.Checkbutton(row3, text="Latch", variable=self.latch_var, command=self._set_latch).pack(side="left")
+        tk.Button(row3, text="Stop (centre)", command=self._pad_centre).pack(side="right")
+        self.joy_lbl = tk.Label(st, text="", anchor="w", font=("Courier", 9))
+        self.joy_lbl.pack(fill="x")
+
+    # -- steering ---------------------------------------------------------------------------------------------------
+    def _set_steer(self) -> None:
+        self.ctl.set_steer_mode(self.steer_var.get())
+        self.refresh(force=True)
+
+    def _swap_lead(self) -> None:
+        self.ctl.toggle_swap()
+        self.refresh(force=True)
+
+    def _set_latch(self) -> None:
+        self.ctl.joy_latch = bool(self.latch_var.get())
+        if not self.ctl.joy_latch:
+            self.ctl.centre_joystick()
+        self.refresh(force=True)
+
+    def _pad_mouse(self, event) -> None:
+        if self.ctl.steer_mode != "joystick":                  # grabbing the stick switches to it (the stick starts centred)
+            self.ctl.set_steer_mode("joystick")
+            self.steer_var.set("joystick")
+        c = PAD_PX / 2.0
+        self.ctl.set_joystick((event.x - c) / (c - KNOB_R), (c - event.y) / (c - KNOB_R))
+        self.refresh(force=True)
+
+    def _pad_release(self, _event) -> None:
+        self.ctl.release_joystick()
+        self.refresh(force=True)
+
+    def _pad_centre(self) -> None:
+        self.ctl.centre_joystick()
+        self.refresh(force=True)
+
+    def _refresh_steering(self) -> None:
+        ctl = self.ctl
+        if self.steer_var.get() != ctl.steer_mode:
+            self.steer_var.set(ctl.steer_mode)
+        if bool(self.latch_var.get()) != ctl.joy_latch:
+            self.latch_var.set(ctl.joy_latch)
+        self.lead_lbl.config(text="Lead: " + ctl.lead_label(), fg="#b35900" if ctl.swapped else "#000000")
+        c, span = PAD_PX / 2.0, PAD_PX / 2.0 - KNOB_R
+        x, y = c + ctl.joy[0] * span, c - ctl.joy[1] * span
+        self.pad.coords(self.knob, x - KNOB_R, y - KNOB_R, x + KNOB_R, y + KNOB_R)
+        live = ctl.steer_mode == "joystick"
+        self.pad.config(bg="#f4f4f0" if live else "#dcdcdc")
+        v, k = ctl.lead_command()
+        self.joy_lbl.config(text=f"v {v:+.2f} m/s   curvature {k:+.3f} /m" + ("" if live else "  (set-points)"))
 
     def _build_setpoints(self) -> None:
         tk, ctl, sp = self.tk, self.ctl, self.sp
@@ -217,6 +304,8 @@ class ControlWindow:
         """After an XML reload: new set-point list and a new simulation behind the same windows."""
         self.ctl, self.sandbox = ctl, sandbox
         self.pause_var.set(ctl.pause_on_compression)
+        self.steer_var.set(ctl.steer_mode)
+        self.latch_var.set(ctl.joy_latch)
         for name, var in self.flag_vars.items():
             var.set(ctl.flags[name])
         self._build_setpoints()
@@ -286,6 +375,7 @@ class ControlWindow:
             name.config(bg="#ffe9a8" if sel else self.root.cget("bg"), text=("> " if sel else "  ") + p.label)
             val.config(text=f"{p.value:+8.3f} {p.unit}   step {p.step * p.scale:g}   [{p.lo:g}..{p.hi:g}]",
                        bg="#ffe9a8" if sel else self.root.cget("bg"))
+        self._refresh_steering()
         self.pause_btn.config(text="Resume physics (Space)" if self.ctl.paused else "Pause physics (Space)")
         if self.pause_var.get() != self.ctl.pause_on_compression:
             self.pause_var.set(self.ctl.pause_on_compression)

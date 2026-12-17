@@ -139,7 +139,7 @@ class UISchema:
 
 if __name__ == "__main__":
     from configsession import ConfigSession, dotted
-    ses = ConfigSession("VariableDrawbarController", [])
+    ses = ConfigSession("A2", [])
     keys = [r.key for r in ses.params()]
     ui = UISchema.load()
     probs = ui.validate(keys)

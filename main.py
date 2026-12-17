@@ -118,7 +118,7 @@ def main():
     elif args.set:
         meta["set"] = " ".join(args.set)
     meta.update({
-        "drawbar_mode": first_cfg.drawbar_mode,
+        "chassis_type": first_cfg.chassis_type,
         "bar_yaw_control": first_cfg.bar_yaw_control,
         "num_trailers": first_cfg.num_trailers,
         "ir_noise_std_deg": first_cfg.ir_noise_std_deg,
@@ -166,7 +166,7 @@ def main():
 
 def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", drive_fn=None, fc=None) -> bool:
     """Run one simulation. Returns True if it ran to duration_s, False if the viewer was closed first."""
-    print(f"[Sim] Loaded controller={cfg.controller_class} | mode={cfg.drawbar_mode} | path={cfg.active_path}")
+    print(f"[Sim] Loaded controller={cfg.controller_class} | chassis={cfg.chassis_type} | path={cfg.active_path}")
 
     xml_str = generate_mujoco_xml(cfg)
     model = mujoco.MjModel.from_xml_string(xml_str)

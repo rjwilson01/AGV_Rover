@@ -1,6 +1,6 @@
 """Sign-convention self-check: short open-loop manoeuvres in the real MuJoCo model, with a PASS/FAIL verdict each.
 
-Run:  uv run main.py VariableDrawbarController --selfcheck [--tests <files>]   (headless, ~1 minute)
+Run:  uv run main.py A2 --selfcheck [--tests <files>]   (headless, ~1 minute)
 Writes the verdicts and the time series into sim_log.csv (as '# ' lines plus a table) so `runtest` pushes them.
 
 Conventions being verified (x forward, y left, z up, yaw counter-clockwise positive):
@@ -126,7 +126,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
                     peak_lat * sign < -0.02, f"peak follower lateral offset in the lead frame {peak_lat:+.3f} m")
             rows += rig.rows
     else:
-        verdicts.append("SKIP | hinge tests need bar_yaw_control (Variable build)")
+        verdicts.append("SKIP | hinge tests need bar_yaw_control (chassis B)")
         print(verdicts[-1])
 
     # 3. whole chain, both turn directions: controller wheel law + controller hinge command (physical sign) together.

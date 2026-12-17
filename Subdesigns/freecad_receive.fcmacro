@@ -89,9 +89,10 @@ else:
             return
         try:
             import FreeCADGui
-            cam = FreeCADGui.ActiveDocument.ActiveView.getCameraNode()      # the Coin3D camera (pivy is shipped with FreeCAD)
-            c = cam.position.getValue()
-            cam.position.setValue(c[0] + pos[0] - last[0], c[1] + pos[1] - last[1], c[2] + pos[2] - last[2])
+            from pivy import coin            # must be imported first: it loads the SWIG wrapper getCameraNode() needs ("No SWIG wrapped library loaded")
+            cam = FreeCADGui.ActiveDocument.ActiveView.getCameraNode()      # the Coin3D camera
+            x, y, z = cam.position.getValue().getValue()
+            cam.position.setValue(coin.SbVec3f(x + pos[0] - last[0], y + pos[1] - last[1], z + pos[2] - last[2]))
         except Exception as e:
             if not state.get("track_warned"):
                 state["track_warned"] = True

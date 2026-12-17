@@ -97,13 +97,10 @@ git:
 	git status
 
 
-animate:
 MJMODEL := $(MJDIR)/mjmodel.xml
-FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe
-SIM_SCRIPT := .\Subdesigns\animate.py
-SENDER_SCRIPT := .\Subdesigns\mujoco_sender.py
+# animate.ps1 holds the FreeCAD path and the two script paths as its own defaults; pass -FreeCadPath, -AnimateScript or -SenderScript
+# below only to override them (for example for another FreeCAD install).
 ANIMATE_PS1 := .\Subdesigns\animate.ps1
-ANIMATE_SCRIPT := .\Subdesigns\animate.py
 
 FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
@@ -117,10 +114,7 @@ $(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
 
 # the sender sends STOP when it ends (window closed or Ctrl-C), which closes FreeCAD
 animate: $(MJMODEL) $(PARTS_STAMP)   ## MuJoCo to FreeCAD animation (builds the part files first if stale)
-	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)" \
-		-FreeCadPath "$(FREECAD)" \
-		-AnimateScript "$(ANIMATE_SCRIPT)" \
-		-SenderScript "$(SENDER_SCRIPT)"
+	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)"
 
 TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 

@@ -199,12 +199,14 @@ class Sandbox:
         quats = [data.body(f"trailer_{i}").xquat for i in range(1, cfg.num_trailers + 1)]
         extra = dict(self.controller.get_telemetry())
         if self.swapped:                                         # per-trailer and per-hitch channels come in the lead's own numbering: put them back
-            for k in [k for k in extra if k.startswith(("trailer", "joint")) and "/" in k]:
+            dropped = {k for k in extra if k.startswith(("trailer", "joint")) and "/" in k}
+            for k in dropped:
                 extra.pop(k)
-            for i, (v, w) in enumerate(self.states, start=1):
-                extra[f"trailer{i}/v_cmd_mps"], extra[f"trailer{i}/omega_cmd_rad_s"] = round(float(v), 4), round(float(w), 4)
-            for h, (r_cmd, f_cmd) in enumerate(r["bar_lengths"], start=1):
-                extra[f"joint{h}/rear_bar_cmd_m"], extra[f"joint{h}/front_bar_cmd_m"] = round(float(r_cmd), 4), round(float(f_cmd), 4)
+            if dropped:                                          # only what this controller emits (A1 has no bar commands)
+                for i, (v, w) in enumerate(self.states, start=1):
+                    extra[f"trailer{i}/v_cmd_mps"], extra[f"trailer{i}/omega_cmd_rad_s"] = round(float(v), 4), round(float(w), 4)
+                for h, (r_cmd, f_cmd) in enumerate(r["bar_lengths"], start=1):
+                    extra[f"joint{h}/rear_bar_cmd_m"], extra[f"joint{h}/front_bar_cmd_m"] = round(float(r_cmd), 4), round(float(f_cmd), 4)
         extra["view/lead_swapped"] = int(self.swapped)
         extra["view/steer_joystick"] = int(ctl.steer_mode == "joystick")
         extra["view/joy_x"], extra["view/joy_y"] = round(ctl.joy[0], 3), round(ctl.joy[1], 3)

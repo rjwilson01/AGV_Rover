@@ -34,6 +34,64 @@ def joint_eulers(cfg, data, trailer_quats) -> list[tuple[float, float, float]]:
     return [quat_to_euler(data.joint(f"ball_joint_{j}").qpos) for j in range(1, cfg.num_trailers)]
 
 
+def wheel_contact_metrics(cfg, model, data) -> dict[str, float]:
+    """What MuJoCo is calculating at each tyre: the contact force it solved for, split into the normal load and the friction force
+    along the rolling direction and sideways, the friction coefficient it used, and how close the friction is to its limit.
+
+    Per wheel (side l / r) of trailer N, summed over that wheel's contacts with the ground:
+        trailerN/wheel_normal_{s}_N   normal (load) force
+        trailerN/wheel_long_{s}_N     friction force along the rolling direction (+ = pushes the trailer forward)
+        trailerN/wheel_lat_{s}_N      friction force sideways (+ = towards the trailer's left)
+        trailerN/wheel_mu_{s}         sliding friction coefficient MuJoCo used (the larger of tyre and ground)
+        trailerN/wheel_util_{s}       |friction force| / (mu x normal): about 1 = at the friction limit, so the tyre is slipping;
+                                      well below 1 = gripping. 0 with no contact.
+    A wheel with high torque, near-zero speed and util well below 1 is stuck by the chain, not by the tyre; util near 1 with the wheel
+    still turning is a tyre skidding. Only the sliding friction (condim 3) is active in this model: see README, tyre friction."""
+    import mujoco                                            # local: the pure-kinematic tests import this module without MuJoCo
+
+    out: dict[str, float] = {}
+    ground = int(model.geom("ground").id)
+    n = int(data.ncon)
+    geom1 = np.asarray(data.contact.geom1)[:n]
+    geom2 = np.asarray(data.contact.geom2)[:n]
+    frame = np.asarray(data.contact.frame)[:n]
+    fric = np.asarray(data.contact.friction)[:n]
+    res = np.zeros(6)
+    up = np.array([0.0, 0.0, 1.0])
+    for i_t in range(1, cfg.num_trailers + 1):
+        for side in ("l", "r"):
+            body_id = int(model.body(f"t{i_t}_{side}").id)
+            wheel_geoms = set(np.flatnonzero(np.asarray(model.geom_bodyid) == body_id).tolist())
+            f_world = np.zeros(3)                               # total force of the ground ON this wheel, world frame
+            mu_used = []
+            for c in range(n):
+                a, b = int(geom1[c]), int(geom2[c])
+                if not ((a in wheel_geoms and b == ground) or (b in wheel_geoms and a == ground)):
+                    continue
+                mujoco.mj_contactForce(model, data, c, res)     # force on geom 2 in the contact frame: [normal, tangent1, tangent2, ...]
+                f_c = np.asarray(frame[c], dtype=float).reshape(3, 3).T @ res[:3]
+                f_world += f_c if b in wheel_geoms else -f_c    # we want the force on the wheel, whichever geom it is
+                mu_used.append(float(fric[c][0]))
+            if not mu_used:
+                n_load, long_f, lat_f, mu, util = 0.0, 0.0, 0.0, 0.0, 0.0
+            else:
+                axle = np.asarray(data.xmat[body_id], dtype=float).reshape(3, 3)[:, 1]      # hinge axis (y): does not turn with the wheel
+                fwd = np.cross(axle, up)
+                fwd /= max(np.linalg.norm(fwd), 1e-9)
+                left = np.cross(up, fwd)
+                n_load = float(f_world @ up)                    # the floor is flat: its normal is up
+                tang = f_world - n_load * up
+                long_f, lat_f = float(tang @ fwd), float(tang @ left)
+                mu = float(np.mean(mu_used))
+                util = float(np.linalg.norm(tang)) / max(mu * n_load, 1e-9) if n_load > 1e-6 else 0.0
+            out[f"trailer{i_t}/wheel_normal_{side}_N"] = round(n_load, 2)
+            out[f"trailer{i_t}/wheel_long_{side}_N"] = round(long_f, 2)
+            out[f"trailer{i_t}/wheel_lat_{side}_N"] = round(lat_f, 2)
+            out[f"trailer{i_t}/wheel_mu_{side}"] = round(mu, 3)
+            out[f"trailer{i_t}/wheel_util_{side}"] = round(util, 3)
+    return out
+
+
 def trailer_hitch_metrics(cfg, data, trailer_quats, joint_yaws, bar_yaws, joint_names_set) -> dict[str, float]:
     """Trailer attitude / height / wheel data, bar lengths and (with yaw tubes) tube yaw, ball angles and axle distance."""
     out: dict[str, float] = {}

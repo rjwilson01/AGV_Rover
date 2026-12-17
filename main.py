@@ -21,7 +21,7 @@ from safeguard import FollowerGuard, RetensionGuard
 from ir_camera import IRCameraModel, relative_euler
 from telemetry import TelemetryManager
 from telemetry_pack import (CORNER_SIGNS, cables_and_positions, hitch_names, joint_eulers as read_joint_eulers,
-                            loadcell_metrics, tension_forces, trailer_hitch_metrics)
+                            loadcell_metrics, tension_forces, trailer_hitch_metrics, wheel_contact_metrics)
 from test_sequence import DEFAULT_DURATION_S, Segment, parse_sequence
 from viewer_overlay import render_bar_yaw_overlay, render_path_overlay
 from xml_builder import generate_mujoco_xml
@@ -405,6 +405,7 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
             extra_metrics["guard/lead_speed_cmd_mps"] = round(v_lead_cmd, 3)
             extra_metrics["guard/lead_speed_meas_mps"] = round(v_lead_meas, 3)
             extra_metrics.update(trailer_hitch_metrics(cfg, data, trailer_quats, joint_yaws, bar_yaws, joint_names_set))
+            extra_metrics.update(wheel_contact_metrics(cfg, model, data))
             joint_cables, trailer_positions = cables_and_positions(cfg, data, capstan_names, tendon_names)
             # Timed test runs log the whole duration; interactive runs stop logging shortly after the vehicle stops
             if duration_s is not None or post_stop_time <= cfg.post_stop_log_sec:

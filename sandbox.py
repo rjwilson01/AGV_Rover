@@ -190,7 +190,7 @@ class Sandbox:
     def record_sample(self, telemetry) -> None:
         """Send one row to a TelemetryManager: the same channels (and PlotJuggler layout) as a normal run, from the sandbox state,
         plus view/* channels with the set-points and switches so a recording can be interpreted."""
-        from telemetry_pack import cables_and_positions, hitch_names, joint_eulers, loadcell_metrics, tension_forces, trailer_hitch_metrics
+        from telemetry_pack import cables_and_positions, hitch_names, joint_eulers, loadcell_metrics, tension_forces, trailer_hitch_metrics, wheel_contact_metrics
         r = getattr(self, "_rec", None)
         if r is None:
             return
@@ -211,6 +211,7 @@ class Sandbox:
         extra["view/steer_joystick"] = int(ctl.steer_mode == "joystick")
         extra["view/joy_x"], extra["view/joy_y"] = round(ctl.joy[0], 3), round(ctl.joy[1], 3)
         extra.update(trailer_hitch_metrics(cfg, data, quats, r["joint_yaws"], r["bar_yaws"], self.joints))
+        extra.update(wheel_contact_metrics(cfg, self.model, data))
         for p in ctl.params[:4]:
             extra[f"view/{p.key}"] = round(float(p.value), 4)
         for name, on in ctl.flags.items():

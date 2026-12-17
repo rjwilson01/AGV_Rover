@@ -20,6 +20,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -131,6 +132,9 @@ class FreeCadLink:
         env["AGV_UDP_PORT"] = str(self.addr[1])
         try:
             self.proc = subprocess.Popen([FREECAD_EXE, str(script)], env=env)
+            delay = float(os.environ.get("AGV_FC_DELAY", 5))        # let FreeCAD load the train and open its receiver before the run starts
+            print(f"[FreeCAD] waiting {delay:g} s for FreeCAD to load (AGV_FC_DELAY to change)")
+            time.sleep(delay)
         except OSError as exc:
             print(f"[FreeCAD] could not start {FREECAD_EXE}: {exc} (set AGV_FREECAD, or start FreeCAD yourself and run animate.py)")
 

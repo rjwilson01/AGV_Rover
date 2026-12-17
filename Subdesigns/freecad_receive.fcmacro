@@ -84,9 +84,10 @@ else:
         """Move the camera by the tracked body's movement since the last packet: the view keeps its angle and zoom, like MuJoCo's tracking camera."""
         pos = (q[0] * MM, q[1] * MM, q[2] * MM)
         last = state.get("track")
+        if last is None:                 # first packet: the view was framed on the BUILD pose, so measure the movement from there
+            objs_ = objs.get(TRACK_BODY)
+            last = tuple(objs_[0][2].Base) if objs_ else pos
         state["track"] = pos
-        if last is None:
-            return
         try:
             import FreeCADGui
             from pivy import coin            # must be imported first: it loads the SWIG wrapper getCameraNode() needs ("No SWIG wrapped library loaded")

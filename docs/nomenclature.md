@@ -1,5 +1,21 @@
 # Nomenclature for chassis, drawbars and joints
 
+## Algorithm numbers and chassis letters (user, 2026-12-17)
+
+Controllers, presets and builds are named by a number or a letter, not by a description. A name that tries to say what is free and what is
+controlled does not hold: "variable length and pitch drawbar" describes both A2 (with cables) and A3 (with a brace bar), so it names neither.
+The full description of each lives in `design.xml` (`control_algorithms`, `chassis_types`); the name is only the key.
+
+| Algorithm | Controller class, preset | Chassis | Short description (see design.xml for the full one) | Implemented |
+|---|---|---|---|---|
+| A1 | `A1Controller`, preset `A1` (was `FixedDrawbarController`) | A (`[drawbar] chassis = "A"`, was `mode = "fixed"`) | fixed-yaw, fixed-length drawbars, passive ball joint, skid steering | yes |
+| A2 | `A2Controller`, preset `A2` (was `VariableDrawbarController`) | B (`chassis = "B"`, was `mode = "variable"`) | controlled drawbar length and yaw, ball joint positioned by four cables | yes |
+| A3 | none yet | C | controlled length, yaw and pitch (brace bar), roll freedom, rigid joint, no cables | no |
+
+The reading "chassis A = algorithm A1, B = A2, C = A3" is mine (design.xml still lists it as to be confirmed); the code keeps the two letters
+apart in the config (`controller_class` and `chassis`), and a link in `configs/ui.toml` keeps the pair consistent in the Parameters window.
+The old names are still accepted by the loader.
+
 Set by the user on 2026-12-10. Names describe physical position in the train, not the role (leader or follower), so they stay the same after a lead swap and in reverse.
 
 ## Chassis

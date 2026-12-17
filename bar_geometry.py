@@ -1,4 +1,4 @@
-"""Geometry of the yaw-controlled drawbars (Variable build with cfg.bar_yaw_control = true).
+"""Geometry of the yaw-controlled drawbars (chassis B / algorithm A2 with cfg.bar_yaw_control = true).
 
 Each trailer end has a tube that pivots (yaw hinge, axis +Z) near the chassis edge. The drawbar
 slides inside the tube and ends in the passive ball joint. In the real build two horizontal cables

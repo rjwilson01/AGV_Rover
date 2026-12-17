@@ -7,7 +7,7 @@ else
 	make-menu
 endif
 PYTHON     ?= uv run python
-CONTROLLER ?= FixedDrawbarController #? VariableDrawbarController, FixedDrawbarController, BaseSnakeController
+CONTROLLER ?= A1 #? A1, A2
 TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= --freecad                 #? --freecad,

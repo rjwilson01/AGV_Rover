@@ -63,7 +63,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     ind = "\t" * depth
     is_lead = (idx == 1)
     is_last = (idx == cfg.num_trailers)
-    is_var = (cfg.drawbar_mode == "variable")
+    is_var = (cfg.chassis_type == "B")
 
     cx = cfg.chassis_half_len_m
     r_min, r_max = cfg.rear_bar_range_m
@@ -324,10 +324,10 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
 
 
 def generate_mujoco_xml(cfg: AGVConfig) -> str:
-    is_var = (cfg.drawbar_mode == "variable")
+    is_var = (cfg.chassis_type == "B")
     bars = cfg.bar_yaw_control
     if bars and not is_var:
-        raise ValueError("[bars] yaw_control = true requires drawbar mode = \"variable\"")
+        raise ValueError("[bars] yaw_control = true requires [drawbar] chassis = \"B\"")
     if bars:
         validate_bar_config(cfg)
         for w in bar_packaging_warnings(cfg):
@@ -386,7 +386,7 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
             rows.append(f'\t\t<accelerometer name="t{i}_acc" site="t{i}_imu"/>')
             rows.append(f'\t\t<gyro name="t{i}_gyro" site="t{i}_imu"/>')
         sensor_xml = "\t<sensor>\n" + "\n".join(rows) + "\n\t</sensor>\n"
-    return f"""<mujoco model="agv_{cfg.num_trailers}trailer_{cfg.drawbar_mode}">
+    return f"""<mujoco model="agv_{cfg.num_trailers}trailer_{cfg.chassis_type}">
 \t<option timestep="{cfg.sim_timestep_s:g}" gravity="0 0 -{cfg.sim_gravity_mps2:g}" integrator="{cfg.sim_integrator}"/>
 \t<visual>
 \t\t<global offwidth="1280" offheight="720"/>

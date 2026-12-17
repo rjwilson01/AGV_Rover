@@ -60,7 +60,7 @@ kf = box(655, 310, 300, 90, "kappa_follow(j) = kappa_ref + deviation\nread at th
 sg = box(655, 420, 300, 120, "Stall guard (safeguard.py)\nlead commanded vs GNSS speed: if the lead stalls the followers are scaled down so they do not shove it", "#ffffff")
 
 # ---- 4 hitch laws
-tl = box(1005, 60, 330, 120, "Tightness / bar length law (Variable build)\ntightness = |yaw needed at full length| / yaw range\nr = r_max - tightness (r_max - r_min), same for front f\nthen shortened further if the hitch pitch would ground the bars (bar_pitch_limit)", "#ffffff")
+tl = box(1005, 60, 330, 120, "Tightness / bar length law (A2, chassis B)\ntightness = |yaw needed at full length| / yaw range\nr = r_max - tightness (r_max - r_min), same for front f\nthen shortened further if the hitch pitch would ground the bars (bar_pitch_limit)", "#ffffff")
 ty = box(1005, 200, 330, 110, "Tube yaw law (feed-forward)\npsi_r = g atan(r kappa_follow), psi_f = g atan(f kappa_follow)\neach clipped to its tube range; total clipped to the hitch yaw range\nthe ball takes the rest", "#ffffff")
 ca = box(1005, 330, 330, 150, "Cable length (main.py / bar_geometry.py)\nfor each of 4 corners: |anchor distance| from\npsi_r, psi_f (MEASURED), ball yaw = cmd - tubes, ball pitch/roll\n(held from IR), bar lengths (MEASURED)\n- preload offset", "#ffffff")
 nofb = box(1005, 500, 330, 70, "NOTE: bar length and tube yaw are feed-forward on path curvature. There is no feedback on the measured hitch angle here.", "#fff8e1", "#d6a000")

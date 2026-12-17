@@ -1,0 +1,170 @@
+"""Smoke test of Sandbox.step (joystick steering, lead swap) against a stand-in for MuJoCo:   python test_sandbox_smoke.py
+
+There is no physics here: the model is a set of names, the data a set of numbers. It only proves the wiring (joystick -> lead command
+-> controller -> actuator names and signs, and the swap), not the dynamics. The dynamics need a run in real MuJoCo.
+"""
+from __future__ import annotations
+
+import sys
+import types
+
+import numpy as np
+
+
+class _Obj:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class _Act:
+    def __init__(self):
+        self._ctrl = np.float64(0.0)
+        self.force = np.float64(0.0)
+
+    @property
+    def ctrl(self):
+        return self._ctrl
+
+    @ctrl.setter
+    def ctrl(self, v):
+        self._ctrl = np.float64(v)
+
+
+class FakeData:
+    def __init__(self, n):
+        self.time = 1.0
+        self.n = n
+        self._act, self._joint = {}, {}
+
+    def body(self, name):
+        i = int(name.split("_")[1]) if name.startswith("trailer_") else 1
+        return _Obj(xquat=np.array([1.0, 0.0, 0.0, 0.0]), xpos=np.array([-1.7 * (i - 1), 0.0, 0.3]))
+
+    def actuator(self, name):
+        return self._act.setdefault(name, _Act())
+
+    def joint(self, name):
+        return self._joint.setdefault(name, _Obj(qpos=np.array([0.0])))
+
+    def tendon(self, name):
+        return _Obj(length=np.float64(1.0))
+
+
+def _fake_model(cfg):
+    n = cfg.num_trailers
+    acts = [f"m_t{i}_{s}" for i in range(1, n + 1) for s in ("l", "r")]
+    joints = []
+    for j in range(1, n):
+        acts += [f"act_slide_rear_{j}", f"act_slide_front_{j + 1}", f"act_yaw_rear_{j}", f"act_yaw_front_{j + 1}"]
+        acts += [f"cap_t{j}_t{j + 1}_{c}" for c in ("tl", "tr", "bl", "br")]
+        joints += [f"slide_rear_{j}", f"slide_front_{j + 1}", f"yaw_rear_{j}", f"yaw_front_{j + 1}"]
+    return _Obj(nu=len(acts), njnt=len(joints), actuator=lambda i: _Obj(name=acts[i]), joint=lambda i: _Obj(name=joints[i]))
+
+
+def _sandbox(preset="A2"):
+    sys.modules.setdefault("mujoco", types.SimpleNamespace(mj_kinematics=lambda m, d: None))
+    from config import load_config
+    from sandbox import Sandbox
+    cfg = load_config(preset)
+    sb = Sandbox(cfg, _fake_model(cfg), FakeData(cfg.num_trailers))
+    sb.ctl.pause_on_compression = False
+    return sb, cfg
+
+
+def _wheels(sb, cfg):
+    return [float(sb.data.actuator(f"m_t{i}_{s}").ctrl) for i in range(1, cfg.num_trailers + 1) for s in ("l", "r")]
+
+
+def test_joystick_forward_drives_every_wheel_forward():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.set_joystick(0.0, 1.0)
+    sb.step()
+    w = _wheels(sb, cfg)
+    assert all(x > 0.0 for x in w), w
+    assert abs(w[0] - cfg.v_center_mps / cfg.wheel_radius_m) < 1e-6              # full stick = joystick full-scale speed (default v_center)
+
+
+def test_setpoints_are_ignored_in_joystick_mode_and_stick_at_centre_stops():
+    sb, cfg = _sandbox()
+    sb.ctl.params[0].value = 1.0                                                  # lead_speed set-point
+    sb.ctl.set_steer_mode("joystick")
+    sb.step()
+    assert all(abs(x) < 1e-9 for x in _wheels(sb, cfg))
+
+
+def test_stick_left_is_a_left_turn_right_wheel_faster():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.set_joystick(-1.0, 1.0)
+    sb.step()
+    w = _wheels(sb, cfg)
+    assert w[1] > w[0], w[:2]
+
+
+def test_swap_lead_pulls_from_the_caboose():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.toggle_swap()
+    sb.ctl.set_joystick(0.0, 1.0)
+    sb.step()
+    assert sb.swapped
+    w = _wheels(sb, cfg)
+    assert all(x < 0.0 for x in w), w                                             # own forward of the caboose is physical backward
+    assert abs(w[-1] + cfg.v_center_mps / cfg.wheel_radius_m) < 1e-6              # the caboose is the lead and runs at the commanded speed
+    assert "caboose" in sb.ctl.readout
+
+
+def test_swap_back_restores_front_lead():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.toggle_swap()
+    sb.step()
+    sb.ctl.toggle_swap()
+    sb.ctl.set_joystick(0.0, 1.0)
+    sb.step()
+    assert not sb.swapped and all(x > 0.0 for x in _wheels(sb, cfg))
+
+
+def test_swap_stops_the_lead_and_centres_the_stick():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.set_joystick(0.4, 0.9)
+    sb.ctl.params[0].value = 0.7
+    sb.ctl.toggle_swap()
+    assert sb.ctl.joy == [0.0, 0.0] and sb.ctl.get("lead_speed") == 0.0
+
+
+def test_state_survives_a_reload():
+    from manual import ManualControls
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.toggle_swap()
+    sb.ctl.joy_latch = True
+    new = ManualControls(cfg)
+    new.copy_state_from(sb.ctl)
+    assert (new.steer_mode, new.swapped, new.joy_latch) == ("joystick", True, True)
+
+
+def test_a1_chassis_also_works_swapped():
+    sb, cfg = _sandbox("A1")
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.toggle_swap()
+    sb.ctl.set_joystick(0.0, 1.0)
+    sb.step()
+    assert all(x < 0.0 for x in _wheels(sb, cfg))
+
+
+if __name__ == "__main__":
+    failed = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print(f"PASS {name}")
+            except Exception as exc:                       # noqa: BLE001  (a smoke test reports every failure)
+                failed += 1
+                import traceback
+                traceback.print_exc()
+                print(f"FAIL {name}: {exc!r}")
+    sys.exit(1 if failed else 0)

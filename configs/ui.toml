@@ -5,7 +5,7 @@
 
 [[group]]
 name = "Program control"
-match = ["simulation.*", "viewer.*", "drawbar.controller_class", "drawbar.mode"]
+match = ["simulation.*", "viewer.*", "drawbar.controller_class", "drawbar.chassis"]
 
 [[group]]
 name = "Path"
@@ -43,30 +43,30 @@ from = "paths"                       # the names of the tables under [paths]
 options = ["RK4", "Euler", "implicit", "implicitfast"]
 
 [choice."drawbar.controller_class"]
-options = ["FixedDrawbarController", "VariableDrawbarController"]
+options = ["A1Controller", "A2Controller"]
 
-[choice."drawbar.mode"]
-options = ["fixed", "variable"]
+[choice."drawbar.chassis"]
+options = ["A", "B"]
 
 # ---- parameters that must move together ------------------------------------------------------------------------------
-# Picking a value in any member sets the others from the matching row. The controller class and the drawbar mode are one
-# choice: the Variable controller commands telescoping bars that the "fixed" model does not have (and the reverse).
+# Picking a value in any member sets the others from the matching row. The algorithm (controller class) and the chassis type are
+# one choice: A2 commands telescoping bars and yaw tubes that chassis A does not have (and the reverse). A3 / chassis C is not built yet.
 [[link]]
-name = "Drawbar type"
-members = ["drawbar.controller_class", "drawbar.mode"]
-rows = [["FixedDrawbarController", "fixed"], ["VariableDrawbarController", "variable"]]
+name = "Algorithm and chassis"
+members = ["drawbar.controller_class", "drawbar.chassis"]
+rows = [["A1Controller", "A"], ["A2Controller", "B"]]
 
 # ---- one-way rules ------------------------------------------------------------------------------------------------------
 # When every `when` holds, the `then` values are set too (so a combination the code rejects cannot be built from this window).
 [[require]]
-why = "the fixed drawbar model has no yaw tubes"
-when = { "drawbar.mode" = "fixed" }
+why = "chassis A (fixed drawbars) has no yaw tubes"
+when = { "drawbar.chassis" = "A" }
 then = { "bars.yaw_control" = false }
 
 [[require]]
-why = "yaw tubes only exist on the variable drawbar"
+why = "yaw tubes only exist on chassis B (algorithm A2)"
 when = { "bars.yaw_control" = true }
-then = { "drawbar.mode" = "variable", "drawbar.controller_class" = "VariableDrawbarController" }
+then = { "drawbar.chassis" = "B", "drawbar.controller_class" = "A2Controller" }
 
 [[require]]
 why = "the estimate needs a GNSS receiver"

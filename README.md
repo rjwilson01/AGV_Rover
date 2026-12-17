@@ -1,12 +1,17 @@
 # AGV_Rover: snake AGV simulation
 
 MuJoCo simulation of a "snake" farm AGV: several two-wheeled trailers (water tank + battery on each) joined by telescoping
-drawbars and cables, driven by a leader / follow-the-leader controller. Two controller presets:
+drawbars and cables, driven by a leader / follow-the-leader controller. Controllers are named by **algorithm number** (A1, A2, A3)
+and chassis builds by **letter** (A, B, C), not by what they are made of (see `docs/nomenclature.md`):
 
-* **FixedDrawbarController**: fixed-length bars.
-* **VariableDrawbarController**: telescoping bars with commanded length and hinge angle. The variable bar was introduced
-  for two reasons: **(1) tighter, faster turns** (shorten the bars in a sharp curve) and **(2) less tyre skid**.
-  Tyre skid has not been studied yet; stabilise first.
+* **A1** (`A1Controller`, preset `A1`, chassis A): fixed-length, fixed-yaw drawbars, passive ball joint, steering by skid steer only.
+* **A2** (`A2Controller`, preset `A2`, chassis B): telescoping bars with commanded length and hinge angle, four cables on the ball joint.
+  The variable bar was introduced for two reasons: **(1) tighter, faster turns** (shorten the bars in a sharp curve) and
+  **(2) less tyre skid**. Tyre skid has not been studied yet; stabilise first.
+* **A3** (chassis C, brace bar and no cables): design only (`design.xml`), no controller and no model yet.
+
+The old names `FixedDrawbarController` and `VariableDrawbarController` still work as preset names (mapped to A1 and A2), and
+`drawbar.mode = fixed / variable` is read as chassis A / B, so existing command lines keep working.
 
 > This file is kept up to date as the project changes. The sections between `<!-- BEGIN:x -->` and `<!-- END:x -->` are
 > generated: run `make docs` (or `uv run make_readme.py`) after changing any TOML, test file or command-line option. `make help` lists all targets.
@@ -21,16 +26,16 @@ On your machine the usual form is the PowerShell wrapper (pulls, tags the build,
 command as the commit message and pushes):
 
 ```
-runtest VariableDrawbarController --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors
+runtest A2 --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors
 ```
 
 | Mode | Command | Writes |
 |---|---|---|
-| Normal run (viewer, runs until closed) | `uv run main.py VariableDrawbarController` | `sim_log.csv` (if `save_csv_log`) |
-| Timed test sequence | `uv run main.py VariableDrawbarController --tests 30-t_real_layout,t_w35_p03` | `sim_test_log.csv` |
-| **Manual model review** (physics on, controller off, keyboard set-points) | `uv run main.py VariableDrawbarController --view --tests 1-t_real_layout,t_w35_p03` | nothing (`--dump-xml FILE` writes the MJCF) |
-| **Impulse / step response** (open-loop lead) | `uv run main.py VariableDrawbarController --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0` | `sim_test_log.csv` |
-| **Sign-convention self-check** | `uv run main.py VariableDrawbarController --selfcheck --tests 1-t_real_layout,t_w35_p03` | `sim_test_log.csv` (verdicts as `# PASS/FAIL` lines) |
+| Normal run (viewer, runs until closed) | `uv run main.py A2` | `sim_log.csv` (if `save_csv_log`) |
+| Timed test sequence | `uv run main.py A2 --tests 30-t_real_layout,t_w35_p03` | `sim_test_log.csv` |
+| **Manual model review** (physics on, controller off, keyboard set-points) | `uv run main.py A2 --view --tests 1-t_real_layout,t_w35_p03` | nothing (`--dump-xml FILE` writes the MJCF) |
+| **Impulse / step response** (open-loop lead) | `uv run main.py A2 --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0` | `sim_test_log.csv` |
+| **Sign-convention self-check** | `uv run main.py A2 --selfcheck --tests 1-t_real_layout,t_w35_p03` | `sim_test_log.csv` (verdicts as `# PASS/FAIL` lines) |
 | Headless | add `--no-viewer` | as above |
 | PlotJuggler | add `--plotjuggler` (off by default; UDP streaming is always on) | `plotjuggler.log` |
 
@@ -44,8 +49,16 @@ available) has:
 
 * a **checkbox per algorithm** (wheel law, bar-length law, tube-yaw law, pitch limit, tube geometry in the wheel law, measured vs
   commanded cables, ball pitch/roll hold): checked = the controller's output is used, unchecked = your set-point;
+* **steering and lead** (top right): *Set-points* or *Joystick*, and a **Swap lead** button. There is no path follower in the sandbox;
+  the lead's speed and curvature come from the set-points, or from the **joystick pad** (drag the red knob: up = forward, down =
+  reverse, left = left turn; full-scale speed and curvature are two set-point rows, the curvature defaulting to what the hitches
+  can follow). The pad springs back to centre when released unless **Latch** is ticked; **Stop (centre)** centres it; in joystick
+  mode the arrow keys move the stick in steps and Backspace centres it. `J` toggles the steering mode, `L` swaps the lead.
+  **Swap lead** makes the last trailer (the caboose) the lead: the same controller runs on the mirrored train (`leadswap.py`: bars,
+  tube ranges and yaw limits swap ends, left and right swap, own forward is physical -x), so the train is **pulled** the other way, never
+  pushed. Swapping stops the lead and centres the stick. The choice survives *Reload XML*;
 * **set-points** with -/+ buttons and keys (held keys and held buttons repeat): lead speed, lead curvature, the curvature the followers
-  see, an all-wheel speed (for wheel law off), and per hitch the yaw, ball pitch/roll, rear and front bar length;
+  see, an all-wheel speed (for wheel law off), the joystick full-scales, and per hitch the yaw, ball pitch/roll, rear and front bar length;
 * a **live readout**: IR hitch angle, bar and tube yaw commanded vs measured, cable commanded vs actual length, wheel commands and the
   follower law's (v, w).
 
@@ -66,11 +79,11 @@ start visible, all `true` by default; closing one just hides it):
   The layout comes from `configs/ui.toml` (the simulator never reads it): parameters are **grouped** (Program control, Path,
   Navigation, Sensors, Controller, Drawbars and cables, Vehicle, Actuators and ground; anything unmatched goes under *Other*),
   booleans get **tick boxes**, parameters with a `[choice]` get **drop-downs** (`controller.active_path` lists the tables under
-  `[paths]`; `simulation.integrator`; `drawbar.controller_class`; `drawbar.mode`), and a `[[link]]` makes parameters move together:
-  the controller class and the drawbar mode are one choice (the Variable controller commands telescoping bars that the `fixed`
-  model does not have), so picking either sets both. Hover a name (or click a text box) to see the comment from the TOML.
-  `[[require]]` rules in the same file are one-way dependencies (e.g. `drawbar.mode = fixed` forces `bars.yaw_control = false`;
-  ticking `bars.yaw_control` switches to the variable drawbar; `nav.gnss_in_loop` needs `gnss.enabled`), so a combination the code
+  `[paths]`; `simulation.integrator`; `drawbar.controller_class`; `drawbar.chassis`), and a `[[link]]` makes parameters move together:
+  the algorithm and the chassis type are one choice (A2 commands telescoping bars and yaw tubes that chassis A does not have),
+  so picking either sets both. Hover a name (or click a text box) to see the comment from the TOML.
+  `[[require]]` rules in the same file are one-way dependencies (e.g. `drawbar.chassis = A` forces `bars.yaw_control = false`;
+  ticking `bars.yaw_control` switches to chassis B and A2; `nav.gnss_in_loop` needs `gnss.enabled`), so a combination the code
   rejects cannot be built from the window. **Reload XML** checks the settings first and refuses with the reason (red banner)
   instead of crashing the viewer. Switching the class here does not copy the other preset's own values; use the command line
   for a full preset change.
@@ -88,7 +101,7 @@ See `docs/ALGORITHMS.md` and `docs/architecture.drawio` for what each stage does
 | `--base free` | normal free vehicle |
 | `--no-friction` | floor friction 0 **and** `condim=1` on every geom. MuJoCo uses the larger friction of the two geoms in contact, so zeroing the floor alone would not be enough |
 
-Example: `uv run main.py VariableDrawbarController --view --no-friction --tests 1-t_real_layout,t_w35_p03`
+Example: `uv run main.py A2 --view --no-friction --tests 1-t_real_layout,t_w35_p03`
 
 ### Impulse / step response (`--drive`)
 Replaces the lead's path following with an open-loop profile; the follower algorithm runs unchanged. Spec:
@@ -152,7 +165,7 @@ Example: `20-t_real_layout,t_w35_p03,20+t_wide_uturn`.
 <!-- AUTO-GENERATED by make_readme.py (uv run make_readme.py / make docs). Edit the TOMLs, cli.py or make_readme.py, not this block: it is overwritten. -->
 | Option | Description |
 |---|---|
-| `preset` | controller preset, e.g. VariableDrawbarController |
+| `preset` | preset = algorithm: A1 (fixed drawbars, chassis A) or A2 (variable drawbars with cables, chassis B) |
 | `--tests SPEC` | test sequence, e.g. 200-a,b,c,100-d,e,100+f,g  (seconds, then - = reset to defaults / + = keep previous files, then files in configs/test/; each group runs once its files are loaded) |
 | `--set SECTION.KEY=VALUE` | override one config value (TOML syntax); beats every test file. Repeatable. |
 | `--plotjuggler` | launch PlotJuggler (off by default) |
@@ -170,11 +183,11 @@ Example: `20-t_real_layout,t_w35_p03,20+t_wide_uturn`.
 ## 5. Parameter reference
 <!-- BEGIN:params -->
 <!-- AUTO-GENERATED by make_readme.py (uv run make_readme.py / make docs). Edit the TOMLs, cli.py or make_readme.py, not this block: it is overwritten. -->
-Value shown = `common.toml`; the Variable / Fixed columns show a controller-specific override (blank = inherits).
+Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific override (blank = inherits).
 
 ### `[geometry]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `num_trailers` | 3 |  |  |  |
 | `chassis_half_len_m` | 0.45 |  |  |  |
@@ -195,7 +208,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[tank_slosh]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `water_liters_per_trailer` | 120.0 |  |  |  |
 | `slosh_mass_fraction` | 0.60 |  |  |  |
@@ -208,7 +221,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[actuators]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `lead_wheel_kv` | 45.0 |  |  |  |
 | `trailer_wheel_kv` | 35.0 |  |  |  |
@@ -221,7 +234,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[controller]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `active_path` | "u_turn_orchard" | "u_turn_orchard" |  |  |
 | `goal_tol_m` | 0.25 |  |  |  |
@@ -244,7 +257,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 | `ref_dev_max` | 0.35 |  |  | clip on the deviation curvature, 1/m |
 | `wheel_use_tube_geometry` | true |  |  | yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths |
 | `cable_use_measured_tubes` | true |  |  | yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour) |
-| `bar_pitch_limit` | true |  |  | Variable build: shorten the bars when hitch pitch would put a bar end on the ground |
+| `bar_pitch_limit` | true |  |  | chassis B (A2): shorten the bars when hitch pitch would put a bar end on the ground |
 | `bar_ground_margin_m` | 0.06 |  |  | clearance kept under the bars, m |
 | `planner_runout_m` | 3.0 |  |  | straight extension past the goal so the lookahead never collapses onto it; the train still stops at the real goal |
 | `guard_enabled` | true |  |  | Followers stop if the lead is commanded to move but isn't (blocked/collided) |
@@ -273,7 +286,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[simulation]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `udp_host` | "127.0.0.1" |  |  |  |
 | `udp_port` | 9870 |  |  |  |
@@ -287,13 +300,13 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[terrain]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `ground_friction` | [0.85, 0.005, 0.0005] |  |  | sliding, torsional, rolling (the floor geom) |
 
 ### `[viewer]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `camera_distance_m` | 6.0 |  |  |  |
 | `camera_azimuth_deg` | 90.0 |  |  |  |
@@ -307,7 +320,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[paths]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `paddock_turn` | [ |  |  |  |
 | `u_turn_wide` | [ |  |  |  |
@@ -316,7 +329,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[imu]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `enabled` | true |  |  | One 6-axis IMU per trailer (Bosch BMI088). Values are datasheet figures; sample-and-hold at rate_hz. |
 | `rate_hz` | 400 |  |  |  |
@@ -334,7 +347,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[loadcell]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `enabled` | true |  |  | Cable load cells at the fixed end of each cable (signed, N). The optional bar cell measures axial force through the bar. |
 | `noise_n` | 1.0 |  |  | rms noise |
@@ -347,7 +360,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[gnss]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `enabled` | true |  |  | Lead-trailer RTK GNSS (u-blox ZED-F9P class). Feeds the follower stall guard's speed; with [nav] gnss_in_loop = true it also gives the controller its position and heading. |
 | `rate_hz` | 10 |  |  |  |
@@ -361,7 +374,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[nav]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `gnss_in_loop` | false |  |  | false: the simulator's true pose (ideal). true: the GNSS + gyro + odometry estimate |
 | `use_gyro` | true |  |  | heading from the lead's gyro, corrected by the GNSS course; false = course only |
@@ -371,7 +384,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[ir_camera]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `noise_std_deg` | 0.0 |  |  | Gaussian noise per axis (deg) |
 | `latency_s` | 0.0 |  |  | measurement delay (s) |
@@ -380,17 +393,17 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[mass_layout]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `battery_mass_kg` | 0.0 |  |  | part of trailer_dry_mass_kg, modelled as its own block (kg) |
 | `water_rigid_z_m` | 0.06 |  |  | height of the non-sloshing water block above the chassis centre (m) |
 
 ### `[bars]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `min_engagement_m` | 0.10 |  |  | build check: minimum rod-in-tube overlap at full extension (m) |
-| `yaw_control` | – | true |  | Each drawbar sits in a tube that pivots (yaw) near the trailer edge. The simulation commands the tube yaw angle directly (the real build drives it with pull/pull cables); the bar length is the separate slider actuator. The ball joint between the two bar tips is passive, and the 4 trailer-to-trailer cables are kept as on the Fixed build. Values below are PLACEHOLDERS - replace with the real build. |
+| `yaw_control` | – | true |  | Each drawbar sits in a tube that pivots (yaw) near the trailer edge. The simulation commands the tube yaw angle directly (the real build drives it with pull/pull cables); the bar length is the separate slider actuator. The ball joint between the two bar tips is passive, and the 4 trailer-to-trailer cables are kept as on chassis A. Values below are PLACEHOLDERS - replace with the real build. |
 | `rear_yaw_range_deg` | – | [-25.0, 25.0] |  | commanded yaw range of each rear tube (rear bar of trailer n) |
 | `front_yaw_range_deg` | – | [-25.0, 25.0] |  | commanded yaw range of each front tube (front bar of trailer n+1) |
 | `pivot_inset_m` | – | 0.05 |  | tube pivot sits this far inside the chassis end |
@@ -405,10 +418,10 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 ### `[drawbar]`
 
-| Key | Default | Variable | Fixed | Description |
+| Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
-make
-| `mode` | – | "variable" | "fixed" |  |
+| `controller_class` | – | "A2Controller" | "A1Controller" |  |
+| `chassis` | – | "B" | "A" |  |
 | `rear_bar_range_m` | – | [1.00, 1.50] | [0.80, 0.80] |  |
 | `front_bar_range_m` | – | [1.00, 1.50] | [0.80, 0.80] |  |
 | `yaw_angle_range_deg` | – | [-40.0, 50.0] | [-38.0, 38.0] | Limit on the commanded trailer-to-trailer yaw per hitch (rear bar yaw + front bar yaw + ball yaw). The per-bar tube limits are in [bars] below; ball_joint_limit_deg is the physical stop on the ball. |
@@ -492,6 +505,9 @@ Header lines start with `# ` (`log_version`, `git_commit`, `build_tag`, `started
 * Tyre-skid reduction (a purpose of the variable bar) is not yet studied.
 
 ## 9. Change log (newest first)
+
+* **Joystick steering and lead swap in the `--view` Tk window.** *Steering* selector (Set-points / Joystick), a 200 px joystick pad (up/down = speed, left/right = curvature, spring return or Latch, Stop button, arrow keys move it, `J` toggles), and a **Swap lead** button (`L`): the caboose leads and the train is pulled the other way. The swap runs the unchanged controller on the mirrored train (`leadswap.py`, mapping table in its docstring) and turns its outputs back into physical commands; `sandbox.py` rebuilds the controller on a swap, `manual.py` holds the stick, latch and lead state (kept over *Reload XML*), and recordings get `view/lead_swapped`, `view/steer_joystick`, `view/joy_x`, `view/joy_y` with the per-trailer and per-hitch controller channels put back into physical numbering. `test_leadswap.py` integrates the train kinematically under the real controller, led from either end, and checks every hitch point stays joined (1.8 mm worst gap; each wrong mapping tried tears it apart by 200 mm or more); `test_sandbox_smoke.py` runs `Sandbox.step` against a stand-in model. **Not run in MuJoCo or Tk** (neither is available in the cloud copy): the dynamics of a pulled-from-the-back train, the pad's feel, and a swap while the train is bent are for your run.
+* **Names are algorithm numbers and chassis letters.** `FixedDrawbarController` -> `A1Controller` (preset `A1`, `configs/A1.toml`, chassis A), `VariableDrawbarController` -> `A2Controller` (preset `A2`, `configs/A2.toml`, chassis B); `[drawbar] mode = fixed / variable` -> `[drawbar] chassis = A / B` (`AGVConfig.drawbar_mode` -> `chassis_type`); chassis C (brace bar, A3) is rejected with a clear message until it is modelled. The old preset, class and mode names are still read (`config.LEGACY_*`). Reason (user, 2026-12-17): the names tried to say what is free and what is controlled and that does not fit in a name, so the number and the letter stand for the whole description in `design.xml`. `ui.toml` drop-downs, link and require rules, `Makefile` (`CONTROLLER ?= A1`), the README generator columns and the docs follow. Update any local wrapper (`runtest`, the make menu) when convenient.
 
 * Fix: `--view` / runs failed with `mass and inertia of moving bodies must be larger than mjMINVAL` (element `t2_pitch_pin`). The coupling part's pitch-pin and swivel bodies had hinge joints but no geom, so zero mass; each now has a small explicit `<inertial>` (0.05 kg, 1e-5 kg m2, `COUPLING_LINK_*` in `xml_builder.py`). XML generation checked; MuJoCo compile not run here.
 * `--ir-camera` command-line flag: same as `--set controller.use_ir_camera_feedback=true` (appended last, so it beats test files and earlier `--set`), so the cable pitch/roll trim runs on the simulated IR camera readings. The sensor model (`[ir_camera]`) was already in `main` (the `ir-camera` branch commit 2988b79 is superseded by it), so that branch was not merged.

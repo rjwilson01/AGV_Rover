@@ -2,8 +2,9 @@
 
 Each frame:
   1. the IR camera model reads the true trailer orientations (as in a normal run);
-  2. the real controller step() runs with an open-loop lead (speed and curvature are your set-points) and, optionally,
-     a fixed curvature that every follower sees (the path ahead);
+  2. the real controller step() runs with an open-loop lead (speed and curvature come from the set-points or the joystick) and,
+     optionally, a fixed curvature that every follower sees (the path ahead). With 'Swap lead' the caboose leads: the controller then
+     runs on the mirrored train (leadswap.py) and its outputs are turned back into physical commands;
   3. per algorithm switch (see manual.py) the controller's output OR your manual set-point is written to the actuators;
   4. the hitch cables are sized exactly as in main.py.
 So what you see here is what main.py would command from the same inputs. (main.py's actuator code is mirrored here, not
@@ -19,6 +20,8 @@ import numpy as np
 from bar_geometry import ball_ypr_from_trailer_relative, trailer_cable_len
 from BaseSnakeController import calc_cable_len, create_controller, quat_to_euler
 from ir_camera import IRCameraModel, relative_euler
+from leadswap import (mirror_cfg, mirror_ir, mirror_pose, unmirror_bar_lengths, unmirror_bar_yaws, unmirror_joint_yaws,
+                      unmirror_states, unmirror_wheels)
 from manual import ManualControls
 
 CORNER_SIGNS = (("tl", 1.0, 1.0), ("tr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0))   # same as main.py
@@ -31,8 +34,8 @@ class Sandbox:
         self.ctl = ManualControls(cfg)
         self.base_cfg = cfg
         self.cfg = replace(cfg, **self.ctl.cfg_overrides())
-        self.controller = create_controller(self.cfg)
-        self.controller.drive = self._drive
+        self.swapped = bool(self.ctl.swapped)               # the lead the running controller was built for
+        self.controller = self._make_controller()
         self.ir = IRCameraModel(self.cfg)
         self.actuators = {model.actuator(i).name for i in range(model.nu)}
         self.joints = {model.joint(i).name for i in range(model.njnt)}
@@ -44,15 +47,31 @@ class Sandbox:
         self.baseline = [None] * max(cfg.num_trailers - 1, 0)      # resting cable sum per hitch (tared at 0.5 s or by the button)
         self._cable_sum = [0.0] * max(cfg.num_trailers - 1, 0)
 
-    # open-loop lead: speed and curvature from the set-points
+    # open-loop lead: speed and curvature from the set-points or the joystick, in the lead's own frame (up = its forward)
     def _drive(self, t):
-        return self.ctl.get("lead_speed"), self.ctl.get("lead_kappa")
+        return self.ctl.lead_command()
+
+    def _own_cfg(self):
+        """The config the controller works with: the physical one, or the mirrored one while the caboose leads."""
+        return mirror_cfg(self.cfg) if self.swapped else self.cfg
+
+    def _make_controller(self):
+        ctl = create_controller(self._own_cfg())
+        ctl.drive = self._drive
+        return ctl
+
+    def _sync_lead(self) -> None:
+        """'Swap lead' pressed: rebuild the controller for the other end (its history starts again; the physics goes on)."""
+        if self.ctl.swapped != self.swapped:
+            self.swapped = bool(self.ctl.swapped)
+            self.controller = self._make_controller()
+            self.ir = IRCameraModel(self.cfg)
 
     def _sync_cfg(self) -> None:
         if self.ctl.flags != self._last_flags:
             self._last_flags = dict(self.ctl.flags)
             self.cfg = replace(self.base_cfg, **self.ctl.cfg_overrides())
-            self.controller.cfg = self.cfg
+            self.controller.cfg = self._own_cfg()
             self.ir = IRCameraModel(self.cfg)
 
     def apply_cfg(self, cfg) -> None:
@@ -64,13 +83,13 @@ class Sandbox:
             if field is not None and name != "ball_hold_ir" and hasattr(cfg, field):
                 self.ctl.flags[name] = bool(getattr(cfg, field))
         self.cfg = replace(cfg, **self.ctl.cfg_overrides())
-        self.controller = create_controller(self.cfg)
-        self.controller.drive = self._drive
+        self.controller = self._make_controller()
         self.ir = IRCameraModel(self.cfg)
         self._last_flags = dict(self.ctl.flags)
 
     # -- one frame ------------------------------------------------------------------------------------------------
     def step(self) -> None:
+        self._sync_lead()
         self._sync_cfg()
         cfg, data, model, ctl = self.cfg, self.data, self.model, self.ctl
         t = float(data.time)
@@ -79,14 +98,25 @@ class Sandbox:
         ir = self.ir.measure(t, quats)
         self._last_ir = ir
         pos_xy = np.array(data.body("trailer_1").xpos[:2], dtype=float)
-        hdg, _, _ = quat_to_euler(quats[0])
+        hdg, _, _ = quat_to_euler(quats[0])                      # trailer 1: what telemetry logs, whoever leads
         self.controller.sim_time = t
         self.controller.follow_override = ctl.get("follow_kappa")
-        wheel_vels, joint_yaws, bar_lengths = self.controller.step(pos_xy, hdg, ir_readings=ir)
+        if self.swapped:                                         # the controller sees the mirrored train, led by the caboose
+            lead_pos, lead_hdg = mirror_pose(np.array(data.body(f"trailer_{cfg.num_trailers}").xpos[:2], dtype=float),
+                                             quat_to_euler(quats[-1])[0])
+            wheel_vels, joint_yaws, bar_lengths = self.controller.step(lead_pos, lead_hdg, ir_readings=mirror_ir(ir))
+            wheel_vels = unmirror_wheels(wheel_vels)
+            joint_yaws = unmirror_joint_yaws(joint_yaws)
+            bar_lengths = unmirror_bar_lengths(bar_lengths)
+            own_bar_yaws = unmirror_bar_yaws(self.controller.last_bar_yaws)
+            self.states = unmirror_states(self.controller.last_follow_states)
+        else:
+            wheel_vels, joint_yaws, bar_lengths = self.controller.step(pos_xy, hdg, ir_readings=ir)
+            own_bar_yaws = list(self.controller.last_bar_yaws)
+            self.states = list(self.controller.last_follow_states)
         sgn = cfg.joint_yaw_sign
         joint_yaws = [sgn * y for y in joint_yaws]
-        bar_yaws = [(sgn * a, sgn * b) for a, b in self.controller.last_bar_yaws]
-        self.states = list(self.controller.last_follow_states)
+        bar_yaws = [(sgn * a, sgn * b) for a, b in own_bar_yaws]
 
         # --- wheels
         if ctl.flags["wheel_law"]:
@@ -142,8 +172,11 @@ class Sandbox:
                     data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (
                         calc_cable_len(-y_cmd, -p_ball, r_ball, ys, zs, cfg, rear_bar_m=r_cmd, front_bar_m=f_cmd)
                         - cfg.cable_preload_offset_m)
-        self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir)
-        ctl.readout = self.readout_text(ir, bar_lengths, bar_yaws, joint_yaws)
+        self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir, bar_lengths=list(bar_lengths))
+        v_lead, k_lead = ctl.lead_command()
+        head = (f"LEAD {ctl.lead_label()} | steering {ctl.steer_mode} | v {v_lead:+.2f} m/s  curvature {k_lead:+.3f} /m"
+                + ("   (own forward = -x: pulled from the back)" if self.swapped else ""))
+        ctl.readout = head + "\n" + self.readout_text(ir, bar_lengths, bar_yaws, joint_yaws)
         if ctl.pause_on_compression:
             self._check_compression(t)
         if ctl.alert:
@@ -160,6 +193,16 @@ class Sandbox:
         tendons, capstans = hitch_names(cfg)
         quats = [data.body(f"trailer_{i}").xquat for i in range(1, cfg.num_trailers + 1)]
         extra = dict(self.controller.get_telemetry())
+        if self.swapped:                                         # per-trailer and per-hitch channels come in the lead's own numbering: put them back
+            for k in [k for k in extra if k.startswith(("trailer", "joint")) and "/" in k]:
+                extra.pop(k)
+            for i, (v, w) in enumerate(self.states, start=1):
+                extra[f"trailer{i}/v_cmd_mps"], extra[f"trailer{i}/omega_cmd_rad_s"] = round(float(v), 4), round(float(w), 4)
+            for h, (r_cmd, f_cmd) in enumerate(r["bar_lengths"], start=1):
+                extra[f"joint{h}/rear_bar_cmd_m"], extra[f"joint{h}/front_bar_cmd_m"] = round(float(r_cmd), 4), round(float(f_cmd), 4)
+        extra["view/lead_swapped"] = int(self.swapped)
+        extra["view/steer_joystick"] = int(ctl.steer_mode == "joystick")
+        extra["view/joy_x"], extra["view/joy_y"] = round(ctl.joy[0], 3), round(ctl.joy[1], 3)
         extra.update(trailer_hitch_metrics(cfg, data, quats, r["joint_yaws"], r["bar_yaws"], self.joints))
         for p in ctl.params[:4]:
             extra[f"view/{p.key}"] = round(float(p.value), 4)

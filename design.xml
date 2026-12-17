@@ -355,7 +355,7 @@
   <hinge_chain id="default">
     <axes status="design" src="Subdesigns/Shaftmodel.xml">Y_pin X_swivel Z_pin</axes>
     <pin_limit unit="deg" status="design" src="sim coupling_yaw_range_deg">85</pin_limit>
-    <swivel_range unit="deg" status="model" src="configs/VariableDrawbarController.toml coupling_swivel_range_deg">45</swivel_range>
+    <swivel_range unit="deg" status="model" src="configs/A2.toml coupling_swivel_range_deg">45</swivel_range>
     <swivel_singularity unit="deg" status="derived" src="geometry of the swivel">90</swivel_singularity>
     <!-- The two clevis pins are 158 mm apart, so the ball is NOT a point. bar_geometry.hitch_transform must use this
          (about 54 mm of error at 20 deg pitch if it treats the hitch as a point). Now included in the hitch kinematics and the
@@ -633,6 +633,7 @@
         <alt id="A1-friction" pursued="not yet" status="tbd" src="user recollection 2026-12-13; the earlier suggestion could not be found in this session's record">Passive friction (or damped) joint: friction or damping in the ball joint or a pitch hinge so pitch is held without actuation. Worth evaluating: unknown how much friction is needed against chassis pitch moments, wear, and whether it creates stick-slip.</alt>
         <alt id="A1-cables-only" pursued="not yet" status="tbd" src="user 2026-12-13">Cables without variable drawbar yaw and length: the A1 hardware (fixed yaw, fixed length) with the 4 cables of A2 holding pitch and yaw.</alt>
         <alt id="A1-pitchhold" pursued="no" status="tbd">The A3 solution (brace bar controlling pitch) on A1 hardware: see A3.</alt>
+        <alt id="A1-chassisroll" pursued="not yet" status="tbd" src="user, 2026-12-17 (revisit the fixed drawbar); the reading below is mine, to confirm">Roll freedom in the chassis on the front drawbar (c2fdbo) and a fixed (rigid) join between the rear and front drawbars (c1rdb to c2fdb), in place of the passive 3-DOF ball joint. Simpler than a ball joint: roll becomes one hinge taken by the follower's own chassis mount. OPEN: where yaw and pitch come from. A rigid join plus roll alone leaves the train unable to bend in yaw, and A1 steers by skid steer so it needs yaw freedom somewhere. Natural reading: passive yaw and pitch hinges at the leader's rear drawbar (c1rdby, c1rdbp, as the A3 rear bar but undriven) plus passive roll at c2fdbo; A1 would then be A3 without the brace and the drives. Not modelled in MuJoCo or FreeCAD. It does not by itself hold pitch: the pitch hinge still needs a stop, friction or a low CoM (see A1-stop, A1-friction, A1-lowcom).</alt>
       </alternatives>
     </algo>
 
@@ -677,6 +678,8 @@
     </algo>
 
     <open_question status="tbd">Chassis types A, B, C below look like the hardware of A1, A2, A3; confirm.</open_question>
+    <naming status="design" src="user, 2026-12-17">Controllers and presets are named by algorithm number (A1Controller, A2Controller; A3 has none yet) and builds by chassis letter ([drawbar] chassis = A or B; C is not modelled and the loader rejects it). The descriptive names (FixedDrawbarController, VariableDrawbarController, drawbar mode fixed / variable) are retired but still read. Reason: a name cannot say what is free and what is controlled; the attempted code "DB-CLYP-FR" would describe both A2 (with cables) and A3 (with a brace bar), so it names neither. The description lives here; the number or letter is the key. See docs/nomenclature.md.</naming>
+    <sandbox_steering status="design" src="user, 2026-12-17">The --view sandbox has a joystick steering mode (stick: speed and curvature) beside the set-points, and a Swap lead button that makes the caboose lead by running the controller on the mirrored train (leadswap.py), so the train is always pulled. Covers the lead-swap-for-reverse item for the sandbox only: path following and the main.py runs still lead from trailer 1. Mirror kinematics checked in test_leadswap.py; dynamics not yet run in MuJoCo.</sandbox_steering>
   </control_algorithms>
 
   <!-- Chassis types are INTERCONNECT types (user, 2026-12-13, correcting an earlier reading): a drawbar (dB) option plus a joint option. -->

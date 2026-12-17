@@ -46,7 +46,7 @@ def describe(cfg, model) -> list[str]:
     mass = [float(model.body(i).mass[0]) if hasattr(model.body(i).mass, "__len__") else float(model.body(i).mass)
             for i in range(model.nbody)]
     lines = [
-        f"controller {cfg.controller_class} | drawbar_mode {cfg.drawbar_mode} | bar_yaw_control {cfg.bar_yaw_control} | trailers {cfg.num_trailers}",
+        f"controller {cfg.controller_class} | chassis {cfg.chassis_type} | bar_yaw_control {cfg.bar_yaw_control} | trailers {cfg.num_trailers}",
         f"test files: {cfg.test_name or '(defaults)'}",
         f"model: {model.nbody} bodies, {model.njnt} joints, {model.ngeom} geoms, {model.ntendon} tendons, {model.nu} actuators, {model.nsensor} sensors",
         f"total mass {sum(mass):.1f} kg",

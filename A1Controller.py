@@ -2,7 +2,7 @@ import numpy as np
 from BaseSnakeController import BaseSnakeController, STRAIGHT_LINE_YAW_EPS
 
 
-class FixedDrawbarController(BaseSnakeController):
+class A1Controller(BaseSnakeController):
     """Controller for fixed-length drawbars with symmetric or asymmetric yaw limits."""
 
     def step(self, pos_xy, lead_hdg_rad: float, v_center=None, lookahead_dist=None, ir_readings=None, imu_readings=None):

@@ -3,6 +3,18 @@ from pathlib import Path
 import tomllib
 
 
+# Names are algorithm numbers (A1, A2, A3) and chassis letters (A, B, C), see docs/nomenclature.md. The old descriptive names are
+# still accepted so existing command lines and scripts keep working; they print nothing and are mapped here.
+LEGACY_PRESETS = {"FixedDrawbarController": "A1", "VariableDrawbarController": "A2"}
+LEGACY_CONTROLLERS = {"FixedDrawbarController": "A1Controller", "VariableDrawbarController": "A2Controller"}
+LEGACY_CHASSIS = {"fixed": "A", "variable": "B"}
+CHASSIS_TYPES = {
+    "A": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
+    "B": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
+}
+CHASSIS_NOT_MODELLED = {"C": "brace bar, no cables (algorithm A3): not modelled yet"}
+
+
 def _deep_merge(base: dict, override: dict) -> dict:
     """Recursively merge override dictionary into base dictionary."""
     merged = dict(base)
@@ -16,9 +28,9 @@ def _deep_merge(base: dict, override: dict) -> dict:
 
 @dataclass(frozen=True)
 class AGVConfig:
-    # Drawbar mode & ranges
+    # Algorithm (controller class) and chassis type, ranges
     controller_class: str
-    drawbar_mode: str
+    chassis_type: str          # A, B (C = brace bar, not modelled yet)
     rear_bar_range_m: tuple[float, float]
     front_bar_range_m: tuple[float, float]
     yaw_angle_range_deg: tuple[float, float]
@@ -277,9 +289,11 @@ def read_raw_config(
         common_path = base_dir / common_path
 
     if impl_toml_path is None:
-        impl_path = base_dir / "configs" / "FixedDrawbarController.toml"
+        impl_path = base_dir / "configs" / "A1.toml"
     else:
         impl_path = Path(impl_toml_path)
+        if impl_path.name in LEGACY_PRESETS:
+            impl_path = impl_path.with_name(LEGACY_PRESETS[impl_path.name])
         if not impl_path.suffix:
             impl_path = base_dir / "configs" / f"{impl_path.name}.toml"
         elif not impl_path.is_absolute():
@@ -345,6 +359,19 @@ def load_config(
     return config_from_raw(raw, infos)
 
 
+def _chassis_type(d: dict) -> str:
+    """The chassis letter from [drawbar] chassis (or the old [drawbar] mode = fixed / variable)."""
+    raw = d.get("chassis", d.get("mode"))
+    if raw is None:
+        raise KeyError("[drawbar] chassis is missing (A or B)")
+    letter = LEGACY_CHASSIS.get(str(raw).lower(), str(raw).upper())
+    if letter in CHASSIS_NOT_MODELLED:
+        raise ValueError(f"[drawbar] chassis = {letter!r}: {CHASSIS_NOT_MODELLED[letter]}")
+    if letter not in CHASSIS_TYPES:
+        raise ValueError(f"[drawbar] chassis = {raw!r}: expected one of {', '.join(CHASSIS_TYPES)}")
+    return letter
+
+
 def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
     """Build the config from an already merged raw dict (the --view parameter window edits that dict directly)."""
     infos = infos or []
@@ -371,8 +398,8 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
     waypoints = tuple((float(x), float(y)) for x, y in raw_pts)
 
     return AGVConfig(
-        controller_class=str(d["controller_class"]),
-        drawbar_mode=str(d["mode"]).lower(),
+        controller_class=LEGACY_CONTROLLERS.get(str(d["controller_class"]), str(d["controller_class"])),
+        chassis_type=_chassis_type(d),
         rear_bar_range_m=(float(r_min), float(r_max)),
         front_bar_range_m=(float(f_min), float(f_max)),
         yaw_angle_range_deg=(float(yaw_min), float(yaw_max)),

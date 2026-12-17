@@ -1,6 +1,6 @@
 [drawbar]
-controller_class = "FixedDrawbarController"
-mode = "fixed"
+controller_class = "A1Controller"
+chassis = "A"
 rear_bar_range_m = [0.80, 0.80]
 front_bar_range_m = [0.80, 0.80]
 yaw_angle_range_deg = [-38.0, 38.0]

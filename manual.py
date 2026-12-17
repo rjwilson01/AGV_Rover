@@ -8,7 +8,7 @@ controller's own output is used (ON) or your manual set-point (OFF):
 
     wheel_law      ON: lead wheels from lead speed + curvature, follower wheels from the hitch kinematics + measured
                        hitch yaw (the real follower law).   OFF: every wheel at the manual 'all wheels speed'.
-    bar_len_law    ON: bar lengths from the Variable controller (tightness law, driven by the curvature the followers see).
+    bar_len_law    ON: bar lengths from the A2 controller (tightness law, driven by the curvature the followers see).
                    OFF: manual rear/front bar length set-points.
     bar_yaw_law    ON: tube yaw from the controller's feed-forward (arctan(length * curvature)).
                    OFF: the manual hitch-yaw set-point (split between the two tubes, ball takes the rest).
@@ -17,6 +17,16 @@ controller's own output is used (ON) or your manual set-point (OFF):
     cable_measured ON: cables sized for the MEASURED tube yaws and bar lengths.  OFF: for the commanded ones.
     ball_hold_ir   ON: ball pitch/roll is held at the value measured by the IR camera (ignores manual pitch/roll).
                    OFF: the manual ball pitch/roll set-points are used.
+
+STEERING says where the lead's speed and curvature come from (there is no path follower in the sandbox):
+
+    setpoints      the 'lead speed' and 'lead curvature' rows below.
+    joystick       a stick: up/down = speed, left/right = curvature (left = left turn for whoever leads), scaled by 'joystick
+                   full-scale speed' and 'joystick full-scale curvature'. The Tk pad springs back to centre when released unless
+                   'Latch' is ticked; the arrow keys nudge it in steps and Backspace centres it.
+
+LEAD says which end of the train leads. 'Swap lead' makes the last trailer (the caboose) the lead: the same controller then runs on
+the mirrored train (leadswap.py), so the train is pulled the other way. Swapping stops the lead and centres the stick.
 """
 from __future__ import annotations
 
@@ -28,6 +38,11 @@ import numpy as np
 KEY_SPACE, KEY_R, KEY_BACKSPACE = 32, 82, 259
 KEY_RIGHT, KEY_LEFT, KEY_DOWN, KEY_UP = 262, 263, 264, 265
 KEY_PAGE_UP, KEY_PAGE_DOWN = 266, 267
+KEY_J, KEY_L = 74, 76          # J: toggle joystick steering, L: swap the lead
+
+STEER_MODES = ("setpoints", "joystick")
+JOY_DEADZONE = 0.05            # fraction of full deflection treated as zero
+JOY_KEY_STEP = 0.1             # arrow-key nudge of the stick
 
 # (name, default, label, cfg field it toggles or None)
 FLAGS = (
@@ -64,6 +79,10 @@ class ManualControls:
         self.paused = False
         self.pause_on_compression = bool(cfg.view_pause_on_compression)
         self.alert = ""                                  # why the physics was paused automatically
+        self.steer_mode = "setpoints"                    # see STEERING above
+        self.joy = [0.0, 0.0]                            # stick deflection, -1..1: [x (right +), y (up = forward +)]
+        self.joy_latch = False                           # keep the deflection when the mouse is released
+        self.swapped = False                             # False: trailer 1 leads. True: the caboose leads (mirrored controller)
         self.params: list[Param] = []
         self.sel = 0
         self.flags = {name: default for name, default, _, _ in FLAGS}
@@ -74,11 +93,21 @@ class ManualControls:
         r_min, r_max = cfg.rear_bar_range_m
         f_min, f_max = cfg.front_bar_range_m
         kmax = float(cfg.max_curvature)
+        k_joy = kmax
+        try:                                             # the curvature the hitches can follow is a better stick full-scale
+            from planner import chain_curvature_limit
+            k_chain = float(chain_curvature_limit(cfg, cfg.planner_margin))
+            if k_chain > 0.0:
+                k_joy = min(kmax, k_chain)
+        except Exception:
+            pass
         self.params += [
             Param("lead_speed", "lead speed", "m/s", float(cfg.view_lead_speed_mps), float(cfg.view_lead_speed_mps), -2.0, 2.0, 0.05),
             Param("lead_kappa", "lead curvature", "1/m", 0.0, 0.0, -kmax, kmax, 0.02),
             Param("follow_kappa", "curvature the followers see", "1/m", 0.0, 0.0, -kmax, kmax, 0.02),
             Param("wheel_speed", "all wheels speed (wheel law OFF)", "m/s", 0.0, 0.0, -3.0, 3.0, 0.05),
+            Param("joy_speed_max", "joystick full-scale speed", "m/s", float(cfg.v_center_mps), float(cfg.v_center_mps), 0.05, 2.0, 0.05),
+            Param("joy_kappa_max", "joystick full-scale curvature", "1/m", k_joy, k_joy, 0.02, max(kmax, k_joy), 0.02),
         ]
         for j in range(1, cfg.num_trailers):
             self.params += [
@@ -98,6 +127,7 @@ class ManualControls:
                 p.value = float(np.clip(vals[p.key].value, p.lo, p.hi))
                 p.scale = vals[p.key].scale
         self.flags.update({k: v for k, v in old.flags.items() if k in self.flags})
+        self.steer_mode, self.joy, self.joy_latch, self.swapped = old.steer_mode, list(old.joy), old.joy_latch, old.swapped
         self.paused = old.paused
         self.pause_on_compression = old.pause_on_compression
         self.sel = min(old.sel, len(self.params) - 1)
@@ -109,6 +139,53 @@ class ManualControls:
     def reset_all(self) -> None:
         for p in self.params:
             p.value = p.default
+        self.centre_joystick()
+
+    # -- steering and lead ----------------------------------------------------------------------------------------
+    def set_steer_mode(self, mode: str) -> None:
+        if mode not in STEER_MODES:
+            raise ValueError(f"steering mode must be one of {STEER_MODES}, got {mode!r}")
+        if mode != self.steer_mode:
+            self.steer_mode = mode
+            self.centre_joystick()                       # never switch into a stick that is already deflected
+
+    def set_joystick(self, x: float, y: float) -> None:
+        self.joy = [float(np.clip(x, -1.0, 1.0)), float(np.clip(y, -1.0, 1.0))]
+
+    def centre_joystick(self) -> None:
+        self.joy = [0.0, 0.0]
+
+    def release_joystick(self) -> None:
+        """The mouse let go of the stick: spring back to centre unless it is latched."""
+        if not self.joy_latch:
+            self.centre_joystick()
+
+    def joystick_command(self) -> tuple[float, float]:
+        """(speed m/s, curvature 1/m) for the lead from the stick, in the LEAD's own frame: up = its forward, stick left = its left turn."""
+        def shape(u: float) -> float:
+            a = abs(u)
+            return 0.0 if a < JOY_DEADZONE else float(np.sign(u)) * (a - JOY_DEADZONE) / (1.0 - JOY_DEADZONE)
+        x, y = self.joy
+        return shape(y) * self.get("joy_speed_max"), -shape(x) * self.get("joy_kappa_max")
+
+    def lead_command(self) -> tuple[float, float]:
+        """What the lead is told: the stick in joystick mode, otherwise the two set-points."""
+        if self.steer_mode == "joystick":
+            return self.joystick_command()
+        return self.get("lead_speed"), self.get("lead_kappa")
+
+    def toggle_swap(self) -> bool:
+        """Swap which end leads. The lead is stopped and the stick centred first: the roles change under a moving train otherwise."""
+        self.swapped = not self.swapped
+        self.centre_joystick()
+        for key in ("lead_speed", "lead_kappa", "follow_kappa"):
+            p = next(p for p in self.params if p.key == key)
+            p.value = 0.0
+        return self.swapped
+
+    def lead_label(self) -> str:
+        n = self.cfg.num_trailers
+        return f"trailer {n} (the caboose)" if self.swapped else "trailer 1 (the front)"
 
     def toggle(self, name: str) -> bool:
         self.flags[name] = not self.flags[name]
@@ -122,7 +199,16 @@ class ManualControls:
     def key(self, code: int) -> bool:
         """Handle a key press; True if it was one of ours."""
         n = len(self.params)
-        if code == KEY_RIGHT:
+        stick = self.steer_mode == "joystick"
+        if stick and code in (KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN):        # in joystick mode the arrows move the stick, not the selection
+            dx = {KEY_RIGHT: +1.0, KEY_LEFT: -1.0}.get(code, 0.0)
+            dy = {KEY_UP: +1.0, KEY_DOWN: -1.0}.get(code, 0.0)
+            self.set_joystick(self.joy[0] + dx * JOY_KEY_STEP, self.joy[1] + dy * JOY_KEY_STEP)
+        elif code == KEY_J:
+            self.set_steer_mode("setpoints" if stick else "joystick")
+        elif code == KEY_L:
+            self.toggle_swap()
+        elif code == KEY_RIGHT:
             self.sel = (self.sel + 1) % n
         elif code == KEY_LEFT:
             self.sel = (self.sel - 1) % n
@@ -135,7 +221,10 @@ class ManualControls:
         elif code == KEY_PAGE_DOWN:
             self.params[self.sel].scale = max(self.params[self.sel].scale * 0.5, 1.0 / 16.0)
         elif code == KEY_BACKSPACE:
-            self.params[self.sel].value = self.params[self.sel].default
+            if stick:
+                self.centre_joystick()
+            else:
+                self.params[self.sel].value = self.params[self.sel].default
         elif code == KEY_R:
             self.reset_all()
         elif code == KEY_SPACE:
@@ -151,8 +240,10 @@ class ManualControls:
         head = [
             "MANUAL SANDBOX" + ("   [PHYSICS PAUSED]" if self.paused else ""),
             *([self.alert] if self.alert else []),
-            "Left/Right select | Up/Down +/- | PgUp/PgDn step | Backspace zero | R reset | Space pause",
+            "Left/Right select | Up/Down +/- | PgUp/PgDn step | Backspace zero | R reset | Space pause | J joystick | L swap lead",
             "(the pop-out window has the same controls plus switches for each algorithm)",
+            f"LEAD: {self.lead_label()}   STEERING: {self.steer_mode}"
+            + (f"   stick x {self.joy[0]:+.2f} y {self.joy[1]:+.2f} (arrows move it, Backspace centres)" if self.steer_mode == "joystick" else ""),
             "",
         ]
         left = list(head)

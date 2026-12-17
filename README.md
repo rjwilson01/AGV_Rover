@@ -156,6 +156,7 @@ Example: `20-t_real_layout,t_w35_p03,20+t_wide_uturn`.
 | `--tests SPEC` | test sequence, e.g. 200-a,b,c,100-d,e,100+f,g  (seconds, then - = reset to defaults / + = keep previous files, then files in configs/test/; each group runs once its files are loaded) |
 | `--set SECTION.KEY=VALUE` | override one config value (TOML syntax); beats every test file. Repeatable. |
 | `--plotjuggler` | launch PlotJuggler (off by default) |
+| `--freecad` | animate the FreeCAD train from the simulation (starts FreeCAD; needs make parts first) |
 | `--selfcheck` | measure the sign conventions with short open-loop moves, then exit |
 | `--view` | MANUAL review: show the model (preset + the first --tests group) with physics running and every actuator on keyboard hot keys (listed on screen); no controller, CSV or PlotJuggler |
 | `--base` | with --view (default fixed): 'fixed' welds the lead trailer to the world (only hitches/bars/wheels move), 'planar' lets it slide in x and y only, 'free' is normal |
@@ -232,7 +233,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 | `curv_rate_limit_per_m` | 0.6 |  |  | max curvature change per metre travelled (0 = off) |
 | `follower_min_speed_frac` | 0.3 |  |  | followers never stall below this fraction of the lead's speed |
 | `follower_max_speed_frac` | 2.0 |  |  | ... nor exceed this multiple of it |
-| `follower_max_yaw_rate` | 3.0 |  |  | rad/s limit on the yaw rate the follower wheel law may ask for |
+| `follower_max_yaw_rate` | 3.0 |  |  | rad/s limit on the yaw rate the  follower wheel law may ask for |
 | `planner_enabled` | true |  |  | Round waypoint corners with arcs and cap curvature at what the hitches can follow |
 | `planner_margin` | 0.85 |  |  | fraction of the hitch yaw range the planner may use |
 | `planner_hitch_model` | "legacy" |  |  | "legacy" = hitch_angle formula; "three_part" = tube / yaw pin / tube model (tracking + chassis clearance), yaw-tube build only |
@@ -406,7 +407,7 @@ Value shown = `common.toml`; the Variable / Fixed columns show a controller-spec
 
 | Key | Default | Variable | Fixed | Description |
 |---|---|---|---|---|
-| `controller_class` | – | "VariableDrawbarController" | "FixedDrawbarController" |  |
+make
 | `mode` | – | "variable" | "fixed" |  |
 | `rear_bar_range_m` | – | [1.00, 1.50] | [0.80, 0.80] |  |
 | `front_bar_range_m` | – | [1.00, 1.50] | [0.80, 0.80] |  |

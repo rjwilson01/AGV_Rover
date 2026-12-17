@@ -7,7 +7,7 @@ else
 	make-menu
 endif
 PYTHON     ?= uv run python
-CONTROLLER ?= VariableDrawbarController #? VariableDrawbarController, FixedDrawbarController, BaseSnakeController
+CONTROLLER ?= FixedDrawbarController #? VariableDrawbarController, FixedDrawbarController, BaseSnakeController
 TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= --freecad                 #? --freecad,
@@ -96,7 +96,7 @@ git:
 	git push github main:refs/heads/main
 	git status
 
-	
+
 animate:
 MJMODEL := $(MJDIR)/mjmodel.xml
 FREECAD := C:\Program Files\FreeCAD 1.1\bin\freecad.exe

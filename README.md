@@ -90,7 +90,7 @@ start visible, all `true` by default; closing one just hides it):
   `uv run uischema.py` checks `ui.toml` against the real parameter list.
 
 Keys in the window: Left/Right select, Up/Down (or +/-) change, PgUp/PgDn step size, Backspace zero, R reset, Space pause physics.
-Default is `--base fixed` (the lead is welded to the world; wheels spin in the air or drive against the hitches).
+Default is `--base fixed` (the lead is welded to the world; wheels spin in the air or drive against the hitches). **With the joystick or the lead swap use `--base free`**: with `fixed` the train cannot move, so only the one chassis free to spin shows wheel rotation, whichever end leads, even though every wheel is commanded (the readout and the console say so).
 The wheel law only gives different left/right speeds when the lead has a speed: its correction scales with `v`.
 See `docs/ALGORITHMS.md` and `docs/architecture.drawio` for what each stage does.
 
@@ -505,6 +505,8 @@ Header lines start with `# ` (`log_version`, `git_commit`, `build_tag`, `started
 * Tyre-skid reduction (a purpose of the variable bar) is not yet studied.
 
 ## 9. Change log (newest first)
+
+* `--view` sandbox: the readout (and the console at start-up) now says when `--base fixed` or `planar` is holding trailer 1. User run, 2026-12-18: with the joystick only the lead's wheels turned, and after Swap lead the same chassis' wheels still turned. Cause: the default `--base fixed` welds trailer 1 to the world, so the train cannot move; all wheels were commanded (the smoke test `test_every_wheel_is_commanded...` checks 6WD with either lead) but only the free-spinning welded chassis shows it, and it is the same chassis after a swap. Not a controller fault; use `--base free`. Whether the followers then roll correctly in real MuJoCo is still to be seen.
 
 * `make animate` no longer passes `-FreeCadPath`, `-AnimateScript` and `-SenderScript` to `animate.ps1`: all three were character-for-character the script's own defaults. The unused `SIM_SCRIPT`, `ANIMATE_SCRIPT`, `SENDER_SCRIPT`, `FREECAD` variables and a stray empty `animate:` line went with them; the recipe is now just the script call (pass the parameters again only to override, e.g. another FreeCAD install). Checked with `make -n animate`; the PowerShell run itself was not (Windows only). Not changed, your call: `animate` still regenerates `Subdesigns/mjmodel.xml` first, which the animation does not read (`mujoco_sender.py` builds the model in memory unless `--model` is given); it is only a gitignored dump for inspection.
 * design.xml `A1-chassisroll` confirmed (user, 2026-12-18): roll freedom at c2fdbo, rigid c1rdb-c2fdb join, plus a passive yaw hinge at c1rdby. Expected to adapt to pitch with two chassis; three chassis later. Design record only, not modelled.

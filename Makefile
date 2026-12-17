@@ -162,5 +162,7 @@ patch:
 .PHONY: abandon_csv
 abandon_csv:
 	git checkout HEAD -- sim_test_log.csv
+	git checkout HEAD -- sim_log.csv
+	git restore sim_log.csv
 	git restore sim_test_log.csv
 

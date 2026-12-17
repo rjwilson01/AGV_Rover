@@ -2,7 +2,6 @@ __pycache__/
 pj_auto_layout.pj4.xml
 
 # Old timestamped test logs; the real log is sim_log.csv
-sim_log_*.csv
 ClaudeInstrutions.txt
 plotjuggler.log
 MUJOCO_LOG.TXT

@@ -146,6 +146,24 @@ def test_state_survives_a_reload():
     assert (new.steer_mode, new.swapped, new.joy_latch) == ("joystick", True, True)
 
 
+def test_every_wheel_is_commanded_whoever_leads_and_a_welded_base_is_flagged():
+    """The train is 6WD in command, front or caboose lead. With --base fixed only the welded trailer's wheels can be seen turning."""
+    for swapped in (False, True):
+        sb, cfg = _sandbox()
+        sb.base = "fixed"
+        sb.ctl.set_steer_mode("joystick")
+        if swapped:
+            sb.ctl.toggle_swap()
+        sb.ctl.set_joystick(0.0, 1.0)
+        sb.step()
+        w = _wheels(sb, cfg)
+        assert all(abs(x) > 1.0 for x in w), (swapped, w)
+        assert "WELDED" in sb.ctl.readout
+    sb, cfg = _sandbox()
+    sb.step()
+    assert "BASE" not in sb.ctl.readout
+
+
 def test_a1_chassis_also_works_swapped():
     sb, cfg = _sandbox("A1")
     sb.ctl.set_steer_mode("joystick")

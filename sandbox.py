@@ -39,6 +39,7 @@ class Sandbox:
         self.ir = IRCameraModel(self.cfg)
         self.actuators = {model.actuator(i).name for i in range(model.nu)}
         self.joints = {model.joint(i).name for i in range(model.njnt)}
+        self.base = "free"                                   # set by viewmodel: free, fixed (trailer 1 welded) or planar
         self.sim_time = 0.0
         self._grace_until = 0.0
         self._cells = None                              # load-cell models, created on the first recorded sample
@@ -176,6 +177,10 @@ class Sandbox:
         v_lead, k_lead = ctl.lead_command()
         head = (f"LEAD {ctl.lead_label()} | steering {ctl.steer_mode} | v {v_lead:+.2f} m/s  curvature {k_lead:+.3f} /m"
                 + ("   (own forward = -x: pulled from the back)" if self.swapped else ""))
+        if self.base == "fixed":
+            head += "\nBASE fixed: trailer 1 is WELDED to the world, so the train cannot move. All wheels are commanded; only the trailer free to spin shows it. Restart with --base free."
+        elif self.base == "planar":
+            head += "\nBASE planar: trailer 1 cannot turn, so the train cannot steer. Restart with --base free."
         ctl.readout = head + "\n" + self.readout_text(ir, bar_lengths, bar_yaws, joint_yaws)
         if ctl.pause_on_compression:
             self._check_compression(t)

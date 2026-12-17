@@ -13,6 +13,8 @@ from xml_builder import generate_mujoco_xml
 
 
 BASE_MODES = ("free", "fixed", "planar")
+BASE_NOTE = {"fixed": "welded to the world: the train cannot move, only chassis that are free to spin show wheel rotation",
+             "planar": "slides in x and y but cannot turn: the train cannot steer"}
 
 
 def apply_view_options(xml: str, base: str = "free", frictionless: bool = False) -> str:
@@ -116,12 +118,15 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
         if fc is not None:
             fc.bind(model, data, cfg.num_trailers)
         sb = Sandbox(cfg, model, data)
+        sb.base = base
         if prev_ctl is not None:
             sb.ctl.copy_state_from(prev_ctl)
         app["sb"] = sb
         ctl = sb.ctl
         print(("[view] MANUAL sandbox: physics runs with the real controller on your inputs; switch each algorithm on/off and "
                "set the inputs in the pop-out window (or with the keys). Nothing is logged or written.") if first else "[view] model reloaded")
+        if base != "free":
+            print(f"[view] NOTE: --base {base} holds trailer 1 ({BASE_NOTE[base]}). To drive the whole train or try the lead swap, use --base free.")
         print(f"[view] base={base} | floor {'FRICTIONLESS' if frictionless else 'normal friction'}")
         for line in describe(cfg, model):
             print("   " + line)

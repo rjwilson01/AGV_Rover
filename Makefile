@@ -11,6 +11,8 @@ CONTROLLER ?= A1 #? A1, A2
 TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= --freecad                 #? --freecad,
+# Might only apply to view
+LEADFIX    ?= --base free                 #? --base free,--base fixed
 
 FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
@@ -62,7 +64,7 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(LEADFIX)
 
 .PHONY: cycle
 cycle: abandon_csv patch git
@@ -82,7 +84,7 @@ run_sign_check: compile selfcheck  ## Sign-convention self-check
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
 
-how_to_trace: 
+# how_to_trace
 # $env:TRACE = "trace_calls.py"
 # make view
 # Remove-Item Env:TRACE   # turn it back off
@@ -155,6 +157,7 @@ patch:
 		}'
 .PHONY: abandon_csv
 abandon_csv:
+	git checkout HEAD -- sim_view_log.csv
 	git checkout HEAD -- sim_test_log.csv
 	git checkout HEAD -- sim_log.csv
 	git restore sim_log.csv

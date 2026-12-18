@@ -78,9 +78,9 @@ def add_part(name, shape, color, transparency=0):
     obj = doc.addObject("Part::Feature", name.replace(" ", "_"))
     obj.Label = name
     obj.Shape = shape
-    obj.ViewObject.ShapeColor = color
-    obj.ViewObject.LineColor = (0.12, 0.12, 0.12)
-    obj.ViewObject.Transparency = transparency
+    if App.GuiUp: obj.ViewObject.ShapeColor = color
+    if App.GuiUp: obj.ViewObject.LineColor = (0.12, 0.12, 0.12)
+    if App.GuiUp: obj.ViewObject.Transparency = transparency
     return obj
 
 def cylinder_x(radius, length, x, y, z):
@@ -238,3 +238,16 @@ if App.GuiUp:
     import FreeCADGui as Gui
     Gui.activeDocument().activeView().viewIsometric()
     Gui.activeDocument().activeView().fitAll()
+
+# --- Auto-generated CLI save block ---
+if App.ActiveDocument is not None:
+    from pathlib import Path as _Path
+    _macro_path = _Path(__file__).resolve()
+    _idx = _macro_path.parts.index("Subdesigns")
+    _repo_root = _Path(*_macro_path.parts[:_idx])
+    _out_path = _repo_root / "OneDrive" / _Path(*_macro_path.parts[_idx:]).with_suffix(".FCStd")
+    _out_path.parent.mkdir(parents=True, exist_ok=True)
+    App.ActiveDocument.recompute()
+    App.ActiveDocument.saveAs(str(_out_path))
+    print(f"Saved: {_out_path}")
+

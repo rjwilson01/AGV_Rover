@@ -164,4 +164,21 @@ abandon_csv:
 	git restore sim_test_log.csv
 
 OneDrive/Subdesigns/drawbar_and_balljoint/Balljoint\ Part-B.FCStd:  ./Subdesigns/balljoint/balljoint.fcmacro
-		"$(FREECADCMD)" ./Subdesigns/balljoint/balljoint.fcmacro
+		"$(FREECADCMD)" "$<"
+
+
+FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
+
+# Find all .fcmacro files inside Subdesigns/*/*.fcmacro
+FCMACROS := $(wildcard Subdesigns/*/*.fcmacro)
+
+# Map Subdesigns/foo/bar.fcmacro -> OneDrive/Subdesigns/foo/bar.FCStd
+FCSTDS := $(patsubst Subdesigns/%.fcmacro,OneDrive/Subdesigns/%.FCStd,$(FCMACROS))
+
+# Optional convenience target to build all FreeCAD models at once
+.PHONY: cad
+cad: $(FCSTDS)
+
+# Pattern rule: builds any OneDrive/Subdesigns/<dir>/<name>.FCStd from Subdesigns/<dir>/<name>.fcmacro
+OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
+	"$(FREECADCMD)" "$<"

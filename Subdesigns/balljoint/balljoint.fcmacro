@@ -58,7 +58,7 @@ CLEVIS_PIN_DIA = 12.0
 def set_color(obj, color):
     """Safely sets shape color only when running with the FreeCAD GUI."""
     if getattr(obj, "ViewObject", None) is not None:
-        obj.ViewObject.ShapeColor = color
+        if App.GuiUp: obj.ViewObject.ShapeColor = color
 
 def make_hex_prism(across_flats, height, bore_dia=0.0):
     """Creates a hexagonal prism along the X-axis starting at X=0."""

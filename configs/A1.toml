@@ -7,6 +7,7 @@ yaw_angle_range_deg = [-38.0, 38.0]
 telescoping_kp = 15000.0
 telescoping_kv = 800.0
 telescoping_max_force_n = 8000.0
+hitch_joint = "yaw_roll"
 
 [controller]
 v_center_mps = 1.15

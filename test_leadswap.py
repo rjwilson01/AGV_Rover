@@ -21,7 +21,7 @@ REAR_M, FRONT_M = 1.3, 0.9          # different, so mixing the two ends up shows
 def _cfg(preset: str = "A2"):
     c = load_config(preset)
     return replace(c, rear_bar_range_m=(REAR_M, REAR_M), front_bar_range_m=(FRONT_M, FRONT_M), wheel_use_tube_geometry=False,
-                   wheel_speed_from_ir=True, planner_enabled=False)
+                   wheel_speed_from_ir=True, planner_enabled=False, control_levels=False)
 
 
 def _wrap(a: float) -> float:

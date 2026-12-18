@@ -118,6 +118,7 @@ class AGVConfig:
     # Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, not the commanded yaw
     wheel_speed_from_ir: bool = False
     hitch_joint: str = "ball"                    # chassis A: 'ball' (passive 3-DOF) or 'yaw_roll' (yaw hinge c1rdby, rigid bar, roll hinge c2fdbo)
+    control_levels: bool = False                # A2: layered control (snake_levels.py): wheels turn the path, bars from the desired chassis poses
     follower_wheel_law: str = "hitch"           # 'hitch': from measured hitch yaw; 'path': wheels steer, each follower tracks the lead's trail
     follower_lookahead_m: float = 0.6           # 'path' law: pure-pursuit lookahead on the lead's trail
     follower_long_gain: float = 1.0             # 'path' law: speed correction per metre of along-trail error (1/s)
@@ -560,6 +561,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         imu_seed=int(imu.get("seed", 1)),
         wheel_speed_from_ir=bool(raw["controller"].get("wheel_speed_from_ir", False)),
         hitch_joint=str(raw["drawbar"].get("hitch_joint", "ball")),
+        control_levels=bool(raw["controller"].get("control_levels", False)),
         follower_wheel_law=str(raw["controller"].get("follower_wheel_law", "hitch")),
         follower_lookahead_m=float(raw["controller"].get("follower_lookahead_m", 0.6)),
         follower_long_gain=float(raw["controller"].get("follower_long_gain", 1.0)),

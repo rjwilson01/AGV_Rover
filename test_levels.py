@@ -1,0 +1,97 @@
+"""Layered control (snake_levels.py + A2Controller control_levels):   python test_levels.py   (no MuJoCo)."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+
+import snake_levels as lv
+from BaseSnakeController import create_controller
+from config import load_config
+
+P = 0.30
+R_RANGE = F_RANGE = (1.0, 1.5)
+
+
+def test_straight_gives_zero_yaw_and_axle_spacing():
+    arcs = [0.0, 2.4, 4.8]
+    poses = lv.level2_poses(lambda d: 0.0, arcs)
+    assert np.allclose([p[0] for p in poses], [0.0, -2.4, -4.8]) and np.allclose([p[2] for p in poses], 0.0)
+    for l_r, l_f, yr, yf, psi in lv.level4_bars(poses, P, R_RANGE, F_RANGE):
+        assert abs(l_r + l_f - 2.4) < 1e-9 and abs(yr) < 1e-9 and abs(yf) < 1e-9 and abs(psi) < 1e-9
+
+
+def _ball_points(poses, j, l_r, l_f, yr, yf):
+    xa, ya, ta = poses[j]; xb, yb, tb = poses[j + 1]
+    rp = np.array([xa - P * np.cos(ta), ya - P * np.sin(ta)])              # tube pivots, P behind / ahead of the axle
+    fp = np.array([xb + P * np.cos(tb), yb + P * np.sin(tb)])
+    a = rp + (l_r - P) * np.array([np.cos(ta + np.pi + yr), np.sin(ta + np.pi + yr)])
+    b = fp + (l_f - P) * np.array([np.cos(tb + yf), np.sin(tb + yf)])
+    return a, b
+
+
+def test_steady_circle_poses_lie_on_the_circle_and_the_ball_is_consistent():
+    k = 0.2                                                      # left turn, radius 5 m, centre (0, 5)
+    arcs = [0.0, 2.4, 4.8]
+    poses = lv.level2_poses(lambda d: k, arcs, du=0.01)
+    for x, y, th in poses:
+        assert abs(np.hypot(x, y - 1.0 / k) - 1.0 / k) < 2e-3
+    bars = lv.level4_bars(poses, P, (0.5, 3.0), (0.5, 3.0))
+    for j, (l_r, l_f, yr, yf, psi) in enumerate(bars):
+        assert psi < 0 and yr < 0, "left turn: follower yaw and rear tube yaw are negative"
+        ball_a, ball_b = _ball_points(poses, j, l_r, l_f, yr, yf)
+        assert np.linalg.norm(ball_a - ball_b) < 1e-9, "the two bars meet at the ball"
+        assert abs(psi - (-k * 2.4)) < 5e-3
+
+
+def test_clipped_bars_still_meet_at_a_ball_when_they_can_reach():
+    poses = lv.level2_poses(lambda d: 0.2, [0.0, 2.4], du=0.01)
+    l_r, l_f, yr, yf, psi = lv.level4_bars(poses, P, (1.2, 1.2), (1.2, 1.2))[0]      # forced to 1.2 + 1.2
+    ball_a, ball_b = _ball_points(poses, 0, l_r, l_f, yr, yf)
+    assert np.linalg.norm(ball_a - ball_b) < 1e-6
+
+
+def test_wheels_run_each_chassis_round_its_own_radius():
+    wheels, states = lv.level3_wheels(1.0, [0.0, 0.2, -0.2], 0.18, 0.5)
+    assert abs(wheels[0] - wheels[1]) < 1e-12
+    assert wheels[3] > wheels[2] and wheels[5] < wheels[4]       # left turn: right wheel faster; right turn: left faster
+    assert states[1] == (1.0, 0.2)
+
+
+def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25):
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    n = cfg.num_trailers
+    ctl = create_controller(cfg)
+    ctl.drive = lambda t: (v, amp * np.sin(2 * np.pi * t / 10.0))
+    gap0 = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+    pos = np.array([[-i * gap0, 0.0] for i in range(n)]); th = np.zeros(n)
+    trail = [pos[0].copy()]
+    worst = np.zeros(n)
+    for step in range(int(seconds / dt)):
+        ir = [(float(np.arctan2(np.sin(th[h + 1] - th[h]), np.cos(th[h + 1] - th[h]))), 0.0, 0.0) for h in range(n - 1)]
+        wheels, _, _ = ctl.step(pos[0], th[0], ir_readings=ir)
+        ctl.sim_time = step * dt
+        for i in range(n):
+            vi = cfg.wheel_radius_m * (wheels[2 * i] + wheels[2 * i + 1]) / 2.0
+            wi = cfg.wheel_radius_m * (wheels[2 * i + 1] - wheels[2 * i]) / cfg.track_width_m
+            mid = th[i] + 0.5 * wi * dt
+            pos[i] += vi * dt * np.array([np.cos(mid), np.sin(mid)]); th[i] += wi * dt
+        if step % 4 == 0:
+            trail.append(pos[0].copy())
+        if step * dt > 8.0:
+            tr = np.array(trail)
+            for i in range(1, n):
+                worst[i] = max(worst[i], float(np.min(np.linalg.norm(tr - pos[i], axis=1))))
+    return worst, ctl
+
+
+def test_followers_stay_on_the_leads_trail_with_wheels_alone():
+    worst, ctl = _train()
+    assert worst[1] < 0.25 and worst[2] < 0.35, f"followers left the trail by {worst[1:]} m"
+    assert all(len(b) == 2 for b in ctl.last_bar_lengths)
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn(); print("PASS", name)

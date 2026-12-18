@@ -63,6 +63,12 @@ class A1Controller(BaseSnakeController):
                 wl = (v_cmd * (1.0 + self.cfg.track_width_m / (2.0 * turn_radius))) / self.cfg.wheel_radius_m
                 wr = (v_cmd * (1.0 - self.cfg.track_width_m / (2.0 * turn_radius))) / self.cfg.wheel_radius_m
             wheel_vels.extend([wl, wr])
+        if drive is not None and len(wheel_vels) >= 2:
+            # Driven (joystick/sandbox): the lead turns from the COMMANDED curvature, not the delayed path history, so it can
+            # start a turn from standstill or a held base. Left turn (kappa > 0): right wheel faster. Followers unchanged.
+            half = 0.5 * self.cfg.track_width_m * float(kappa)
+            wheel_vels[0] = v_cmd * (1.0 - half) / self.cfg.wheel_radius_m
+            wheel_vels[1] = v_cmd * (1.0 + half) / self.cfg.wheel_radius_m
 
         self.last_joint_yaws = list(joint_yaws)
         return wheel_vels, joint_yaws, list(self.last_bar_lengths)

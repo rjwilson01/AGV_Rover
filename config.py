@@ -133,6 +133,7 @@ class AGVConfig:
     ground_friction: tuple = (0.85, 0.005, 0.0005)   # sliding, torsional, rolling
     bar_slide_damping: float = 300.0           # telescoping-bar slide joints (XML)
     cable_damping: float = 200.0
+    cable_strength: float = 1.0                 # scales the hitch cables' force, stiffness and damping (1 = as built, 0 = none); chassis B only
     cable_width_m: float = 0.005
     follower_max_speed_frac: float = 2.0       # follower speed limit, times the lead speed
     follower_max_yaw_rate: float = 3.0         # rad/s limit on the follower yaw rate in the wheel law
@@ -452,6 +453,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         ground_friction=tuple(float(x) for x in raw.get("terrain", {}).get("ground_friction", [0.85, 0.005, 0.0005])),
         bar_slide_damping=float(a.get("bar_slide_damping", 300.0)),
         cable_damping=float(a.get("cable_damping", 200.0)),
+        cable_strength=float(a.get("cable_strength", 1.0)),
         cable_width_m=float(a.get("cable_width_m", 0.005)),
         follower_max_speed_frac=float(raw["controller"].get("follower_max_speed_frac", 2.0)),
         follower_max_yaw_rate=float(raw["controller"].get("follower_max_yaw_rate", 3.0)),

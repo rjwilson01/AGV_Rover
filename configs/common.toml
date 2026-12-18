@@ -37,6 +37,7 @@ capstan_kp = 20000.0
 capstan_kv = 500.0
 capstan_max_pull_n = 6000.0
 bar_slide_damping = 300.0           # telescoping bar slide joints, N*s/m
+cable_strength = 1.0                # scale on cable force, stiffness and damping: 1 = as built, 0 = no cables
 cable_damping = 200.0               # hitch cable (tendon) damping
 cable_width_m = 0.005               # drawn thickness of the cables
 

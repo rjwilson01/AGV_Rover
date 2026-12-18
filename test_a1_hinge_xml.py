@@ -33,6 +33,15 @@ def test_hitch_point_is_where_it_was():
     assert abs(float(bars["t2_front_socket"].get("pos").split()[0]) + (r - cx)) < 1e-9
 
 
+def test_a1_cables_are_inert_and_a2_cables_are_not():
+    a1 = _root(config.load_config("A1"))
+    for sp in a1.iter("spatial"):
+        assert sp.get("damping") == "0" and sp.get("rgba") == "0 0 0 0"
+    assert all(p.get("forcerange") == "0 0" for p in a1.iter("position") if p.get("name", "").startswith("cap_"))
+    a2 = _root(config.load_config("A2"))
+    assert all(sp.get("rgba") is None for sp in a2.iter("spatial"))
+
+
 def test_ball_option_still_builds():
     cfg = replace(config.load_config("A1"), hitch_joint="ball")
     joints = {j.get("name") for j in _root(cfg).iter("joint")}
@@ -40,4 +49,4 @@ def test_ball_option_still_builds():
 
 
 if __name__ == "__main__":
-    test_a1_has_yaw_and_roll_hinges_and_no_ball(); test_hitch_point_is_where_it_was(); test_ball_option_still_builds(); print("PASS")
+    test_a1_has_yaw_and_roll_hinges_and_no_ball(); test_hitch_point_is_where_it_was(); test_a1_cables_are_inert_and_a2_cables_are_not(); test_ball_option_still_builds(); print("PASS")

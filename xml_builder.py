@@ -355,6 +355,7 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
             warn_once("bars", w)
     trailers_xml = _build_trailer_body_bars(1, cfg) if bars else _build_trailer_body(1, cfg)
     tendons, wheel_acts, capstan_acts, slide_acts = [], [], [], []
+    no_cables = (cfg.chassis_type == "A" and cfg.hitch_joint == "yaw_roll")      # A1: no cables, the bar and hinges hold the train
     r_min, r_max = cfg.rear_bar_range_m
     f_min, f_max = cfg.front_bar_range_m
 
@@ -367,6 +368,17 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
         nxt = i + 1
         for code, _, _ in SITE_CORNERS:
             t_name = f"t{i}_t{nxt}_{code}"
+            if no_cables:      # A1 has no cables: keep the elements (telemetry expects them) but make them invisible and force-free
+                tendons.append(
+                    f'\t\t<spatial name="{t_name}" width="{cfg.cable_width_m:g}" damping="0" stiffness="0" rgba="0 0 0 0">\n'
+                    f'\t\t\t<site site="j_t{i}_f{code}"/>\n'
+                    f'\t\t\t<site site="j_t{nxt}_b{code}"/>\n'
+                    f'\t\t</spatial>'
+                )
+                capstan_acts.append(
+                    f'\t\t<position name="cap_{t_name}" tendon="{t_name}" kp="0" kv="0" forcerange="0 0"/>'
+                )
+                continue
             tendons.append(
                 f'\t\t<spatial name="{t_name}" width="{cfg.cable_width_m:g}" damping="{cfg.cable_damping:g}" material="cable_mat">\n'
                 f'\t\t\t<site site="j_t{i}_f{code}"/>\n'

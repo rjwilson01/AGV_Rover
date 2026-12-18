@@ -205,6 +205,13 @@ class Sandbox:
             if dropped:                                          # only what this controller emits (A1 has no bar commands)
                 for i, (v, w) in enumerate(self.states, start=1):
                     extra[f"trailer{i}/v_cmd_mps"], extra[f"trailer{i}/omega_cmd_rad_s"] = round(float(v), 4), round(float(w), 4)
+                lev = getattr(self.controller, "last_levels", None)
+                if lev and getattr(cfg, "control_levels", False):      # layered control: physical numbering; poses stay in the lead's own frame
+                    n = len(lev["kappa"])
+                    for i, (k, (x, y, th)) in enumerate(zip(reversed(lev["kappa"]), reversed(lev["poses"])), start=1):
+                        extra[f"trailer{i}/L1_kappa_des"] = round(-float(k), 4)      # the mirror flips the turn direction
+                        extra[f"trailer{i}/L2_x_des_m"], extra[f"trailer{i}/L2_y_des_m"] = round(float(x), 3), round(float(y), 3)
+                        extra[f"trailer{i}/L2_hdg_des_deg"] = round(float(np.degrees(th)), 2)
                 for h, (r_cmd, f_cmd) in enumerate(r["bar_lengths"], start=1):
                     extra[f"joint{h}/rear_bar_cmd_m"], extra[f"joint{h}/front_bar_cmd_m"] = round(float(r_cmd), 4), round(float(f_cmd), 4)
         extra["view/lead_swapped"] = int(self.swapped)

@@ -1,0 +1,105 @@
+"""Layered control for the snake, built bottom-up from the path (A2). Pure functions, no simulator.
+
+Level 1  what the path asks of every chassis: its own curvature (turn radius 1/kappa_i), read from the lead's trail at the
+         arc distance where that chassis is. They differ, because chassis 2 is still on the old curve while the lead has moved on.
+Level 2  the desired pose of every chassis (x, y, heading) in the lead's frame (origin at the lead's centre, lead heading 0),
+         by integrating that curvature along the trail. The desired hitch yaw is psi_i = heading_(i+1) - heading_i.
+Level 3  wheels only turn the path: v_i = v, w_i = v * kappa_i. (No pose-error correction yet; the bars take any error.)
+Level 4  drawbars from the desired poses: the total bar reach is the distance between the two tube pivots (rear pivot of chassis i,
+         front pivot of chassis i+1), split between the bars; each tube yaw is the angle from its chassis to the ball.
+Level 5  cables (not here): they only hold the bar steady around the Level 4 state.
+
+Sign convention is the controller's: yaw positive counter-clockwise, so in a left turn the follower's yaw relative to its leader
+is negative, and the rear tube yaw is negative. Bar lengths (l_r, l_f) are axle-to-ball distances, i.e. pivot reach + p.
+"""
+from __future__ import annotations
+
+from typing import Callable, Sequence
+
+import numpy as np
+
+
+def _wrap(a: float) -> float:
+    return float(np.arctan2(np.sin(a), np.cos(a)))
+
+
+def level1_curvatures(kappa_at: Callable[[float], float], arcs: Sequence[float]) -> list[float]:
+    """Desired curvature of each chassis = the trail's curvature `arc` metres behind the lead."""
+    return [float(kappa_at(a)) for a in arcs]
+
+
+def level2_poses(kappa_at: Callable[[float], float], arcs: Sequence[float], du: float = 0.05) -> list[tuple[float, float, float]]:
+    """(x, y, heading) of each chassis in the lead's frame. Going back along the trail the heading changes by -kappa per metre."""
+    out = []
+    x = y = th = 0.0
+    u = 0.0
+    for a in arcs:
+        while u < a - 1e-12:
+            step = min(du, a - u)
+            k = kappa_at(u + 0.5 * step)
+            th_mid = th - 0.5 * k * step
+            x -= np.cos(th_mid) * step
+            y -= np.sin(th_mid) * step
+            th -= k * step
+            u += step
+        out.append((float(x), float(y), float(th)))
+    return out
+
+
+def level3_wheels(v: float, kappas: Sequence[float], wheel_radius: float, track: float) -> tuple[list[float], list[tuple[float, float]]]:
+    """Wheel speeds (left, right per chassis) that run each chassis round its own radius. Left turn: right wheel faster."""
+    half = 0.5 * track
+    states, wheels = [], []
+    for k in kappas:
+        w = v * k
+        states.append((float(v), float(w)))
+        wheels.extend([(v - w * half) / wheel_radius, (v + w * half) / wheel_radius])
+    return wheels, states
+
+
+def level4_bars(poses: Sequence[tuple[float, float, float]], p: float, r_range: tuple[float, float], f_range: tuple[float, float],
+                limit: Callable[[int, float, float], tuple[float, float]] | None = None):
+    """For each hitch: (l_r, l_f, yaw_rear_tube, yaw_front_tube, hitch_yaw), from desired chassis poses.
+
+    The ball sits where the two bars meet. With room to spare the bars are collinear along the pivot-to-pivot chord, so the ball takes
+    no angle. If a length limit stops the bars reaching, the ball is placed at the circle intersection nearest straight."""
+    r_mid, f_mid = 0.5 * sum(r_range), 0.5 * sum(f_range)
+    frac = (r_mid - p) / max((r_mid - p) + (f_mid - p), 1e-9)
+    res = []
+    for j in range(len(poses) - 1):
+        xa, ya, ta = poses[j]
+        xb, yb, tb = poses[j + 1]
+        rp = np.array([xa - p * np.cos(ta), ya - p * np.sin(ta)])          # rear tube pivot of the leader
+        fp = np.array([xb + p * np.cos(tb), yb + p * np.sin(tb)])          # front tube pivot of the follower
+        c = fp - rp
+        C = float(np.linalg.norm(c))
+        s_r, s_f = frac * C, (1.0 - frac) * C
+        l_r = min(max(s_r + p, r_range[0]), r_range[1])
+        l_f = min(max(s_f + p, f_range[0]), f_range[1])
+        if limit is not None:
+            l_r, l_f = limit(j, l_r, l_f)
+        s_r, s_f = l_r - p, l_f - p
+        phi = float(np.arctan2(c[1], c[0]))                                  # chord direction, leader pivot -> follower pivot
+        if C > 1e-9 and abs(C - (s_r + s_f)) < 1e-9:
+            ball_dir_r = phi
+            ball_dir_f = phi + np.pi
+        elif C > 1e-9 and abs(s_r - s_f) <= C <= s_r + s_f:
+            a = (s_r * s_r - s_f * s_f + C * C) / (2.0 * C)
+            h = float(np.sqrt(max(s_r * s_r - a * a, 0.0)))
+            best = None
+            for sg in (1.0, -1.0):
+                n = np.array([-c[1], c[0]]) / C * sg
+                ball = rp + a * c / C + h * n
+                dr = float(np.arctan2((ball - rp)[1], (ball - rp)[0]))
+                df = float(np.arctan2((ball - fp)[1], (ball - fp)[0]))
+                cost = abs(_wrap(dr - (ta + np.pi))) + abs(_wrap(df - tb))
+                if best is None or cost < best[0]:
+                    best = (cost, dr, df)
+            ball_dir_r, ball_dir_f = best[1], best[2]
+        else:                                                                # cannot reach: point both bars along the chord
+            ball_dir_r = phi
+            ball_dir_f = phi + np.pi
+        yaw_r = _wrap(ball_dir_r - (ta + np.pi))                             # rear tube yaw relative to the leader (0 = straight back)
+        yaw_f = _wrap(ball_dir_f - tb)                                       # front tube yaw relative to the follower (0 = straight ahead)
+        res.append((float(l_r), float(l_f), yaw_r, yaw_f, _wrap(tb - ta)))
+    return res

@@ -1,4 +1,6 @@
 import numpy as np
+import snake_levels as lv
+from bar_geometry import pivot_x_m
 from BaseSnakeController import BaseSnakeController, NUMERIC_EPS, STRAIGHT_LINE_YAW_EPS
 
 
@@ -35,6 +37,9 @@ class A2Controller(BaseSnakeController):
             self.kappa_raw = self.kappa_shaped = float(kappa)
         self.path_history.append((self.dist_traveled, kappa))
         self._record_dev(kappa)
+
+        if self.cfg.control_levels:
+            return self._levels_step(v_cmd, kappa)
 
         r_min, r_max = self.cfg.rear_bar_range_m
         f_min, f_max = self.cfg.front_bar_range_m
@@ -113,9 +118,43 @@ class A2Controller(BaseSnakeController):
         self.last_bar_yaws = list(bar_yaws)
         return wheel_vels, joint_yaws, bar_lengths
     
+    def _levels_step(self, v_cmd: float, kappa: float):
+        """Layered control (snake_levels.py): L1 per-chassis curvature, L2 desired poses, L3 wheels, L4 bars. A2 only."""
+        cfg = self.cfg
+        # Axle-to-axle spacing ALONG THE PATH is set by where the chassis were put and, with every chassis at the lead's speed, it stays
+        # put: it is the build spacing (bars fully extended), not the chord the bars currently span. (No spacing correction yet: Level 3 is
+        # open-loop on purpose.)
+        spacing = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+        arcs = [i * spacing for i in range(self.num_trailers)]
+        kappa_at = lambda d: kappa if d <= 0.0 else self._follow_curvature(d)         # noqa: E731  (the lead itself uses the live command)
+        kappas = lv.level1_curvatures(kappa_at, arcs)
+        kappas[0] = float(kappa)
+        poses = lv.level2_poses(kappa_at, arcs)
+        wheels, states = lv.level3_wheels(v_cmd, kappas, cfg.wheel_radius_m, cfg.track_width_m)
+        bars = lv.level4_bars(poses, pivot_x_m(cfg), cfg.rear_bar_range_m, cfg.front_bar_range_m, self._ground_limited_bars)
+        joint_yaws, bar_lengths, bar_yaws = [], [], []
+        for l_r, l_f, yr, yf, psi in bars:
+            joint_yaws.append(float(np.clip(psi, self.yaw_min_rad, self.yaw_max_rad)))
+            bar_lengths.append((l_r, l_f))
+            bar_yaws.append((float(np.clip(yr, self.rear_yaw_min_rad, self.rear_yaw_max_rad)),
+                             float(np.clip(yf, self.front_yaw_min_rad, self.front_yaw_max_rad))))
+        self.last_levels = {"kappa": kappas, "poses": poses}
+        self.last_follow_states = states
+        self.last_joint_yaws = list(joint_yaws)
+        self.last_bar_lengths = list(bar_lengths)
+        self.last_bar_yaws = list(bar_yaws)
+        return wheels, joint_yaws, bar_lengths
+
     def get_telemetry(self) -> dict[str, float]:
         metrics: dict[str, float] = super().get_telemetry()
         for idx, (r_cmd, f_cmd) in enumerate(self.last_bar_lengths, start=1):
             metrics[f"joint{idx}/rear_bar_cmd_m"] = round(float(r_cmd), 4)
             metrics[f"joint{idx}/front_bar_cmd_m"] = round(float(f_cmd), 4)
+        lev = getattr(self, "last_levels", None)
+        if self.cfg.control_levels and lev:
+            for i, (k, (x, y, th)) in enumerate(zip(lev["kappa"], lev["poses"]), start=1):
+                metrics[f"trailer{i}/L1_kappa_des"] = round(float(k), 4)
+                metrics[f"trailer{i}/L2_x_des_m"] = round(float(x), 3)
+                metrics[f"trailer{i}/L2_y_des_m"] = round(float(y), 3)
+                metrics[f"trailer{i}/L2_hdg_des_deg"] = round(float(np.degrees(th)), 2)
         return metrics

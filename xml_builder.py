@@ -70,6 +70,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     f_min, f_max = cfg.front_bar_range_m
     has_rear_slider = is_var and (r_max > r_min)
     has_front_slider = is_var and (f_max > f_min)
+    hinged = (cfg.hitch_joint == "yaw_roll") and not is_var     # chassis A: yaw hinge at c1rdby, rigid bar, roll hinge at c2fdbo
 
     lines = []
     if is_lead:
@@ -78,12 +79,19 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         lines.append(f'{ind}\t<freejoint name="root_jnt"/>')
     else:
         j_idx = idx - 1
-        socket_pos = "0 0 0" if has_rear_slider else f"{-r_max:.3f} 0 0"
+        socket_pos = "0 0 0" if has_rear_slider else (f"{-(r_max - cx):.3f} 0 0" if hinged else f"{-r_max:.3f} 0 0")
         lines.append(f'{ind}<body name="t{idx}_front_socket" pos="{socket_pos}">')
-        lines.append(
-            f'{ind}\t<joint name="ball_joint_{j_idx}" type="ball" pos="0 0 0" '
-            f'damping="{cfg.ball_joint_damping}" limited="true" range="0 {cfg.ball_joint_limit_deg}"/>'
-        )
+        if hinged:
+            sw = cfg.coupling_swivel_range_deg
+            lines.append(
+                f'{ind}\t<joint name="roll_hitch_{j_idx}" type="hinge" axis="1 0 0" pos="0 0 0" '
+                f'damping="{cfg.ball_joint_damping}" limited="true" range="-{sw:g} {sw:g}"/>'
+            )
+        else:
+            lines.append(
+                f'{ind}\t<joint name="ball_joint_{j_idx}" type="ball" pos="0 0 0" '
+                f'damping="{cfg.ball_joint_damping}" limited="true" range="0 {cfg.ball_joint_limit_deg}"/>'
+            )
         lines.append(f'{ind}\t<geom name="hitch_{j_idx}_ball" type="sphere" pos="0 0 0" size="0.036" material="cable_mat"/>')
 
         if has_front_slider:
@@ -178,6 +186,19 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
                 f'{b_ind}\t\t<geom name="t{idx}_drawbar_rear_rod" type="capsule" '
                 f'fromto="{rod_len_r:.3f} 0 0 0 0 0" size="0.022" mass="2.0" '
                 f'material="drawbar" contype="0" conaffinity="0"/>'
+            )
+            lines.append(_build_trailer_body(idx + 1, cfg, depth + (2 if is_lead else 3)))
+            lines.append(f'{b_ind}\t</body>')
+        elif hinged:
+            yl = cfg.ball_joint_limit_deg
+            lines.append(f'{b_ind}\t<body name="t{idx}_rear_bar" pos="-{cx:.3f} 0 0">')
+            lines.append(
+                f'{b_ind}\t\t<joint name="yaw_hitch_{idx}" type="hinge" axis="0 0 1" '
+                f'damping="{cfg.ball_joint_damping}" limited="true" range="-{yl:g} {yl:g}"/>'
+            )
+            lines.append(
+                f'{b_ind}\t\t<geom name="t{idx}_drawbar_rear" type="capsule" '
+                f'fromto="0 0 0 -{r_max - cx:.3f} 0 0" size="0.025" material="drawbar" contype="0" conaffinity="0"/>'
             )
             lines.append(_build_trailer_body(idx + 1, cfg, depth + (2 if is_lead else 3)))
             lines.append(f'{b_ind}\t</body>')

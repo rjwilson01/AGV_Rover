@@ -187,6 +187,7 @@ class BaseSnakeController(ABC):
         return self.drive(self.sim_time) if self.drive is not None else None
 
     def reset(self) -> None:
+        self._trail = None
         self.s_ref = 0.0
         self.s_proj = 0.0
         self.dev_history = deque(maxlen=PATH_HISTORY_MAX_SAMPLES)
@@ -361,6 +362,60 @@ class BaseSnakeController(ABC):
             wheel_vels.extend([(v_i - w_i * half_track) / self.cfg.wheel_radius_m,
                                (v_i + w_i * half_track) / self.cfg.wheel_radius_m])
         return wheel_vels
+
+    def _path_wheel_vels(self, pos_xy, lead_hdg: float, v_cmd: float, kappa: float, bar_lengths) -> list[float]:
+        """Wheels steer. The lead turns at w = v*kappa; every follower drives its OWN wheels to follow the lead's breadcrumb trail
+        (pure pursuit + a speed term that holds its along-trail spacing). The bars and cables are passive: the IR yaw only places
+        each follower in the world (dead reckoning along the chain), it is not a steering input."""
+        trail = getattr(self, "_trail", None)
+        if trail is None:
+            trail = self._trail = deque(maxlen=20000)
+        p0 = np.asarray(pos_xy, dtype=float)
+        if not trail:                                                      # the train starts straight: seed the trail behind the lead
+            back = sum(float(a) + float(b) for a, b in bar_lengths) + 2.0 * float(self.cfg.follower_lookahead_m) + 1.0
+            u = np.array([np.cos(lead_hdg), np.sin(lead_hdg)])
+            for d_ in np.arange(back, 0.0, -0.05):
+                trail.append((self.dist_traveled - d_, p0 - d_ * u))
+        if not trail or float(np.linalg.norm(p0 - trail[-1][1])) > 0.02:
+            trail.append((self.dist_traveled, p0.copy()))
+        pts = np.array([t[1] for t in trail])
+        ss = np.array([t[0] for t in trail])
+        half = 0.5 * self.cfg.track_width_m
+        r = self.cfg.wheel_radius_m
+        states = [(float(v_cmd), float(v_cmd) * float(kappa))]
+        pos, th = p0, float(lead_hdg)
+        gap = 0.0
+        sgn = 1.0 if v_cmd >= 0.0 else -1.0
+        for j in range(self.num_joints):
+            psi = self.last_ir_readings[j][0]
+            l_r, l_f = bar_lengths[j]
+            hitch = pos - l_r * np.array([np.cos(th), np.sin(th)])
+            th = th + psi
+            pos = hitch - l_f * np.array([np.cos(th), np.sin(th)])        # follower axle, dead-reckoned from the lead
+            gap += l_r + l_f
+            if len(pts) < 2:
+                states.append(states[0][0:1] + (0.0,))
+                continue
+            k = int(np.argmin(np.linalg.norm(pts - pos, axis=1)))
+            s_me = float(ss[k])
+            s_want = self.dist_traveled - gap                                # where on the trail this axle should be
+            ld = float(self.cfg.follower_lookahead_m)
+            kt = int(np.searchsorted(ss, s_me + ld))
+            tgt = pts[min(kt, len(pts) - 1)]
+            d = tgt - pos
+            c, s_ = np.cos(th), np.sin(th)
+            xf, yf = c * d[0] + s_ * d[1], -s_ * d[0] + c * d[1]
+            dist2 = max(float(xf * xf + yf * yf), 1e-6)
+            kap_f = 2.0 * yf / dist2
+            v = float(v_cmd) + sgn * self.cfg.follower_long_gain * (s_want - s_me) * (1.0 if v_cmd >= 0.0 else -1.0)
+            v = sgn * float(np.clip(sgn * v, self.cfg.follower_min_speed_frac * abs(v_cmd), self.cfg.follower_max_speed_frac * abs(v_cmd)))
+            w = float(np.clip(v * kap_f, -self.cfg.follower_max_yaw_rate, self.cfg.follower_max_yaw_rate))
+            states.append((v, w))
+        self.last_follow_states = states
+        out: list[float] = []
+        for v_i, w_i in states:
+            out.extend([(v_i - w_i * half) / r, (v_i + w_i * half) / r])
+        return out
 
     def _store_ir(self, ir_readings: Sequence[tuple[float, float, float]] | None) -> None:
         """Keep the latest IR camera readings so control laws can use them."""

@@ -258,7 +258,13 @@ set_color(lc_obj, (0.55, 0.58, 0.62))
 
 doc.recompute()
 
-out_path = os.environ.get("FCSTD_OUT", "OneDrive/Subdesigns/drawbar_and_balljoint/Balljoint Part-B.FCStd")
+# Same output convention as the other part macros: OneDrive/Subdesigns/<part>/<part>.FCStd under the repo root (FCSTD_OUT overrides),
+# so the Makefile's pattern rule sees the file it expects.
+from pathlib import Path as _Path
+_macro_path = _Path(__file__).resolve()
+_idx = _macro_path.parts.index("Subdesigns")
+_default_out = _Path(*_macro_path.parts[:_idx]) / "OneDrive" / _Path(*_macro_path.parts[_idx:]).with_suffix(".FCStd")
+out_path = os.environ.get("FCSTD_OUT", str(_default_out))
 os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
 doc.saveAs(out_path)
 print(f"Saved FreeCAD document to: {out_path}")

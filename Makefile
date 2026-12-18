@@ -163,22 +163,21 @@ abandon_csv:
 	git restore sim_log.csv
 	git restore sim_test_log.csv
 
-OneDrive/Subdesigns/drawbar_and_balljoint/Balljoint\ Part-B.FCStd:  ./Subdesigns/balljoint/balljoint.fcmacro
-		"$(FREECADCMD)" "$<"
-
-
-FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
-
-# Find all .fcmacro files inside Subdesigns/*/*.fcmacro
+# --- FreeCAD part models built from the per-part macros ------------------------------------------------------------------
+# Each Subdesigns/<part>/<part>.fcmacro saves OneDrive/Subdesigns/<part>/<part>.FCStd (same folder and name as the macro, so make can
+# tell when the file is out of date).  OneDrive\ in the clone is a junction to the OneDrive mirror, created once by mklnk.ps1 and
+# ignored by git.  The older all-parts goals above (parts, train, bom, animate) find the same mirror through Subdesigns/agv_paths.py.
 FCMACROS := $(wildcard Subdesigns/*/*.fcmacro)
-
-# Map Subdesigns/foo/bar.fcmacro -> OneDrive/Subdesigns/foo/bar.FCStd
 FCSTDS := $(patsubst Subdesigns/%.fcmacro,OneDrive/Subdesigns/%.FCStd,$(FCMACROS))
 
-# Optional convenience target to build all FreeCAD models at once
 .PHONY: cad
-cad: $(FCSTDS)
+cad: $(FCSTDS)  ## build every part's .FCStd whose macro changed (needs the OneDrive junction: run mklnk.ps1 once)
 
-# Pattern rule: builds any OneDrive/Subdesigns/<dir>/<name>.FCStd from Subdesigns/<dir>/<name>.fcmacro
+ifneq ($(filter cad,$(MAKECMDGOALS)),)
+ifeq ($(wildcard OneDrive),)
+$(error The OneDrive junction is missing: run mklnk.ps1 once (it points OneDrive\ at the OneDrive mirror of this folder))
+endif
+endif
+
 OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
 	"$(FREECADCMD)" "$<"

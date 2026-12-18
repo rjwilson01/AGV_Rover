@@ -127,7 +127,7 @@ def add(name, shape, color=None):
     obj.Shape = shape
     obj.Label = name
     if color is not None and App.GuiUp:
-        obj.ViewObject.ShapeColor = color
+        if App.GuiUp: obj.ViewObject.ShapeColor = color
     return obj
 
 def tube(p0, p1, od, wall):
@@ -186,3 +186,16 @@ print("c1bb length %.1f mm; brace top offset from the bar's vertical plane %.1f 
 if App.GuiUp:
     import FreeCADGui
     FreeCADGui.SendMsgToActiveView("ViewFit")
+
+# --- Auto-generated CLI save block ---
+if App.ActiveDocument is not None:
+    from pathlib import Path as _Path
+    _macro_path = _Path(__file__).resolve()
+    _idx = _macro_path.parts.index("Subdesigns")
+    _repo_root = _Path(*_macro_path.parts[:_idx])
+    _out_path = _repo_root / "OneDrive" / _Path(*_macro_path.parts[_idx:]).with_suffix(".FCStd")
+    _out_path.parent.mkdir(parents=True, exist_ok=True)
+    App.ActiveDocument.recompute()
+    App.ActiveDocument.saveAs(str(_out_path))
+    print(f"Saved: {_out_path}")
+

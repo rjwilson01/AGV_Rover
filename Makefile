@@ -164,4 +164,4 @@ abandon_csv:
 	git restore sim_test_log.csv
 
 OneDrive/Subdesigns/drawbar_and_balljoint/Balljoint\ Part-B.FCStd:  ./Subdesigns/balljoint/balljoint.fcmacro
-		$(PYTHON) ./Subdesigns/balljoint/balljoint.fcmacro
+		"$(FREECADCMD)" ./Subdesigns/balljoint/balljoint.fcmacro

@@ -1,6 +1,7 @@
 import FreeCAD as App
 import Part
 import math
+import os
 
 # ==============================================================================
 # PARAMETERS (Adjust dimensions in mm here)
@@ -54,6 +55,11 @@ CLEVIS_PIN_DIA = 12.0
 # ==============================================================================
 # HELPER FUNCTIONS
 # ==============================================================================
+def set_color(obj, color):
+    """Safely sets shape color only when running with the FreeCAD GUI."""
+    if getattr(obj, "ViewObject", None) is not None:
+        obj.ViewObject.ShapeColor = color
+
 def make_hex_prism(across_flats, height, bore_dia=0.0):
     """Creates a hexagonal prism along the X-axis starting at X=0."""
     radius = across_flats / math.sqrt(3.0)
@@ -119,11 +125,11 @@ def build_thrust_bearing(doc, name, x_start):
 
     washer_obj = doc.addObject("Part::Feature", name + "_Washers")
     washer_obj.Shape = w1.fuse(w2)
-    washer_obj.ViewObject.ShapeColor = (0.20, 0.45, 0.85)  # Steel Blue
+    set_color(washer_obj, (0.20, 0.45, 0.85))  # Steel Blue
 
     balls_obj = doc.addObject("Part::Feature", name + "_Balls")
     balls_obj.Shape = Part.makeCompound(balls)
-    balls_obj.ViewObject.ShapeColor = (0.85, 0.85, 0.90)   # Chrome Silver
+    set_color(balls_obj, (0.85, 0.85, 0.90))   # Chrome Silver
     return washer_obj, balls_obj
 
 # ==============================================================================
@@ -158,7 +164,7 @@ if CUTAWAY:
 
 chs_obj = doc.addObject("Part::Feature", "CHS_42mm_Housing")
 chs_obj.Shape = chs_tube
-chs_obj.ViewObject.ShapeColor = (0.35, 0.38, 0.42)  # Dark Grey Steel
+set_color(chs_obj, (0.35, 0.38, 0.42))  # Dark Grey Steel
 
 # 2. Internal Welded Baffle Washer (Centered at X=0)
 baffle = Part.makeCylinder(BAFFLE_OD / 2.0, BAFFLE_THICK, App.Vector(-BAFFLE_THICK / 2.0, 0, 0), App.Vector(1, 0, 0)).cut(
@@ -168,7 +174,7 @@ if CUTAWAY:
 
 baffle_obj = doc.addObject("Part::Feature", "Internal_Baffle_Washer")
 baffle_obj.Shape = baffle
-baffle_obj.ViewObject.ShapeColor = (0.75, 0.30, 0.25)  # Oxide Red
+set_color(baffle_obj, (0.75, 0.30, 0.25))  # Oxide Red
 
 # 3. Radial Split PTFE/Bronze Bushing (Centered at X=0)
 bushing = Part.makeCylinder(BUSHING_OD / 2.0, BUSHING_LEN, App.Vector(-BUSHING_LEN / 2.0, 0, 0), App.Vector(1, 0, 0)).cut(
@@ -178,7 +184,7 @@ if CUTAWAY:
 
 bushing_obj = doc.addObject("Part::Feature", "Radial_PTFE_Bushing")
 bushing_obj.Shape = bushing
-bushing_obj.ViewObject.ShapeColor = (0.85, 0.65, 0.20)  # Bronze/Gold
+set_color(bushing_obj, (0.85, 0.65, 0.20))  # Bronze/Gold
 
 # 4. Dual 51103 Thrust Bearings (Straddling the Baffle Washer)
 build_thrust_bearing(doc, "Bearing_Right_Compression", BAFFLE_THICK / 2.0)
@@ -193,7 +199,7 @@ if CUTAWAY:
 
 nyloc_obj = doc.addObject("Part::Feature", "M16_Nyloc_Nut")
 nyloc_obj.Shape = nyloc
-nyloc_obj.ViewObject.ShapeColor = (0.20, 0.65, 0.35)  # Green
+set_color(nyloc_obj, (0.20, 0.65, 0.35))  # Green
 
 # 6. M16 Thin Jam Nut (Right of Outer Bearing - Compression Shoulder & Clevis Lock)
 jam_x = BAFFLE_THICK / 2.0 + BRG_THICK
@@ -204,14 +210,14 @@ if CUTAWAY:
 
 jam_obj = doc.addObject("Part::Feature", "M16_Jam_Nut")
 jam_obj.Shape = jam_nut
-jam_obj.ViewObject.ShapeColor = (0.25, 0.75, 0.45)  # Light Green
+set_color(jam_obj, (0.25, 0.75, 0.45))  # Light Green
 
 # 7. M16 Central Shaft
 shaft_start_x = nyloc_x - 3.0
 shaft = Part.makeCylinder(SHAFT_DIA / 2.0, SHAFT_LENGTH, App.Vector(shaft_start_x, 0, 0), App.Vector(1, 0, 0))
 shaft_obj = doc.addObject("Part::Feature", "M16_Swivel_Shaft")
 shaft_obj.Shape = shaft
-shaft_obj.ViewObject.ShapeColor = (0.78, 0.80, 0.82)  # Bright Steel
+set_color(shaft_obj, (0.78, 0.80, 0.82))  # Bright Steel
 
 # 8. Right Rotating Clevis Fork (Female M16 threaded onto M16 Shaft)
 right_clevis_x = jam_x + JAM_NUT_THICK
@@ -222,7 +228,7 @@ if CUTAWAY:
 
 rc_obj = doc.addObject("Part::Feature", "Clevis_Right_Rotating")
 rc_obj.Shape = right_clevis
-rc_obj.ViewObject.ShapeColor = (0.55, 0.58, 0.62)
+set_color(rc_obj, (0.55, 0.58, 0.62))
 
 # 9. Left End Plug & Cross-Pin (Serviceable Fixed End)
 plug = Part.makeCylinder(CHS_ID / 2.0 - 0.1, PLUG_LEN, App.Vector(chs_left_x, 0, 0), App.Vector(1, 0, 0))
@@ -232,13 +238,13 @@ if CUTAWAY:
 
 plug_obj = doc.addObject("Part::Feature", "Left_End_Plug")
 plug_obj.Shape = plug
-plug_obj.ViewObject.ShapeColor = (0.45, 0.48, 0.52)
+set_color(plug_obj, (0.45, 0.48, 0.52))
 
 cross_pin = Part.makeCylinder(CROSS_PIN_DIA / 2.0, CHS_OD + 6.0,
                               App.Vector(pin_x, 0, -CHS_OD / 2.0 - 3.0), App.Vector(0, 0, 1))
 cp_obj = doc.addObject("Part::Feature", "Cross_Bolt_M10")
 cp_obj.Shape = cross_pin
-cp_obj.ViewObject.ShapeColor = (0.80, 0.70, 0.25)
+set_color(cp_obj, (0.80, 0.70, 0.25))
 
 # 10. Left Fixed Clevis Fork (Welded to Left End Plug, rotated 90 deg for U-joint action)
 left_clevis = make_clevis_fork(is_female=False)
@@ -248,9 +254,15 @@ left_clevis.translate(App.Vector(chs_left_x, 0, 0))
 
 lc_obj = doc.addObject("Part::Feature", "Clevis_Left_Fixed")
 lc_obj.Shape = left_clevis
-lc_obj.ViewObject.ShapeColor = (0.55, 0.58, 0.62)
+set_color(lc_obj, (0.55, 0.58, 0.62))
 
 doc.recompute()
+
+out_path = os.environ.get("FCSTD_OUT", "OneDrive/Subdesigns/drawbar_and_balljoint/Balljoint Part-B.FCStd")
+os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+doc.saveAs(out_path)
+print(f"Saved FreeCAD document to: {out_path}")
+
 if App.GuiUp:
     import FreeCADGui
     FreeCADGui.SendMsgToActiveView("ViewFit")

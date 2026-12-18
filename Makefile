@@ -104,7 +104,7 @@ MJMODEL := $(MJDIR)/mjmodel.xml
 # below only to override them (for example for another FreeCAD install).
 ANIMATE_PS1 := .\Subdesigns\animate.ps1
 
-FREECADCMD := C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
+FREECADCMD := C:\Program Filmakewes\FreeCAD 1.1\bin\FreeCADCmd.exe
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
 PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
 

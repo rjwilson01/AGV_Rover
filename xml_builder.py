@@ -380,14 +380,15 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
                 )
                 continue
             tendons.append(
-                f'\t\t<spatial name="{t_name}" width="{cfg.cable_width_m:g}" damping="{cfg.cable_damping:g}" material="cable_mat">\n'
+                f'\t\t<spatial name="{t_name}" width="{cfg.cable_width_m:g}" damping="{cfg.cable_damping * cfg.cable_strength:g}" material="cable_mat">\n'
                 f'\t\t\t<site site="j_t{i}_f{code}"/>\n'
                 f'\t\t\t<site site="j_t{nxt}_b{code}"/>\n'
                 f'\t\t</spatial>'
             )
             capstan_acts.append(
                 f'\t\t<position name="cap_{t_name}" tendon="{t_name}" '
-                f'kp="{cfg.capstan_kp}" kv="{cfg.capstan_kv}" forcerange="-{cfg.capstan_max_pull_n} 0"/>'
+                f'kp="{cfg.capstan_kp * cfg.cable_strength:g}" kv="{cfg.capstan_kv * cfg.cable_strength:g}" '
+                f'forcerange="-{cfg.capstan_max_pull_n * cfg.cable_strength:g} 0"/>'
             )
 
         if bars:

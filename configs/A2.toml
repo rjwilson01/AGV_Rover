@@ -18,6 +18,7 @@ ball_joint_limit_deg = 55.0
 # (measured yaw rate was -1x commanded, so the lead steered away from its path). With that mapping fixed the
 # physical convention applies: yaw_gain < 0 already makes the follower yaw negative in a left turn.
 joint_yaw_sign = 1.0           # follower yaw relative to its leader is negative in a left turn
+cable_strength = 0.25          # TEST 2026-12-18: weakened cables, to see how much of the turn they were holding back (1 = as built)
 control_levels = true           # layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law
 wheel_speed_from_ir = true     # follower wheel speeds from the measured (IR) joint yaw and hitch kinematics
 active_path = "u_turn_orchard"

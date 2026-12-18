@@ -428,6 +428,7 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `telescoping_kp` | – | 18000.0 | 15000.0 |  |
 | `telescoping_kv` | – | 900.0 | 800.0 |  |
 | `telescoping_max_force_n` | – | 8000.0 | 8000.0 |  |
+| `hitch_joint` | – |  | "yaw_roll" | yaw hinge at c1rdby, rigid bar, roll hinge at c2fdbo (design.xml A1-chassisroll); "ball" = old passive ball joint |
 
 <!-- END:params -->
 

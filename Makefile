@@ -12,7 +12,7 @@ TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= --freecad                 #? --freecad,
 # Might only apply to view
-LEADFIX    ?= --base free                 #? --base free,--base fixed
+LEADFIX    ?= free                 #?  free, fixed
 
 FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
@@ -64,7 +64,7 @@ selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs change
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(LEADFIX)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) --base $(LEADFIX)
 
 .PHONY: cycle
 cycle: abandon_csv patch git

@@ -117,6 +117,9 @@ class AGVConfig:
 
     # Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, not the commanded yaw
     wheel_speed_from_ir: bool = False
+    follower_wheel_law: str = "hitch"           # 'hitch': from measured hitch yaw; 'path': wheels steer, each follower tracks the lead's trail
+    follower_lookahead_m: float = 0.6           # 'path' law: pure-pursuit lookahead on the lead's trail
+    follower_long_gain: float = 1.0             # 'path' law: speed correction per metre of along-trail error (1/s)
     joint_yaw_sign: float = 1.0                 # -1 flips controller yaws to physical hinge/ball commands
 
     # --- Tooling / display ---
@@ -555,6 +558,9 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         imu_vibration_g_rms=float(imu.get("vibration_g_rms", 0.0)),
         imu_seed=int(imu.get("seed", 1)),
         wheel_speed_from_ir=bool(raw["controller"].get("wheel_speed_from_ir", False)),
+        follower_wheel_law=str(raw["controller"].get("follower_wheel_law", "hitch")),
+        follower_lookahead_m=float(raw["controller"].get("follower_lookahead_m", 0.6)),
+        follower_long_gain=float(raw["controller"].get("follower_long_gain", 1.0)),
         battery_mass_kg=float(raw.get("mass_layout", {}).get("battery_mass_kg", 0.0)),
         battery_z_m=raw.get("mass_layout", {}).get("battery_z_m"),
         water_rigid_z_m=float(raw.get("mass_layout", {}).get("water_rigid_z_m", 0.06)),

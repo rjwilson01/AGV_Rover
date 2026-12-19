@@ -63,7 +63,7 @@ def describe(cfg, model) -> list[str]:
 
 
 # GLFW key codes the viewer passes to key_callback
-SHOW_KEYS = {290: "main", 291: "forces", 292: "config", 293: "params", 294: "all"}
+SHOW_KEYS = {290: "main", 291: "forces", 292: "config", 293: "params", 294: "all", 295: "levels"}
 
 
 def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionless: bool = False, session=None,

@@ -279,6 +279,10 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `joint_angle_kp` | 0.35 |  |  | IR-camera joint angle P-trim against cable/tire scrub |
 | `joint_yaw_sign` | – | 1.0 |  | follower yaw relative to its leader is negative in a left turn |
 | `cable_strength` | – | 0.25 |  | TEST 2026-12-18: weakened cables, to see how much of the turn they were holding back (1 = as built) |
+| `levels_pose_correction` | – | false |  | L3: also null the measured-vs-desired pose error (sandbox only; always on while the Levels window is in manual mode) |
+| `levels_kx` | – | 1.0 |  | L3 along-track gain (1/s) |
+| `levels_ky` | – | 1.0 |  | L3 cross-track gain (1/m^2) |
+| `levels_kth` | – | 1.0 |  | L3 heading gain (1/s) |
 | `control_levels` | – | true |  | layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law |
 | `wheel_speed_from_ir` | – | true |  | follower wheel speeds from the measured (IR) joint yaw and hitch kinematics |
 | `v_center_mps` | – | 1.05 | 1.15 |  |

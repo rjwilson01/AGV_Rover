@@ -58,6 +58,31 @@ def level3_wheels(v: float, kappas: Sequence[float], wheel_radius: float, track:
     return wheels, states
 
 
+def trail_world(S, X, Y, s_now: float, arcs: Sequence[float], half: float = 0.4, wide: float = 0.8):
+    """Where the lead REALLY went. (S, X, Y) are breadcrumbs of the lead (arc length travelled, world x, y), the newest at s_now.
+    For each arc distance `a` behind the lead returns (x, y, heading, curvature) of the trail there: the point itself, the tangent over
+    +-half metres, and the heading change per metre over +-wide metres (left turn: positive). Near the ends the windows shrink."""
+    S, X, Y = np.asarray(S, float), np.asarray(X, float), np.asarray(Y, float)
+    lo, hi = float(S[0]) + half, float(s_now) - half
+
+    def at(s):
+        return float(np.interp(s, S, X)), float(np.interp(s, S, Y))
+
+    def theta(s):
+        s = min(max(s, lo), hi) if hi > lo else 0.5 * (lo + hi)
+        (xa, ya), (xb, yb) = at(s - half), at(s + half)
+        return float(np.arctan2(yb - ya, xb - xa))
+
+    out = []
+    for a in arcs:
+        s = s_now - a
+        x, y = at(min(max(s, float(S[0])), float(s_now)))
+        s1, s0 = min(s + wide, hi), max(s - wide, lo)
+        k = _wrap(theta(s1) - theta(s0)) / (s1 - s0) if s1 - s0 > 0.2 else 0.0
+        out.append((x, y, theta(s), float(k)))
+    return out
+
+
 def wheels_from_states(states: Sequence[tuple[float, float]], wheel_radius: float, track: float) -> list[float]:
     """[left, right, ...] wheel speeds (rad/s) from one (v, w) per chassis. Left turn (w > 0): right wheel faster."""
     half = 0.5 * track

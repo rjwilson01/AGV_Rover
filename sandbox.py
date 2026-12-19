@@ -89,7 +89,28 @@ class Sandbox:
         self._last_flags = dict(self.ctl.flags)
 
     # -- one frame ------------------------------------------------------------------------------------------------
+    def reset_controller(self) -> None:
+        """Forget the trail and every history (the physics goes on): the controller starts afresh from where the train is."""
+        self.controller = self._make_controller()
+        self.ir = IRCameraModel(self.cfg)
+
+    def reset_run(self) -> None:
+        """Put the train back to its starting state (mj_resetData / keyframe 0) and start the controller afresh."""
+        model, data = self.model, self.data
+        if getattr(model, "nkey", 0):
+            mujoco.mj_resetDataKeyframe(model, data, 0)
+        else:
+            mujoco.mj_resetData(model, data)
+        mujoco.mj_forward(model, data)
+        n = max(self.cfg.num_trailers - 1, 0)
+        self.baseline, self._cable_sum = [None] * n, [0.0] * n
+        self._grace_until = 0.0
+        self.reset_controller()
+
     def step(self) -> None:
+        if self.ctl.reset_run_requested:
+            self.ctl.reset_run_requested = False
+            self.reset_run()
         self._sync_lead()
         self._sync_cfg()
         cfg, data, model, ctl = self.cfg, self.data, self.model, self.ctl
@@ -187,7 +208,8 @@ class Sandbox:
         rtf = getattr(ctl, "rtf", None)
         head = (f"LEAD {ctl.lead_label()} | steering {ctl.steer_mode} | v {v_lead:+.2f} m/s  curvature {k_lead:+.3f} /m"
                 + ("   (own forward = -x: pulled from the back)" if self.swapped else "")
-                + (f"\nSIM TIME runs at {rtf:.2f}x real time: speeds in m/s are per SIM second" + ("  (the viewer is SLOWER than real time)" if rtf < 0.9 else "") if rtf else ""))
+                + (f"\nSIM TIME runs at {rtf:.2f}x real time ({ctl.steps_now} physics steps per frame = controller every {1000.0 * ctl.steps_now * float(self.model.opt.timestep):.0f} ms)"
+                   + ("  <- SLOWER than real time: lower the redraw rate or raise the cap" if rtf < 0.9 else "") if rtf else ""))
         if self.base == "fixed":
             head += "\nBASE fixed: trailer 1 is WELDED to the world, so the train cannot move. All wheels are commanded; only the trailer free to spin shows it. Restart with --base free."
         elif self.base == "planar":

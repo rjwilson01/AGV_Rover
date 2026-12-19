@@ -1,5 +1,6 @@
 """Manual model review: build the model from the preset (+ one set of test files) and drive every actuator by hand
 (see manual.py). No controller, no CSV, no PlotJuggler, no files written unless --dump-xml is given."""
+import math
 import time
 from pathlib import Path
 
@@ -154,39 +155,58 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
         reload_requested = False
         with mujoco.viewer.launch_passive(model, data, key_callback=on_key) as viewer:
             rtf_wall, rtf_sim = time.time(), float(data.time)
+            dt_sim = float(model.opt.timestep)
+            ovh, tstep = 0.0, dt_sim                                 # smoothed: wall time per frame outside the physics, wall time per mj_step
+            last_ui = 0.0
             while viewer.is_running():
                 t0 = time.time()
                 if t0 - rtf_wall >= 1.0:                             # real-time factor, once a second
-                    ctl.rtf = (float(data.time) - rtf_sim) / (t0 - rtf_wall)
+                    if float(data.time) >= rtf_sim:
+                        ctl.rtf = (float(data.time) - rtf_sim) / (t0 - rtf_wall)
                     rtf_wall, rtf_sim = t0, float(data.time)
                 sb.step()
+                t_phys, n = 0.0, 1
                 if ctl.paused:
                     mujoco.mj_forward(model, data)
                 else:
-                    mujoco.mj_step(model, data)
+                    if ctl.steps_per_frame > 0:
+                        n = ctl.steps_per_frame
+                    else:                                            # automatic: enough physics per frame to cover the frame's own overhead
+                        n = int(min(max(math.ceil(ovh / max(dt_sim - tstep, 1e-4)), 1), ctl.max_steps_per_frame))
+                    ctl.steps_now = n
+                    tp = time.time()
+                    for _ in range(n):
+                        mujoco.mj_step(model, data)
+                    t_phys = time.time() - tp
+                    tstep = 0.9 * tstep + 0.1 * (t_phys / n)
                     if fc is not None:
                         fc.send(data)
                     if app["tm"] is not None:
                         sb.record_sample(app["tm"])
-                if win is not None:
-                    if not win.update():
-                        win = None                                   # closed by the user: carry on with the viewer panel
-                    elif win.take_reload():
-                        reload_requested = True
-                        break
-                try:
-                    if win is None:
-                        left, right = ctl.panel()
-                        viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT, left, right))
-                        viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, ctl.readout, ""))
-                    else:
-                        viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT,
-                                          "F1 controls | F2 forces | F3 config files | F4 parameters | F5 all windows"
-                                          + ("  [PHYSICS PAUSED]" if ctl.paused else ""), ""))
-                except Exception:
-                    pass
-                viewer.sync()
-                time.sleep(max(0.0, model.opt.timestep - (time.time() - t0)))
+                ui_due = ctl.ui_hz <= 0.0 or (t0 - last_ui) >= 1.0 / ctl.ui_hz or ctl.paused
+                if ui_due:
+                    last_ui = t0
+                    if win is not None:
+                        if not win.update():
+                            win = None                               # closed by the user: carry on with the viewer panel
+                        elif win.take_reload():
+                            reload_requested = True
+                            break
+                    try:
+                        if win is None:
+                            left, right = ctl.panel()
+                            viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT, left, right))
+                            viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, ctl.readout, ""))
+                        else:
+                            viewer.set_texts((mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT,
+                                              "F1 controls | F2 forces | F3 config files | F4 parameters | F5 all windows | F6 levels"
+                                              + ("  [PHYSICS PAUSED]" if ctl.paused else ""), ""))
+                    except Exception:
+                        pass
+                    viewer.sync()
+                if t_phys > 0.0:
+                    ovh = 0.9 * ovh + 0.1 * max((time.time() - t0) - t_phys, 0.0) if ovh > 0.0 else max((time.time() - t0) - t_phys, 0.0)
+                time.sleep(max(0.0, n * dt_sim - (time.time() - t0)))
         if not reload_requested:
             set_recording(False)
             if fc is not None:

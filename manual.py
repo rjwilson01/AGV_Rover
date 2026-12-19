@@ -82,6 +82,11 @@ class ManualControls:
         self.steer_mode = "setpoints"                    # see STEERING above
         self.joy = [0.0, 0.0]                            # stick deflection, -1..1: [x (right +), y (up = forward +)]
         self.joy_latch = False                           # keep the deflection when the mouse is released
+        self.steps_per_frame = int(cfg.view_steps_per_frame)       # 0 = automatic
+        self.max_steps_per_frame = max(int(cfg.view_max_steps_per_frame), 1)
+        self.ui_hz = float(cfg.view_ui_hz)               # 0 = redraw every frame
+        self.steps_now = 1                               # what the viewer loop is using (shown in the readout)
+        self.reset_run_requested = False                 # 'Reset all': the sandbox also puts the train back and starts the controller afresh
         self.rtf: float | None = None                    # sim seconds per wall second, measured by the viewer loop
         self.level_manual = False                        # Levels window: True = the desired chassis poses are the ones you dragged (level_poses)
         self.level_poses: list | None = None             # [(x, y, heading rad)] per chassis in the lead's own frame (lead first, fixed at 0)
@@ -132,6 +137,7 @@ class ManualControls:
         self.flags.update({k: v for k, v in old.flags.items() if k in self.flags})
         self.steer_mode, self.joy, self.joy_latch, self.swapped = old.steer_mode, list(old.joy), old.joy_latch, old.swapped
         self.paused = old.paused
+        self.steps_per_frame, self.max_steps_per_frame, self.ui_hz = old.steps_per_frame, old.max_steps_per_frame, old.ui_hz
         if old.level_poses is not None and len(old.level_poses) == self.cfg.num_trailers:
             self.level_manual, self.level_poses = old.level_manual, list(old.level_poses)
         self.pause_on_compression = old.pause_on_compression
@@ -145,6 +151,8 @@ class ManualControls:
         for p in self.params:
             p.value = p.default
         self.centre_joystick()
+        self.level_manual, self.level_poses = False, None
+        self.reset_run_requested = True
 
     # -- steering and lead ----------------------------------------------------------------------------------------
     def set_steer_mode(self, mode: str) -> None:

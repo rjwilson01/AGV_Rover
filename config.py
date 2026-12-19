@@ -147,6 +147,9 @@ class AGVConfig:
     nav_course_tau_s: float = 2.0
     nav_pos_gain: float = 0.5
     view_pause_on_compression: bool = False    # --view: freeze the physics when a hitch goes into compression
+    view_steps_per_frame: int = 0              # --view: physics steps per frame (the controller runs once per frame). 0 = automatic: as many as keep up with real time
+    view_max_steps_per_frame: int = 20         # --view: cap for the automatic setting (controller period = this x timestep)
+    view_ui_hz: float = 15.0                   # --view: how often the Tk windows, charts and 3D view redraw (0 = every frame: slow, the sim then runs far below real time)
     view_show_force_window: bool = True        # --view sub-windows (can also be toggled in the control window)
     view_show_config_window: bool = True
     view_show_param_window: bool = True
@@ -467,6 +470,9 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         nav_course_tau_s=float(raw.get("nav", {}).get("course_tau_s", 2.0)),
         nav_pos_gain=float(raw.get("nav", {}).get("pos_gain", 0.5)),
         view_pause_on_compression=bool(v.get("pause_on_compression", False)),
+        view_steps_per_frame=int(v.get("steps_per_frame", 0)),
+        view_max_steps_per_frame=int(v.get("max_steps_per_frame", 20)),
+        view_ui_hz=float(v.get("ui_hz", 15.0)),
         view_show_force_window=bool(v.get("show_force_window", True)),
         view_show_config_window=bool(v.get("show_config_window", True)),
         view_show_param_window=bool(v.get("show_param_window", True)),

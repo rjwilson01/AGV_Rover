@@ -81,6 +81,27 @@ class ControlWindow:
         self.reload_lbl = tk.Label(wf, text="", fg="#b00000")
         self.reload_lbl.pack(side="right")
 
+        # --- viewer speed (settings, also in the toml [viewer]): physics steps per frame and redraw rate
+        sf = tk.LabelFrame(self.root, text="Speed (the simulation runs at about N x real time: see the readout)")
+        sf.pack(fill="x", padx=6, pady=2)
+        tk.Label(sf, text="physics steps per frame (0 = auto)").pack(side="left")
+        self.steps_var = tk.StringVar(value=str(ctl.steps_per_frame))
+        sp1 = tk.Spinbox(sf, from_=0, to=200, width=4, textvariable=self.steps_var, command=self._set_speed)
+        sp1.pack(side="left", padx=2)
+        tk.Label(sf, text="auto cap").pack(side="left", padx=(8, 0))
+        self.cap_var = tk.StringVar(value=str(ctl.max_steps_per_frame))
+        sp2 = tk.Spinbox(sf, from_=1, to=200, width=4, textvariable=self.cap_var, command=self._set_speed)
+        sp2.pack(side="left", padx=2)
+        tk.Label(sf, text="redraw Hz (0 = every frame)").pack(side="left", padx=(8, 0))
+        self.hz_var = tk.StringVar(value=f"{ctl.ui_hz:g}")
+        sp3 = tk.Spinbox(sf, from_=0, to=120, increment=5, width=5, textvariable=self.hz_var, command=self._set_speed)
+        sp3.pack(side="left", padx=2)
+        for w in (sp1, sp2, sp3):
+            w.bind("<Return>", lambda _e: self._set_speed())
+            w.bind("<FocusOut>", lambda _e: self._set_speed())
+        self.speed_lbl = tk.Label(sf, text="", fg="#005a00")
+        self.speed_lbl.pack(side="left", padx=8)
+
         # --- set-points
         self.sp = tk.LabelFrame(self.root, text="Set-points (click a row or use Left/Right; Up/Down or +/- change it, hold to repeat; in joystick mode the arrows move the stick)")
         self.sp.pack(fill="x", padx=6, pady=4)
@@ -220,6 +241,14 @@ class ControlWindow:
         self.refresh(force=True)
 
     # -- sub-windows / reload ------------------------------------------------------------------------------------------
+    def _set_speed(self) -> None:
+        try:
+            self.ctl.steps_per_frame = max(int(float(self.steps_var.get())), 0)
+            self.ctl.max_steps_per_frame = max(int(float(self.cap_var.get())), 1)
+            self.ctl.ui_hz = max(float(self.hz_var.get()), 0.0)
+        except ValueError:
+            pass
+
     def _toggle_sub(self, key: str) -> None:
         w = self.sub.get(key)
         if w is not None:
@@ -309,6 +338,9 @@ class ControlWindow:
         self.pause_var.set(ctl.pause_on_compression)
         self.steer_var.set(ctl.steer_mode)
         self.latch_var.set(ctl.joy_latch)
+        self.steps_var.set(str(ctl.steps_per_frame))
+        self.cap_var.set(str(ctl.max_steps_per_frame))
+        self.hz_var.set(f"{ctl.ui_hz:g}")
         for name, var in self.flag_vars.items():
             var.set(ctl.flags[name])
         self._build_setpoints()
@@ -323,6 +355,11 @@ class ControlWindow:
 
     # -- input ----------------------------------------------------------------------------------------------------
     def _on_key(self, event) -> None:
+        try:
+            if event.widget.winfo_class() in ("Spinbox", "Entry"):       # typing a number must not move the set-points
+                return
+        except Exception:
+            pass
         code = KEYSYMS.get(getattr(event, "keysym", ""))
         if code is not None:
             self._key(code)
@@ -381,6 +418,8 @@ class ControlWindow:
             val.config(text=f"{p.value:+8.3f} {p.unit}   step {p.step * p.scale:g}   [{p.lo:g}..{p.hi:g}]",
                        bg="#ffe9a8" if sel else self.root.cget("bg"))
         self._refresh_steering()
+        rtf = getattr(self.ctl, "rtf", None)
+        self.speed_lbl.config(text=(f"now {rtf:.2f}x real time, {self.ctl.steps_now} steps/frame" if rtf else ""))
         self.pause_btn.config(text="Resume physics (Space)" if self.ctl.paused else "Pause physics (Space)")
         if self.pause_var.get() != self.ctl.pause_on_compression:
             self.pause_var.set(self.ctl.pause_on_compression)
@@ -468,7 +507,8 @@ class ForceWindow:
 class LevelsWindow:
     """Layered-control window (A2): level 1 and 2 on one top-down chart, with measured chassis, error lines, level 3 wheel commands
     and the level 4 bars and ball. Tick 'Set poses myself' to drag the desired chassis poses (see levelview.py); the controller then
-    drives the wheels (L3, with pose-error correction) and bars (L4) to YOUR poses. Untick: the controller's own poses again."""
+    drives the wheels (L3, with pose-error correction) and bars (L4) to YOUR poses. Untick: the controller's own poses again.
+    The chart follows the train (tick 'Follow') unless you pan (drag empty space) or zoom (wheel, buttons)."""
 
     def __init__(self, parent, sandbox, ctl, tk_module):
         import levelview as LV
@@ -478,26 +518,43 @@ class LevelsWindow:
         self.view = LV.View(860, 420)
         self._last = 0.0
         self._drag = None
-        self._fitted = False
+        self._pan = None
         self.visible = True
         self.win = tk.Toplevel(parent)
         self.win.title("AGV levels: path, desired poses, wheels, bars")
+        self.win.geometry("900x700")
         self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
         bar = tk.Frame(self.win)
         bar.pack(fill="x")
         self.manual_var = tk.BooleanVar(value=bool(ctl.level_manual))
         tk.Checkbutton(bar, text="Set poses myself (drag)", variable=self.manual_var, command=self._toggle_manual).pack(side="left")
         tk.Button(bar, text="Reset to controller", command=self._reset).pack(side="left", padx=4)
+        tk.Button(bar, text="Clear trail", command=self._clear_trail).pack(side="left")
+        self.follow_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(bar, text="Follow (auto mode)", variable=self.follow_var).pack(side="left", padx=4)
         tk.Button(bar, text="Fit", command=self._fit).pack(side="left")
         tk.Button(bar, text="Zoom +", command=lambda: self._zoom(1.25)).pack(side="left")
         tk.Button(bar, text="Zoom -", command=lambda: self._zoom(0.8)).pack(side="left")
+        tk.Label(bar, text="  drag empty space = pan, wheel = zoom", fg="#666").pack(side="left")
+        # the numbers at the bottom first, so the chart gets the rest of the window and the text always keeps its scroll bars
+        tf = tk.Frame(self.win)
+        tf.pack(side="bottom", fill="x")
+        self.text = tk.Text(tf, height=9, width=100, font=("Courier", 9), wrap="none")
+        ys = tk.Scrollbar(tf, orient="vertical", command=self.text.yview)
+        xs = tk.Scrollbar(tf, orient="horizontal", command=self.text.xview)
+        self.text.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        xs.pack(side="bottom", fill="x")
+        ys.pack(side="right", fill="y")
+        self.text.pack(side="left", fill="x", expand=True)
         self.canvas = tk.Canvas(self.win, width=self.view.w, height=self.view.h, bg="white")
         self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Configure>", self._resized)
         self.canvas.bind("<ButtonPress-1>", self._press)
         self.canvas.bind("<B1-Motion>", self._motion)
         self.canvas.bind("<ButtonRelease-1>", self._release)
-        self.text = tk.Text(self.win, height=9, width=130, font=("Courier", 9))
-        self.text.pack(fill="x", padx=4, pady=2)
+        self.canvas.bind("<MouseWheel>", lambda e: self._zoom(1.15 if e.delta > 0 else 1 / 1.15))
+        self.canvas.bind("<Button-4>", lambda e: self._zoom(1.15))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom(1 / 1.15))
 
     def set_visible(self, on: bool) -> None:
         self.visible = bool(on)
@@ -506,7 +563,10 @@ class LevelsWindow:
     def rebind(self, sandbox, ctl) -> None:
         self.sb, self.ctl = sandbox, ctl
         self.manual_var.set(bool(ctl.level_manual))
-        self._fitted = False
+        self.follow_var.set(True)
+
+    def _resized(self, e) -> None:
+        self.view.w, self.view.h = max(int(e.width), 100), max(int(e.height), 100)
 
     def _lev(self):
         return getattr(self.sb.controller, "last_levels", None)
@@ -514,6 +574,13 @@ class LevelsWindow:
     def _dims(self):
         cfg = self.sb.cfg
         return float(cfg.chassis_half_len_m), float(cfg.chassis_half_width_m)
+
+    def _points(self, lev):
+        hl, _ = self._dims()
+        pts = [(p[0] + sx * hl, p[1] + sy * hl) for p in lev["poses"] for sx in (-1, 1) for sy in (-1, 1)]
+        pts += [(x, y) for x, y, _ in lev.get("trail", [])]
+        pts += [(p[0], p[1]) for p in (lev.get("measured") or [])]
+        return pts
 
     def _toggle_manual(self) -> None:
         if self.manual_var.get():
@@ -533,27 +600,50 @@ class LevelsWindow:
             self.ctl.level_poses = [tuple(p) for p in lev["auto_poses"]]
         self.refresh(force=True)
 
+    def _clear_trail(self) -> None:
+        """Forget the lead's trail (the physics goes on): the followers' desired poses start straight behind the lead again."""
+        self.sb.reset_controller()
+        self.refresh(force=True)
+
     def _fit(self) -> None:
         lev = self._lev()
         if lev:
-            hl, _ = self._dims()
-            pts = [(p[0] + sx * hl, p[1] + sy * hl) for p in lev["poses"] for sx in (-1, 1) for sy in (-1, 1)]
-            pts += [(x, y) for x, y, _ in lev.get("trail", [])]
-            self.view.fit(pts)
-            self._fitted = True
+            self.view.fit(self._points(lev))
         self.refresh(force=True)
 
+    def _follow(self, lev) -> None:
+        """Keep the whole train on screen without jitter: refit only when something leaves the window or the picture got small."""
+        if not self.follow_var.get() or self.ctl.level_manual or self._drag is not None or self._pan is not None:
+            return
+        pts = self._points(lev)
+        v = self.view
+        out = any(not (30 < v.to_px(x, y)[0] < v.w - 30 and 30 < v.to_px(x, y)[1] < v.h - 30) for x, y in pts)
+        probe = self.LV.View(v.w, v.h)
+        probe.fit(pts)
+        if out or probe.s > 1.5 * v.s:
+            v.s, v.ox, v.oy = probe.s, probe.ox, probe.oy
+
     def _zoom(self, f: float) -> None:
+        self.follow_var.set(False)
         self.view.zoom(f)
         self.refresh(force=True)
 
     def _press(self, e) -> None:
         lev = self._lev()
-        if not (self.ctl.level_manual and lev and self.ctl.level_poses):
-            return
-        self._drag = self.LV.hit_test(self.view, self.ctl.level_poses, self._dims()[0], e.x, e.y)
+        self._drag = self._pan = None
+        if self.ctl.level_manual and lev and self.ctl.level_poses:
+            self._drag = self.LV.hit_test(self.view, self.ctl.level_poses, self._dims()[0], e.x, e.y)
+        if self._drag is None:
+            self._pan = (e.x, e.y)
 
     def _motion(self, e) -> None:
+        if self._pan is not None:
+            self.view.ox += e.x - self._pan[0]
+            self.view.oy += e.y - self._pan[1]
+            self._pan = (e.x, e.y)
+            self.follow_var.set(False)
+            self.refresh(force=True)
+            return
         if self._drag is None or not self.ctl.level_poses:
             return
         mx, my = self.view.to_m(e.x, e.y)
@@ -561,7 +651,7 @@ class LevelsWindow:
         self.refresh(force=True)
 
     def _release(self, _e) -> None:
-        self._drag = None
+        self._drag = self._pan = None
 
     def refresh(self, force: bool = False) -> None:
         import time
@@ -569,20 +659,23 @@ class LevelsWindow:
         if not force and now - self._last < REFRESH_S:
             return
         self._last = now
-        if self.manual_var.get() != bool(self.ctl.level_manual):             # e.g. cleared by Swap lead
+        if self.manual_var.get() != bool(self.ctl.level_manual):             # e.g. cleared by Swap lead or Reset all
             self.manual_var.set(bool(self.ctl.level_manual))
         lev = self._lev()
-        if lev and not self._fitted:
-            self._fit()
-            return
         try:
+            if lev:
+                self._follow(lev)
             balls = self.sb.levels_measured_balls() if hasattr(self.sb, "levels_measured_balls") else None
             hl, hw = self._dims()
             if lev and self.ctl.level_manual and self.ctl.level_poses:      # draw the poses as you hold them, this very frame
                 lev = dict(lev, poses=list(self.ctl.level_poses))
             self.LV.draw(self.canvas, self.view, lev, hl, hw, balls)
+            first = self.text.yview()[0]
+            xfirst = self.text.xview()[0]
             self.text.delete("1.0", "end")
             self.text.insert("1.0", self.LV.levels_text(lev))
+            self.text.yview_moveto(first)
+            self.text.xview_moveto(xfirst)
         except Exception:
             pass
 

@@ -38,7 +38,7 @@ class FakeData:
 
     def body(self, name):
         i = int(name.split("_")[1]) if name.startswith("trailer_") else 1
-        return _Obj(xquat=np.array([1.0, 0.0, 0.0, 0.0]), xpos=np.array([-1.7 * (i - 1), 0.0, 0.3]))
+        return _Obj(xquat=np.array([1.0, 0.0, 0.0, 0.0]), xmat=np.eye(3).ravel(), xpos=np.array([-1.7 * (i - 1), 0.0, 0.3]))
 
     def actuator(self, name):
         return self._act.setdefault(name, _Act())

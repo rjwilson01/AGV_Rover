@@ -82,6 +82,7 @@ class ManualControls:
         self.steer_mode = "setpoints"                    # see STEERING above
         self.joy = [0.0, 0.0]                            # stick deflection, -1..1: [x (right +), y (up = forward +)]
         self.joy_latch = False                           # keep the deflection when the mouse is released
+        self.rtf: float | None = None                    # sim seconds per wall second, measured by the viewer loop
         self.level_manual = False                        # Levels window: True = the desired chassis poses are the ones you dragged (level_poses)
         self.level_poses: list | None = None             # [(x, y, heading rad)] per chassis in the lead's own frame (lead first, fixed at 0)
         self.swapped = False                             # False: trailer 1 leads. True: the caboose leads (mirrored controller)

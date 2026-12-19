@@ -153,8 +153,12 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
 
         reload_requested = False
         with mujoco.viewer.launch_passive(model, data, key_callback=on_key) as viewer:
+            rtf_wall, rtf_sim = time.time(), float(data.time)
             while viewer.is_running():
                 t0 = time.time()
+                if t0 - rtf_wall >= 1.0:                             # real-time factor, once a second
+                    ctl.rtf = (float(data.time) - rtf_sim) / (t0 - rtf_wall)
+                    rtf_wall, rtf_sim = t0, float(data.time)
                 sb.step()
                 if ctl.paused:
                     mujoco.mj_forward(model, data)

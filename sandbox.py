@@ -104,8 +104,7 @@ class Sandbox:
         self.controller.follow_override = ctl.get("follow_kappa")
         if hasattr(self.controller, "measured_world"):           # layered control (A2): measured poses for L3 and the Levels window; your dragged poses
             n = cfg.num_trailers
-            world = [(float(data.body(f"trailer_{i}").xpos[0]), float(data.body(f"trailer_{i}").xpos[1]), quat_to_euler(quats[i - 1])[0])
-                     for i in range(1, n + 1)]
+            world = [self._ground_pose(i) for i in range(1, n + 1)]
             if self.swapped:                                     # own order and own heading (physical -x is own forward)
                 world = [(x, y, float(np.arctan2(np.sin(h + np.pi), np.cos(h + np.pi)))) for x, y, h in reversed(world)]
             self.controller.measured_world = world
@@ -183,8 +182,10 @@ class Sandbox:
                         - cfg.cable_preload_offset_m)
         self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir, bar_lengths=list(bar_lengths))
         v_lead, k_lead = ctl.lead_command()
+        rtf = getattr(ctl, "rtf", None)
         head = (f"LEAD {ctl.lead_label()} | steering {ctl.steer_mode} | v {v_lead:+.2f} m/s  curvature {k_lead:+.3f} /m"
-                + ("   (own forward = -x: pulled from the back)" if self.swapped else ""))
+                + ("   (own forward = -x: pulled from the back)" if self.swapped else "")
+                + (f"\nSIM TIME runs at {rtf:.2f}x real time: speeds in m/s are per SIM second" + ("  (the viewer is SLOWER than real time)" if rtf < 0.9 else "") if rtf else ""))
         if self.base == "fixed":
             head += "\nBASE fixed: trailer 1 is WELDED to the world, so the train cannot move. All wheels are commanded; only the trailer free to spin shows it. Restart with --base free."
         elif self.base == "planar":
@@ -242,6 +243,13 @@ class Sandbox:
         telemetry.update(float(data.time), np.array(data.body("trailer_1").xpos[:2], dtype=float), r["hdg"], r["joint_yaws"],
                          joint_eulers(cfg, data, quats), forces, extra, cables, positions,
                          ir_readings=[(i.yaw, i.pitch, i.roll) for i in r["ir"]])
+
+    def _ground_pose(self, i: int) -> tuple[float, float, float]:
+        """(x, y, heading) of chassis i on the ground plane: the chassis centre's x, y and the heading of its forward axis projected onto
+        the ground, so roll and pitch from uneven ground do not turn into heading error (a ZYX yaw angle mixes them in)."""
+        b = self.data.body(f"trailer_{i}")
+        r = np.asarray(b.xmat, dtype=float).reshape(3, 3)
+        return float(b.xpos[0]), float(b.xpos[1]), float(np.arctan2(r[1, 0], r[0, 0]))
 
     def levels_measured_balls(self):
         """Measured ball of each hitch in the lead's frame, for the Levels window (None when it cannot be told: swapped lead, or no

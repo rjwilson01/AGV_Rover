@@ -1,10 +1,22 @@
 .DEFAULT_GOAL := menu
+
+# Per-machine settings (FreeCAD path, menu script, PYTHON ...) live in one file outside the repo, managed by chezmoi:
+#   <home>/bin/include/AGV_rover.mk      (home = %USERPROFILE% on Windows, $HOME elsewhere)
+# It is optional: every value below has a default, set with ?= so the file (or the command line) wins.
+HOME_DIR := $(or $(USERPROFILE),$(HOME))
+-include $(HOME_DIR)/bin/include/AGV_rover.mk
+
+FREECADCMD  ?= C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
+MENU_SCRIPT ?= $(HOME_DIR)/bin/make-menu.ps1
+
 .PHONY: menu
-menu:
-ifeq ($(OS),Windows_NT)
-	pwsh -NoProfile -File "$(USERPROFILE)/bin/make-menu.ps1"
-else
+menu:  ## pick a goal from a menu (make-menu script if present, otherwise print the goals)
+ifneq ($(wildcard $(MENU_SCRIPT)),)
+	pwsh -NoProfile -File "$(MENU_SCRIPT)"
+else ifneq ($(shell which make-menu 2>/dev/null),)
 	make-menu
+else
+	@python3 make_help.py Makefile || python make_help.py Makefile
 endif
 PYTHON     ?= uv run python
 CONTROLLER ?= A2 #? A1, A2
@@ -104,7 +116,6 @@ MJMODEL := $(MJDIR)/mjmodel.xml
 # below only to override them (for example for another FreeCAD install).
 ANIMATE_PS1 := .\Subdesigns\animate.ps1
 
-FREECADCMD := C:\Program Filmakewes\FreeCAD 1.1\bin\FreeCADCmd.exe
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
 PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
 

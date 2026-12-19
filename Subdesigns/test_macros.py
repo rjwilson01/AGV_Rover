@@ -76,9 +76,11 @@ App.Console = types.SimpleNamespace(PrintMessage=lambda m: None, PrintWarning=la
 def _new(n): d = Doc(n); App._docs[n] = d; return d
 App.newDocument = _new
 App.listDocuments = lambda: dict(App._docs)
-App.closeDocument = lambda n: App._docs.pop(n)
+App.closeDocument = lambda n: App._docs.pop(n, None)
 App.setActiveDocument = lambda n: None
-App.openDocument = lambda p: next(d for d in App.saved.values() if d.FileName == p)
+def _open(p):
+    d = next(d for d in App.saved.values() if d.FileName == p); App._docs[d.Name] = d; return d
+App.openDocument = _open
 Part = types.ModuleType("Part")
 def _v(x): return np.array([x.x, x.y, x.z])
 Part.makeBox = lambda sx, sy, sz, pos: Shape(_v(pos) + np.array([sx, sy, sz]) / 2)
@@ -99,11 +101,17 @@ def run(name):
     exec(compile(open(os.path.join(HERE, name), encoding="utf-8").read(), name, "exec"), g)
 
 
-run("freecad_build_parts.fcmacro")
+built = set()
+for pid, _, _ in S.PARTS + [(a, b, c) for a, b, c in S.ASSEMBLIES]:         # the order make would use: parts.d puts members first
+    for m in (S.sa_members(pid) if pid.startswith("SA") else []):
+        assert m["id"] in built, "%s needs %s built first" % (pid, m["id"])
+    os.environ["AGV_PART"] = pid
+    run("freecad_build_part.fcmacro")
+    built.add(pid)
+os.environ.pop("AGV_PART")
 files = sorted(os.listdir(os.path.join(tmp, os.path.relpath(HERE, os.environ["AGV_LOCAL_HEAD"]), "parts")))
 assert len([f for f in files if f.startswith("P") and f.endswith(".FCStd")]) == len(S.PARTS), files
 assert len([f for f in files if f.startswith("SA") and f.endswith(".FCStd")]) == len(S.ASSEMBLIES), files
-assert "README.md" in files
 for d in App.saved.values():                       # every part is built AT the origin: a link overrides the object's Placement
     if d.Name.startswith("P") and d.Name[1:].isdigit():
         sh = d.Objects[0].Shape

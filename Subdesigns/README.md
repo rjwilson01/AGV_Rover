@@ -9,7 +9,7 @@ These files were the `mujoco_freecad` folder and now sit directly in `Subdesigns
 - `train_spec.py`: single source of truth. `python train_spec.py --parts` rewrites `PARTS.md`.
 - `gen_mjcf.py`: MuJoCo model (`python gen_mjcf.py [n] [--gravity] -o mjmodel.xml`).
 - `animate.py`: run inside FreeCAD by `freecad_link.py` (`--freecad` on `make view` and the run goals): builds the train and starts the pose receiver.
-- `freecad_build_parts.fcmacro`: one `Pn_name.FCStd` per part and one `SAn_name.FCStd` per sub-assembly (an `App::Part` of `App::Link` objects to the part and sub-assembly files it contains).
+- `freecad_build_part.fcmacro` (run once per file by make, id in `AGV_PART`; `make_deps.py` writes `parts.d`, the dependencies): one `Pn_name.FCStd` per part and one `SAn_name.FCStd` per sub-assembly (an `App::Part` of `App::Link` objects to the part and sub-assembly files it contains).
 - `freecad_build_train.fcmacro`: the train as `App::Link` objects to the SA files (run the parts macro first); updates in place so hand-made work survives.
 - `freecad_receive.fcmacro`, `freecad_export_bom.fcmacro`, `freecad_tag_selection.fcmacro`; `bom.py`, `masses.py`.
 

@@ -34,8 +34,8 @@ ifneq ($(filter parts train bom $(FC_GOALS),$(MAKECMDGOALS)),)
 BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
 N_CHASSIS := $(shell $(PYTHON) $(MJDIR)/train_spec.py --n)
 endif
-PARTS_STAMP := $(BINDIR)/parts/README.md
-PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
+PARTS_DIR := $(BINDIR)/parts
+PARTS_STAMP := $(PARTS_DIR)/README.md
 FC_DEP := $(if $(strip $(FCAD)),$(PARTS_STAMP))   # the part files must exist when FreeCAD is animated
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 
@@ -116,20 +116,35 @@ git:
 	git status
 
 
-PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
+PART_SCRIPT := .\Subdesigns\freecad_build_part.fcmacro
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
-.PHONY: parts train bom
+.PHONY: train bom
 
 TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 
-# all part and sub-assembly .FCStd files are rebuilt together; the README is written last and is the marker.
-# To force: make -B parts   (an existing file is kept as .FCStd.old).  Deleting the parts folder or README.md also rebuilds.
-parts: $(PARTS_STAMP)
+# One FreeCAD file per part and per sub-assembly, each a real target.  parts.d (written by make_deps.py from train_spec.py, rebuilt when the
+# spec changes) says what each file depends on: every file on the spec, shape code and macro, every sub-assembly also on the files it links to.
+# The one pattern rule below builds any of them: the macro takes the part id from AGV_PART.  README.md in the parts folder is the "all done" marker.
+$(MJDIR)/parts.d: $(MJDIR)/train_spec.py $(MJDIR)/make_deps.py
+	$(PYTHON) $(MJDIR)/make_deps.py -o $@
+-include $(MJDIR)/parts.d
 
-$(PARTS_STAMP): $(PARTS_DEPS)
+# regenerate PARTS.md and run the spec tests before any part is built (order-only: a fresh stamp does not rebuild parts by itself)
+SPEC_STAMP := .spec.stamp
+$(SPEC_STAMP): $(MJDIR)/train_spec.py $(MJDIR)/test_spec.py $(MJDIR)/gen_mjcf.py $(MJDIR)/masses.py $(MJDIR)/bom.py
 	$(PYTHON) $(MJDIR)/train_spec.py --parts
 	$(PYTHON) $(MJDIR)/test_spec.py
-	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
+	$(PYTHON) -c "open('$(SPEC_STAMP)', 'w').close()"
+
+$(PARTS_DIR)/%.FCStd: export AGV_PART = $(firstword $(subst _, ,$*))
+$(PARTS_DIR)/%.FCStd: | $(SPEC_STAMP)
+	"$(FREECADCMD)" "$(PART_SCRIPT)"
+
+.PHONY: parts
+parts: $(PARTS_STAMP)  ## build every part and sub-assembly .FCStd that is out of date (make -B parts rebuilds all; old copies kept as .old)
+
+$(PARTS_STAMP): $(PART_FILES) $(MJDIR)/train_spec.py
+	$(PYTHON) $(MJDIR)/train_spec.py --readme "$@"
 
 # the train document: links to the sub-assembly files (updated in place, hand-made work survives).  A real file, rebuilt when the
 # part files, its macro or the spec change.

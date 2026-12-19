@@ -229,6 +229,7 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `capstan_kv` | 500.0 |  |  |  |
 | `capstan_max_pull_n` | 6000.0 |  |  |  |
 | `bar_slide_damping` | 300.0 |  |  | telescoping bar slide joints, N*s/m |
+| `cable_strength` | 1.0 |  |  | scale on cable force, stiffness and damping: 1 = as built, 0 = no cables |
 | `cable_damping` | 200.0 |  |  | hitch cable (tendon) damping |
 | `cable_width_m` | 0.005 |  |  | drawn thickness of the cables |
 
@@ -277,6 +278,8 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `cross_track_gain` | 0.55 |  |  | Pulls trailing axles onto the path (rad per meter of lateral error) |
 | `joint_angle_kp` | 0.35 |  |  | IR-camera joint angle P-trim against cable/tire scrub |
 | `joint_yaw_sign` | – | 1.0 |  | follower yaw relative to its leader is negative in a left turn |
+| `cable_strength` | – | 0.25 |  | TEST 2026-12-18: weakened cables, to see how much of the turn they were holding back (1 = as built) |
+| `control_levels` | – | true |  | layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law |
 | `wheel_speed_from_ir` | – | true |  | follower wheel speeds from the measured (IR) joint yaw and hitch kinematics |
 | `v_center_mps` | – | 1.05 | 1.15 |  |
 | `lookahead_dist_m` | – | 1.60 | 1.65 |  |

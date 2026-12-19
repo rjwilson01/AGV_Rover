@@ -52,6 +52,7 @@ FLAGS = (
     ("pitch_limit", True, "Pitch limit (shorten bars near the ground)", "bar_pitch_limit"),
     ("tube_geometry", True, "Wheel law uses tube/ball geometry", "wheel_use_tube_geometry"),
     ("cable_measured", True, "Cables sized for MEASURED tubes/bars", "cable_use_measured_tubes"),
+    ("pose_corr", False, "A2 levels: L3 also corrects the measured-vs-desired pose error", "levels_pose_correction"),
     ("ball_hold_ir", False, "Ball pitch/roll held by IR (off: manual)", "use_ir_camera_feedback"),
 )
 
@@ -97,6 +98,8 @@ class ManualControls:
         for name, _, _, field in FLAGS:                      # a flag that mirrors a config field starts from the config
             if field is not None and hasattr(cfg, field):
                 self.flags[name] = bool(getattr(cfg, field)) if name != "ball_hold_ir" else False
+        if getattr(cfg, "control_levels", False):         # layered control: the tube yaws come from Level 4. Left off, the tubes sit at your 0 deg
+            self.flags["bar_yaw_law"] = True              # set-point with up to 200 N*m and fight every bend (that dragged the lead straight)
         yl, yh = cfg.yaw_angle_range_deg
         r_min, r_max = cfg.rear_bar_range_m
         f_min, f_max = cfg.front_bar_range_m

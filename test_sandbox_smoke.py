@@ -61,8 +61,12 @@ def _fake_model(cfg):
     return _Obj(nu=len(acts), njnt=len(joints), actuator=lambda i: _Obj(name=acts[i]), joint=lambda i: _Obj(name=joints[i]))
 
 
+_RESETS: list = []
+
+
 def _sandbox(preset="A2"):
-    sys.modules.setdefault("mujoco", types.SimpleNamespace(mj_kinematics=lambda m, d: None))
+    sys.modules.setdefault("mujoco", types.SimpleNamespace(mj_kinematics=lambda m, d: None, mj_forward=lambda m, d: None,
+                                                           mj_resetData=lambda m, d: _RESETS.append(1)))
     from config import load_config
     from sandbox import Sandbox
     cfg = load_config(preset)
@@ -111,6 +115,32 @@ def test_followers_read_the_leads_trail_when_driven_by_the_stick():
     sb.ctl.set_steer_mode("setpoints")
     sb.step()
     assert sb.controller.follow_override == 0.0                                   # set-point mode: the follower set-point rules
+
+
+def test_reset_all_puts_the_train_back_and_starts_the_controller_afresh():
+    import manual as M
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.set_joystick(0.0, 1.0)
+    sb.step()
+    old, n0 = sb.controller, len(_RESETS)
+    sb.ctl.level_manual, sb.ctl.level_poses = True, [(0.0, 0.0, 0.0)] * cfg.num_trailers
+    sb.ctl.key(M.KEY_R)
+    assert sb.ctl.reset_run_requested and not sb.ctl.level_manual
+    sb.step()
+    assert sb.controller is not old and len(_RESETS) == n0 + 1 and not sb.ctl.reset_run_requested
+    sb.reset_controller()                                                         # 'Clear trail': a new controller, no physics reset
+    assert len(_RESETS) == n0 + 1
+
+
+def test_speed_settings_come_from_the_config_and_survive_a_reload():
+    import manual as M
+    sb, cfg = _sandbox()
+    assert sb.ctl.steps_per_frame == cfg.view_steps_per_frame and sb.ctl.ui_hz == cfg.view_ui_hz
+    sb.ctl.steps_per_frame, sb.ctl.ui_hz = 7, 40.0
+    new = M.ManualControls(cfg)
+    new.copy_state_from(sb.ctl)
+    assert (new.steps_per_frame, new.ui_hz) == (7, 40.0)
 
 
 def test_swap_lead_pulls_from_the_caboose():

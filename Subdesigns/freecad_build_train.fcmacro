@@ -1,5 +1,5 @@
 # FreeCAD macro: build the test train from train_spec.py as links to the sub-assembly files made by
-# freecad_build_parts.fcmacro (run that first).  One App::Link per rigid unit: SA4 chassis, 2 x SA5 motor mount,
+# freecad_build_part.fcmacro (run that first).  One App::Link per rigid unit: SA4 chassis, 2 x SA5 motor mount,
 # 2 x SA2 axle assembly for every chassis (the left ones turned 180 degrees about Z), named L_<name>.
 # Every link gets MjBody (name of the MuJoCo body that moves it), SAId, MjBodyPlacement0 (that body's build-pose
 # placement) and MjBuildPlacement, so the receiver macro needs no other data.  The document is updated IN PLACE, so
@@ -31,7 +31,7 @@ def sa_object(sid):
     """The App::Part of a sub-assembly file (opened if needed)."""
     path = os.path.join(PARTS_DIR, SA_FILE[sid])
     if not os.path.exists(path):
-        raise RuntimeError("%s not found: run freecad_build_parts.fcmacro first" % path)
+        raise RuntimeError("%s not found: run freecad_build_part.fcmacro first" % path)
     d = next((x for x in App.listDocuments().values() if os.path.normcase(x.FileName) == os.path.normcase(path)), None)
     d = d or App.openDocument(path)
     return next(o for o in d.Objects if o.TypeId == "App::Part")

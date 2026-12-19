@@ -1,0 +1,121 @@
+# FreeCAD macro: build ONE part or sub-assembly file, chosen by the environment variable AGV_PART (a part id "P5" or a sub-assembly id
+# "SA2"), into <mirror>/parts/ (the OneDrive mirror of this folder, see agv_paths.py).  The Makefile runs it once per file (pattern rule
+# on $(PARTS_DIR)/%.FCStd) and knows what each file needs from parts.d, which make_deps.py writes from train_spec.py:
+#   Pn_name.FCStd    the part, at its own origin (its centre), one Part::Feature called Pn
+#   SAn_name.FCStd   an App::Part called SAn_name holding App::Link objects to the part files and sub-assembly files it contains
+#                    (train_spec.sa_members), so each part and sub-assembly is drawn once and included wherever it is used (the left
+#                    ones turned 180 degrees about Z).  Its member files must exist first: that is what parts.d says.
+# An existing file is kept as .FCStd.old when it is rebuilt.  Works in FreeCAD or FreeCADCmd.  UNTESTED in FreeCAD (the test_macros.py
+# stand-in runs it).
+import os, shutil, sys
+import FreeCAD as App
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import importlib, train_spec, agv_paths, fc_shapes
+for m in (train_spec, agv_paths, fc_shapes):
+    importlib.reload(m)
+from fc_shapes import make_shape, V
+
+OUT = os.path.join(agv_paths.mirror_dir(SPEC_DIR), "parts")      # <BIN_HEAD>\...\Subdesigns\parts, no links involved
+os.makedirs(OUT, exist_ok=True)
+docs = []            # every document made, closed at the end
+main_obj = {}        # part or sub-assembly id -> its object (the link target)
+
+
+def save_as(doc, fname):
+    """First save of a new document (a document must have a file before it can hold links to other files)."""
+    path = os.path.join(OUT, fname + ".FCStd")
+    if os.path.exists(path):                  # inputs changed: keep the old file as a backup, then rebuild
+        shutil.copyfile(path, path + ".old")
+        App.Console.PrintWarning("%s rebuilt; previous copy kept as %s.FCStd.old\n" % (fname, fname))
+    doc.saveAs(path)
+    return path
+
+
+def save(doc, fname):
+    doc.recompute()
+    path = save_as(doc, fname)
+    App.Console.PrintMessage("saved %s\n" % path)
+
+
+def show(o):
+    """Visible by default: a document saved headless (FreeCADCmd) has no view data, so say it in the document itself."""
+    try:
+        o.Visibility = True
+    except Exception:
+        pass
+
+
+def link(doc, parent, target, label, pos, turn, extra=None):
+    ln = doc.addObject("App::Link", label)
+    ln.Label = label
+    try:
+        ln.setLink(target)
+    except Exception:
+        ln.LinkedObject = target
+    ln.Placement = App.Placement(V(*pos), App.Rotation(V(0, 0, 1), 180.0 if turn else 0.0))
+    show(ln)
+    for k, v in (extra or {}).items():
+        ln.addProperty("App::PropertyString", k, "BOM")
+        setattr(ln, k, v)
+    if parent is not None:
+        parent.addObject(ln)
+    return ln
+
+
+PID = os.environ.get("AGV_PART", "").strip()
+NAMES = {pid: "%s_%s" % (pid, nm) for pid, nm, _ in train_spec.PARTS}
+NAMES.update({sid: "%s_%s" % (sid, nm) for sid, nm, _ in train_spec.ASSEMBLIES})
+if PID not in NAMES:
+    raise RuntimeError("set AGV_PART to one of %s (got %r)" % (", ".join(NAMES), PID))
+
+
+def member_object(m):
+    """The object a link points at, in the member's own file (opened if it is not already)."""
+    fname = NAMES[m["id"]]
+    path = os.path.join(OUT, fname + ".FCStd")
+    if not os.path.exists(path):
+        raise RuntimeError("%s is missing: build it first (parts.d lists it as a prerequisite)" % path)
+    doc = next((d for d in App.listDocuments().values() if os.path.normcase(d.FileName) == os.path.normcase(path)), None)
+    if doc is None:
+        doc = App.openDocument(path)
+        docs.append(doc)
+    return doc.getObject(m["id"] if m["kind"] == "part" else fname)
+
+
+desc = {pid: d for pid, _, d in train_spec.PARTS}
+desc.update({sid: d for sid, _, d in train_spec.ASSEMBLIES})
+if PID.startswith("SA"):
+    doc = App.newDocument(PID)
+    save_as(doc, NAMES[PID])                      # links to other files need the owner document saved first
+    part = doc.addObject("App::Part", NAMES[PID])
+    part.Label = NAMES[PID]
+    show(part)
+    part.addProperty("App::PropertyString", "Description", "BOM").Description = desc[PID]
+    for m in train_spec.sa_members(PID):
+        link(doc, part, member_object(m), m["label"], m["pos"], m["turn"],
+             {"PartId": m["id"]} if m["kind"] == "part" else {"SAId": m["id"]})
+    doc.recompute()
+    doc.save()
+    App.Console.PrintMessage("saved %s\n" % doc.FileName)
+else:
+    p = train_spec.part_instance(PID)
+    # Build the part AT the origin: shift the spec's numbers, not the finished shape.  Shape.translate() and transformShape() only change the
+    # shape's location, which Part::Feature turns into the object's Placement, and an App::Link overrides that Placement with its own (the part
+    # would sit twice its offset away).  The geometry itself must be at the origin.
+    p0 = train_spec.place([p], (-p["center"][0], -p["center"][1], -p["center"][2]))[0]
+    doc = App.newDocument(PID)
+    o = doc.addObject("Part::Feature", PID)
+    o.Label = PID
+    o.Shape = make_shape(p0)
+    show(o)
+    o.addProperty("App::PropertyString", "PartId", "BOM").PartId = PID
+    o.addProperty("App::PropertyString", "Description", "BOM").Description = desc[PID]
+    save(doc, NAMES[PID])
+docs.append(doc)
+for d in docs:
+    App.closeDocument(d.Name)
+App.Console.PrintMessage("%s written to %s\n" % (NAMES[PID], OUT))

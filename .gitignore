@@ -26,5 +26,7 @@ trace_calls/
 dirlist.csv
 .compile.stamp
 .selfcheck.stamp
+.spec.stamp
+Subdesigns/parts.d
 
 OneDrive/

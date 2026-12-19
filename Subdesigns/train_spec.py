@@ -443,7 +443,7 @@ def parts_markdown():
           f"- Motor plate {PLATE_X[1]-PLATE_X[0]:g} x {PLATE_Y[1]-PLATE_Y[0]:g} x {PLATE_T:g} with {SLOT_TRAVEL:g} mm of travel; drive sprocket {XS:g} from the axle line, chain angle {chain_angle_deg():.0f} degrees, about {chain_length_links():.0f} pitches of chain (use an even number of links).",
           f"- Chassis count in the test train: {N_CHASSIS}. Wheel rolling radius {WHEEL_R:g}.",
           "", "## Files", "",
-          "One .FCStd per part and per sub-assembly (named like `P1_ball.FCStd`, `SA3_axle_support.FCStd`) is made by `freecad_build_parts.fcmacro` into the `parts` folder of the OneDrive mirror of this folder (see agv_paths.py). "
+          "One .FCStd per part and per sub-assembly (named like `P1_ball.FCStd`, `SA3_axle_support.FCStd`) is made by `freecad_build_part.fcmacro` into the `parts` folder of the OneDrive mirror of this folder (see agv_paths.py). "
           "A part file holds the part at its own origin (its centre). A sub-assembly file holds an `App::Part` with `App::Link` objects to the part files and to the sub-assembly files it contains, so each part and each sub-assembly is drawn once and included wherever it is used "
           "(SA3, SA2 and SA5 twice, the left turned 180 degrees about Z). Every sub-assembly has its own datum: SA1R ball centre, SA1F cup centre, SA2 wheel centre, SA3 axle height on the chassis centre line, SA4, SA5 and SA6 the chassis centre.",
           ""]
@@ -454,6 +454,8 @@ if __name__ == "__main__":
     import sys
     if "--n" in sys.argv:                      # the Makefile asks for the chassis count of the test train
         print(N_CHASSIS); sys.exit(0)
+    if "--readme" in sys.argv:                 # the parts folder README (the Makefile's "all parts built" marker)
+        open(sys.argv[sys.argv.index("--readme") + 1], "w", encoding="utf-8", newline="\n").write(parts_markdown()); sys.exit(0)
     if "--parts" in sys.argv:
         open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "PARTS.md"), "w", encoding="utf-8", newline="\n").write(parts_markdown())
     s = build()

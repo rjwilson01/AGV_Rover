@@ -24,7 +24,7 @@ PY = {  # glob -> script that writes it
 }
 MAKE = {  # glob -> targets that write it
     "README.md": "readme,docs,all", "docs/architecture.drawio": "diagrams,docs,all", "docs/hitch_forces.drawio": "diagrams,docs,all",
-    "docs/design.html": "design,docs,all", "Subdesigns/mjmodel.xml": "animate", "Subdesigns/PARTS.md": "parts",
+    "docs/design.html": "design,docs,all", "Subdesigns/PARTS.md": "parts",
     "Subdesigns/BOM.csv": "bom", "Subdesigns/BOM.md": "bom", "*__pycache__/*": "compile,all",
 }
 TOOL = [("*/.git/*", "git"), (".git/*", "git"), (".git", "git"), (".venv*", "uv"), (".python-version", "uv"), ("uv.lock", "uv"),

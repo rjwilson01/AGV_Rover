@@ -426,7 +426,7 @@ def parts_markdown():
     L = ["# Parts and sub-assemblies", "",
          "Test train for the MuJoCo to FreeCAD link. Strength of materials and assembly fits are ignored. P = part, SA = sub-assembly.", "",
          "These files were the `mujoco_freecad` folder and now sit directly in `Subdesigns/`, so the notes that folder carried are here and in README.md. "
-         "`train_spec.py` is the single source of every dimension; `gen_mjcf.py` and `mujoco_sender.py` make and drive the MuJoCo model; the "
+         "`train_spec.py` is the single source of every dimension; `gen_mjcf.py` makes the standalone MuJoCo model (used by the tests); the "
          "`freecad_*.fcmacro` macros build the FreeCAD files and receive the animation; `bom.py`, `masses.py` and `test_spec.py` are pure Python (no FreeCAD or MuJoCo needed).", "",
          "## Parts", ""]
     for pid, nm, desc in PARTS:
@@ -452,6 +452,8 @@ def parts_markdown():
 
 if __name__ == "__main__":
     import sys
+    if "--n" in sys.argv:                      # the Makefile asks for the chassis count of the test train
+        print(N_CHASSIS); sys.exit(0)
     if "--parts" in sys.argv:
         open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "PARTS.md"), "w", encoding="utf-8", newline="\n").write(parts_markdown())
     s = build()

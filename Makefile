@@ -30,8 +30,9 @@ FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
 # they upset git and OneDrive).  Only asked for when a goal needs it.
-ifneq ($(filter parts train bom animate $(FC_GOALS),$(MAKECMDGOALS)),)
+ifneq ($(filter parts train bom $(FC_GOALS),$(MAKECMDGOALS)),)
 BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
+N_CHASSIS := $(shell $(PYTHON) $(MJDIR)/train_spec.py --n)
 endif
 PARTS_STAMP := $(BINDIR)/parts/README.md
 PARTS_DEPS := $(MJDIR)/train_spec.py $(MJDIR)/fc_shapes.py $(MJDIR)/agv_paths.py $(MJDIR)/freecad_build_parts.fcmacro
@@ -111,23 +112,9 @@ git:
 	git status
 
 
-MJMODEL := $(MJDIR)/mjmodel.xml
-# animate.ps1 holds the FreeCAD path and the two script paths as its own defaults; pass -FreeCadPath, -AnimateScript or -SenderScript
-# below only to override them (for example for another FreeCAD install).
-ANIMATE_PS1 := .\Subdesigns\animate.ps1
-
-BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
 PARTS_SCRIPT := .\Subdesigns\freecad_build_parts.fcmacro
-
-.PHONY: animate parts train bom
-
-# MuJoCo model regenerated whenever the shared spec or the generator changes
-$(MJMODEL): $(MJDIR)/train_spec.py $(MJDIR)/gen_mjcf.py
-	$(PYTHON) $(MJDIR)/gen_mjcf.py -o $(MJMODEL)
-
-# the sender sends STOP when it ends (window closed or Ctrl-C), which closes FreeCAD
-animate: $(MJMODEL) $(PARTS_STAMP)   ## MuJoCo to FreeCAD animation (builds the part files first if stale)
-	powershell -NoProfile -ExecutionPolicy Bypass -File "$(ANIMATE_PS1)"
+BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
+.PHONY: parts train bom
 
 TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 
@@ -136,18 +123,28 @@ TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 parts: $(PARTS_STAMP)
 
 $(PARTS_STAMP): $(PARTS_DEPS)
+	$(PYTHON) $(MJDIR)/train_spec.py --parts
 	$(PYTHON) $(MJDIR)/test_spec.py
 	"$(FREECADCMD)" "$(PARTS_SCRIPT)"
-	$(PYTHON) $(MJDIR)/train_spec.py --parts
 
-# the train document: links to the sub-assembly files (updated in place, hand-made work survives)
-train: $(PARTS_STAMP)
+# the train document: links to the sub-assembly files (updated in place, hand-made work survives).  A real file, rebuilt when the
+# part files, its macro or the spec change.
+TRAIN_FC := $(BINDIR)/train$(N_CHASSIS).FCStd
+$(TRAIN_FC): $(PARTS_STAMP) $(MJDIR)/freecad_build_train.fcmacro $(MJDIR)/train_spec.py
 	"$(FREECADCMD)" "$(TRAIN_SCRIPT)"
 
-# BOM, manufacture and purchase lists counted from the FreeCAD train document (written to the OneDrive mirror)
-bom:
+# BOM, manufacture and purchase lists.  Two outputs, both real files:
+#   <mirror>/BOM.csv and BOM.md  counted from the FreeCAD train document (rebuilt when the train file is saved or the BOM code changes)
+#   Subdesigns/BOM.csv and BOM.md  counted from the spec alone (tracked in git)
+BOM_FC := $(BINDIR)/BOM.csv
+$(BOM_FC): $(TRAIN_FC) $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/freecad_export_bom.fcmacro
 	"$(FREECADCMD)" "$(BOM_SCRIPT)"
+
+$(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/train_spec.py
 	$(PYTHON) $(MJDIR)/bom.py
+
+train: $(TRAIN_FC)  ## build or update the FreeCAD train document from the part files
+bom: $(BOM_FC) $(MJDIR)/BOM.csv  ## BOM and manufacture lists: from FreeCAD (OneDrive mirror) and from the spec (Subdesigns)
 
 .PHONY: patch
 patch:

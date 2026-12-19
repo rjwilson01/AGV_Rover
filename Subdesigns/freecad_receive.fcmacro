@@ -1,5 +1,5 @@
 # FreeCAD macro: receive MuJoCo body poses over UDP and move every object whose MjBody matches.
-# Run once to start, run again to stop (toggle).  Set PORT to match mujoco_sender.py.
+# Run once to start, run again to stop (toggle).  Set PORT to match freecad_link.py.
 # Placement math: new = (T_body(t) * T_body0^-1) * P_object_at_build.   No recompute per frame.
 # UNTESTED in FreeCAD.
 import json, os, runpy, socket

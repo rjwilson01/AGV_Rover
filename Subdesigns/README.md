@@ -8,7 +8,7 @@ These files were the `mujoco_freecad` folder and now sit directly in `Subdesigns
 ## Files
 - `train_spec.py`: single source of truth. `python train_spec.py --parts` rewrites `PARTS.md`.
 - `gen_mjcf.py`: MuJoCo model (`python gen_mjcf.py [n] [--gravity] -o mjmodel.xml`).
-- `mujoco_sender.py`, `animate.py`, `animate.ps1`: drive the model and stream poses.
+- `animate.py`: run inside FreeCAD by `freecad_link.py` (`--freecad` on `make view` and the run goals): builds the train and starts the pose receiver.
 - `freecad_build_parts.fcmacro`: one `Pn_name.FCStd` per part and one `SAn_name.FCStd` per sub-assembly (an `App::Part` of `App::Link` objects to the part and sub-assembly files it contains).
 - `freecad_build_train.fcmacro`: the train as `App::Link` objects to the SA files (run the parts macro first); updates in place so hand-made work survives.
 - `freecad_receive.fcmacro`, `freecad_export_bom.fcmacro`, `freecad_tag_selection.fcmacro`; `bom.py`, `masses.py`.
@@ -54,7 +54,7 @@ Findings from the placeholder dimensions (run the test to see current values):
 ## FreeCAD and MuJoCo stay in sync
 FreeCAD holds everything (every part, in sub-assembly files); MuJoCo holds only the articulated bodies. One MuJoCo body is one rigid sub-assembly instance (or several fixed together): `c1` is the SA4 chassis plus its two SA5 motor mounts, `c1lw` / `c1rw` are the SA2 axle assemblies. `train_spec.build()["instances"]` lists the FreeCAD links (`L_c1`, `L_c1lm`, `L_c1rm`, `L_c1lw`, `L_c1rw`) and the body each follows. `test_spec.py` checks both ways: every body has a link and every link names a body, and the parts of each body are exactly the parts of its linked sub-assemblies. The MuJoCo model carries masses from the BOM and only the frame, tyre and rim as geoms.
 
-Running the animation: `make animate` builds the part files if stale, regenerates `mjmodel.xml`, then starts FreeCAD (builds the train from links, starts the receiver) and the sender. `make parts` and `make train` run FreeCAD on its own.
+Running the animation: `make view` (the `--freecad` flag is on by default) starts FreeCAD with the train and streams the simulation's poses to it; the part files and the train document are real make targets (`make parts`, `make train`), so they are rebuilt only when stale. The old standalone `make animate` and `mujoco_sender.py` are gone: use `make view` with the config you want.
 
 ## Animating a real run (controller, physics windows, tests)
 `main.py ... --freecad` (on by default in the `view` and `run_*` make targets; `make run_normal FCAD=` turns it off) starts FreeCAD with the train for the run's chassis count and streams the simulation's body motion to it (`freecad_link.py` in the repo root). Sim `trailer_<i>` moves FreeCAD body `c<i>` (chassis and motor mounts), sim `t<i>_l` / `t<i>_r` move `c<i>lw` / `c<i>rw` (axle assemblies). Only each body's displacement since the run started is sent, in FreeCAD's frame (the simulation's turned 180 degrees about Z), applied to that body's build pose, so the sliding drawbars of the simulation do not need to match the fixed drawbars of the FreeCAD train. There is one train document per chassis count (`train2.FCStd`, `train3.FCStd` ... in the OneDrive mirror); a test segment with a different count makes the receiver build and load the matching one. Run `make parts` first (the run targets do it when the part files are stale). `set AGV_FREECAD=<path>` if FreeCAD is not in `C:\Program Files\FreeCAD 1.1`. `python test_freecad_link.py` checks the pose math. UNTESTED in FreeCAD and MuJoCo.

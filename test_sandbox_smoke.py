@@ -102,6 +102,17 @@ def test_stick_left_is_a_left_turn_right_wheel_faster():
     assert w[1] > w[0], w[:2]
 
 
+def test_followers_read_the_leads_trail_when_driven_by_the_stick():
+    sb, cfg = _sandbox()
+    sb.ctl.set_steer_mode("joystick")
+    sb.ctl.set_joystick(-1.0, 1.0)
+    sb.step()
+    assert sb.controller.follow_override is None
+    sb.ctl.set_steer_mode("setpoints")
+    sb.step()
+    assert sb.controller.follow_override == 0.0                                   # set-point mode: the follower set-point rules
+
+
 def test_swap_lead_pulls_from_the_caboose():
     sb, cfg = _sandbox()
     sb.ctl.set_steer_mode("joystick")

@@ -101,7 +101,9 @@ class Sandbox:
         pos_xy = np.array(data.body("trailer_1").xpos[:2], dtype=float)
         hdg, _, _ = quat_to_euler(quats[0])                      # trailer 1: what telemetry logs, whoever leads
         self.controller.sim_time = t
-        self.controller.follow_override = ctl.get("follow_kappa")
+        # The followers' own curvature set-point only applies in set-point mode. Driving with the stick, they read the lead's trail
+        # (before this, the set-point's 0.0 overrode the trail, so every follower was told "straight" whatever the lead did).
+        self.controller.follow_override = ctl.get("follow_kappa") if ctl.steer_mode != "joystick" else None
         if hasattr(self.controller, "measured_world"):           # layered control (A2): measured poses for L3 and the Levels window; your dragged poses
             n = cfg.num_trailers
             world = [self._ground_pose(i) for i in range(1, n + 1)]

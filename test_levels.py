@@ -91,6 +91,63 @@ def test_followers_stay_on_the_leads_trail_with_wheels_alone():
     assert all(len(b) == 2 for b in ctl.last_bar_lengths)
 
 
+def test_pose_errors_are_in_the_chassis_frame_and_zero_for_the_lead():
+    des = [(0.0, 0.0, 0.0), (-3.0, 0.5, 0.0)]
+    meas = [(0.0, 0.0, 0.0), (-3.2, 0.0, np.pi / 2)]            # follower faces left: its own long axis is world +y
+    e = lv.pose_errors(des, meas)
+    assert e[0] == (0.0, 0.0, 0.0)
+    assert abs(e[1][0] - 0.5) < 1e-9 and abs(e[1][1] + 0.2) < 1e-9 and abs(e[1][2] + np.pi / 2) < 1e-9
+
+
+def test_pose_correction_does_nothing_at_zero_error_and_turns_toward_the_pose():
+    poses = [(0.0, 0.0, 0.0), (-3.0, 0.0, 0.0)]
+    w0, s0 = lv.level3_wheels(1.0, [0.0, 0.0], 0.18, 0.5)
+    w1, s1, _ = lv.level3_pose_correction(1.0, [0.0, 0.0], poses, poses, 0.18, 0.5)
+    assert np.allclose(w0, w1) and s0 == s1
+    left = [(0.0, 0.0, 0.0), (-3.0, 0.3, 0.0)]                  # desired is to the follower's left: it must turn left (w > 0)
+    _, s, _ = lv.level3_pose_correction(1.0, [0.0, 0.0], left, poses, 0.18, 0.5)
+    assert s[1][1] > 0.0 and s[0] == (1.0, 0.0)
+    behind = [(0.0, 0.0, 0.0), (-3.5, 0.0, 0.0)]                # desired is behind: it slows
+    _, s, _ = lv.level3_pose_correction(1.0, [0.0, 0.0], behind, poses, 0.18, 0.5)
+    assert s[1][0] < 1.0
+
+
+def test_manual_poses_drive_the_bars_and_the_wheels_pull_the_chassis_there():
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    n, dt, v = cfg.num_trailers, 0.02, 0.8
+    ctl = create_controller(cfg)
+    ctl.drive = lambda t: (v, 0.0)
+    gap0 = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+    pos = np.array([[-i * gap0, 0.0] for i in range(n)]); th = np.zeros(n)
+    want = [(0.0, 0.0, 0.0)] + [(-i * gap0, 0.0, 0.0) for i in range(1, n)]
+    want[1] = (-gap0 + 0.15, 0.35, 0.0)                          # chassis 2: 0.35 m to the left and a bit closer, same heading (a moving train can only hold
+    # headings that suit the path: a pose turned away from the lead's direction drifts off at v*sin(angle), so that is not a steady target)
+    ctl.levels_manual_poses = want
+    for step in range(int(40.0 / dt)):
+        ctl.measured_world = [(float(pos[i][0]), float(pos[i][1]), float(th[i])) for i in range(n)]
+        ctl.sim_time = step * dt
+        wheels, yaws, bars = ctl.step(pos[0], th[0])
+        for i in range(n):
+            vi = cfg.wheel_radius_m * (wheels[2 * i] + wheels[2 * i + 1]) / 2.0
+            wi = cfg.wheel_radius_m * (wheels[2 * i + 1] - wheels[2 * i]) / cfg.track_width_m
+            mid = th[i] + 0.5 * wi * dt
+            pos[i] += vi * dt * np.array([np.cos(mid), np.sin(mid)]); th[i] += wi * dt
+    lev = ctl.last_levels
+    assert lev["manual"] and lev["poses"][1] == want[1]
+    ex, ey, eth = lev["errors"][1]
+    assert abs(ex) < 0.05 and abs(ey) < 0.05 and abs(eth) < 0.05, (ex, ey, eth)
+    assert abs(ctl.last_bar_yaws[0][0]) > 0.02 and abs(ctl.last_bar_yaws[0][1]) > 0.02, "the tubes yaw toward the dragged pose (L4)"
+
+
+def test_without_measured_poses_levels_run_as_before_and_report_no_errors():
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    ctl = create_controller(cfg)
+    ctl.drive = lambda t: (0.8, 0.1)
+    ctl.step(np.zeros(2), 0.0)
+    lev = ctl.last_levels
+    assert lev["measured"] is None and lev["errors"] is None and not lev["manual"] and len(lev["trail"]) > 4 and len(lev["bar_points"]) == cfg.num_trailers - 1
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

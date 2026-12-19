@@ -118,27 +118,48 @@ class A2Controller(BaseSnakeController):
         self.last_bar_yaws = list(bar_yaws)
         return wheel_vels, joint_yaws, bar_lengths
     
+    # Set from outside (the sandbox / the Levels window), all in the lead's OWN frame and numbering:
+    levels_manual_poses = None      # list of (x, y, heading) the user set; None = the controller's own Level-2 poses
+    measured_world = None           # list of (x, y, heading) of every chassis, world frame, lead first (own heading); enables L3 correction
+
     def _levels_step(self, v_cmd: float, kappa: float):
         """Layered control (snake_levels.py): L1 per-chassis curvature, L2 desired poses, L3 wheels, L4 bars. A2 only."""
         cfg = self.cfg
         # Axle-to-axle spacing ALONG THE PATH is set by where the chassis were put and, with every chassis at the lead's speed, it stays
-        # put: it is the build spacing (bars fully extended), not the chord the bars currently span. (No spacing correction yet: Level 3 is
-        # open-loop on purpose.)
+        # put: it is the build spacing (bars fully extended), not the chord the bars currently span.
         spacing = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
         arcs = [i * spacing for i in range(self.num_trailers)]
         kappa_at = lambda d: kappa if d <= 0.0 else self._follow_curvature(d)         # noqa: E731  (the lead itself uses the live command)
         kappas = lv.level1_curvatures(kappa_at, arcs)
         kappas[0] = float(kappa)
-        poses = lv.level2_poses(kappa_at, arcs)
-        wheels, states = lv.level3_wheels(v_cmd, kappas, cfg.wheel_radius_m, cfg.track_width_m)
-        bars = lv.level4_bars(poses, pivot_x_m(cfg), cfg.rear_bar_range_m, cfg.front_bar_range_m, self._ground_limited_bars)
+        auto = lv.level2_poses(kappa_at, arcs)
+        manual = self.levels_manual_poses
+        if manual is not None and len(manual) == len(auto):
+            poses = [(0.0, 0.0, 0.0)] + [tuple(float(c) for c in p) for p in list(manual)[1:]]        # the lead defines the frame
+        else:
+            manual, poses = None, auto
+        measured = lv.poses_to_lead_frame(self.measured_world) if self.measured_world and len(self.measured_world) == len(poses) else None
+        errors = None
+        if measured is not None and (cfg.levels_pose_correction or manual is not None):
+            wheels, states, errors = lv.level3_pose_correction(v_cmd, kappas, poses, measured, cfg.wheel_radius_m, cfg.track_width_m,
+                                                               cfg.levels_kx, cfg.levels_ky, cfg.levels_kth)
+        else:
+            wheels, states = lv.level3_wheels(v_cmd, kappas, cfg.wheel_radius_m, cfg.track_width_m)
+            if measured is not None:
+                errors = lv.pose_errors(poses, measured)
+        p_piv = pivot_x_m(cfg)
+        bars = lv.level4_bars(poses, p_piv, cfg.rear_bar_range_m, cfg.front_bar_range_m, self._ground_limited_bars)
         joint_yaws, bar_lengths, bar_yaws = [], [], []
         for l_r, l_f, yr, yf, psi in bars:
             joint_yaws.append(float(np.clip(psi, self.yaw_min_rad, self.yaw_max_rad)))
             bar_lengths.append((l_r, l_f))
             bar_yaws.append((float(np.clip(yr, self.rear_yaw_min_rad, self.rear_yaw_max_rad)),
                              float(np.clip(yf, self.front_yaw_min_rad, self.front_yaw_max_rad))))
-        self.last_levels = {"kappa": kappas, "poses": poses}
+        trail_arcs = [0.25 * n for n in range(int((arcs[-1] + 0.5 * spacing) / 0.25) + 1)]
+        self.last_levels = {"kappa": kappas, "poses": poses, "auto_poses": auto, "manual": manual is not None, "measured": measured,
+                            "errors": errors, "states": list(states), "wheels": list(wheels), "bars": bars,
+                            "bar_points": lv.level4_points(poses, p_piv, bars), "arcs": arcs,
+                            "trail": lv.level2_poses(kappa_at, trail_arcs, du=0.25)}
         self.last_follow_states = states
         self.last_joint_yaws = list(joint_yaws)
         self.last_bar_lengths = list(bar_lengths)

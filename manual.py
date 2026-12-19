@@ -82,6 +82,8 @@ class ManualControls:
         self.steer_mode = "setpoints"                    # see STEERING above
         self.joy = [0.0, 0.0]                            # stick deflection, -1..1: [x (right +), y (up = forward +)]
         self.joy_latch = False                           # keep the deflection when the mouse is released
+        self.level_manual = False                        # Levels window: True = the desired chassis poses are the ones you dragged (level_poses)
+        self.level_poses: list | None = None             # [(x, y, heading rad)] per chassis in the lead's own frame (lead first, fixed at 0)
         self.swapped = False                             # False: trailer 1 leads. True: the caboose leads (mirrored controller)
         self.params: list[Param] = []
         self.sel = 0
@@ -129,6 +131,8 @@ class ManualControls:
         self.flags.update({k: v for k, v in old.flags.items() if k in self.flags})
         self.steer_mode, self.joy, self.joy_latch, self.swapped = old.steer_mode, list(old.joy), old.joy_latch, old.swapped
         self.paused = old.paused
+        if old.level_poses is not None and len(old.level_poses) == self.cfg.num_trailers:
+            self.level_manual, self.level_poses = old.level_manual, list(old.level_poses)
         self.pause_on_compression = old.pause_on_compression
         self.sel = min(old.sel, len(self.params) - 1)
 
@@ -177,6 +181,7 @@ class ManualControls:
     def toggle_swap(self) -> bool:
         """Swap which end leads. The lead is stopped and the stick centred first: the roles change under a moving train otherwise."""
         self.swapped = not self.swapped
+        self.level_manual, self.level_poses = False, None      # dragged poses are in the old lead's frame
         self.centre_joystick()
         for key in ("lead_speed", "lead_kappa", "follow_kappa"):
             p = next(p for p in self.params if p.key == key)

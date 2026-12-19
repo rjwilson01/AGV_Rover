@@ -4,7 +4,8 @@ Level 1  what the path asks of every chassis: its own curvature (turn radius 1/k
          arc distance where that chassis is. They differ, because chassis 2 is still on the old curve while the lead has moved on.
 Level 2  the desired pose of every chassis (x, y, heading) in the lead's frame (origin at the lead's centre, lead heading 0),
          by integrating that curvature along the trail. The desired hitch yaw is psi_i = heading_(i+1) - heading_i.
-Level 3  wheels only turn the path: v_i = v, w_i = v * kappa_i. (No pose-error correction yet; the bars take any error.)
+Level 3  wheels turn the path: v_i = v, w_i = v * kappa_i. With pose-error correction (level3_pose_correction) each follower's wheels
+         also null the error between its measured pose and its desired pose (L2, or poses the user dragged), in the lead's frame.
 Level 4  drawbars from the desired poses: the total bar reach is the distance between the two tube pivots (rear pivot of chassis i,
          front pivot of chassis i+1), split between the bars; each tube yaw is the angle from its chassis to the ball.
 Level 5  cables (not here): they only hold the bar steady around the Level 4 state.
@@ -55,6 +56,72 @@ def level3_wheels(v: float, kappas: Sequence[float], wheel_radius: float, track:
         states.append((float(v), float(w)))
         wheels.extend([(v - w * half) / wheel_radius, (v + w * half) / wheel_radius])
     return wheels, states
+
+
+def wheels_from_states(states: Sequence[tuple[float, float]], wheel_radius: float, track: float) -> list[float]:
+    """[left, right, ...] wheel speeds (rad/s) from one (v, w) per chassis. Left turn (w > 0): right wheel faster."""
+    half = 0.5 * track
+    wheels: list[float] = []
+    for v, w in states:
+        wheels.extend([(v - w * half) / wheel_radius, (v + w * half) / wheel_radius])
+    return wheels
+
+
+def poses_to_lead_frame(world: Sequence[tuple[float, float, float]]) -> list[tuple[float, float, float]]:
+    """World (x, y, heading) of every chassis, lead first -> the lead's frame (origin at the lead's centre, lead heading 0)."""
+    x0, y0, t0 = world[0]
+    c, s = np.cos(t0), np.sin(t0)
+    out = []
+    for x, y, t in world:
+        dx, dy = x - x0, y - y0
+        out.append((float(c * dx + s * dy), float(-s * dx + c * dy), _wrap(t - t0)))
+    return out
+
+
+def pose_errors(desired: Sequence[tuple[float, float, float]], measured: Sequence[tuple[float, float, float]]):
+    """Per chassis (e_long, e_lat, e_heading): desired minus measured, in the chassis's own frame (long = along its heading,
+    lat = to its left, heading in rad). Zero for the lead, which defines the frame."""
+    out = []
+    for (xd, yd, td), (x, y, t) in zip(desired, measured):
+        dx, dy = xd - x, yd - y
+        out.append((float(np.cos(t) * dx + np.sin(t) * dy), float(-np.sin(t) * dx + np.cos(t) * dy), _wrap(td - t)))
+    if out:
+        out[0] = (0.0, 0.0, 0.0)
+    return out
+
+
+def level3_pose_correction(v: float, kappas: Sequence[float], desired, measured, wheel_radius: float, track: float,
+                           kx: float = 1.0, ky: float = 1.0, kth: float = 1.0, dv_max: float = 0.5, dw_max: float = 0.8):
+    """Level 3 with correction. Each follower runs its own radius (feed-forward w = v * kappa_i) plus a Kanayama-style correction of
+    its pose error (e_long, e_lat, e_hdg) in its own frame:
+        v_i = v * cos(e_hdg) + kx * e_long          (clipped to v +- dv_max)
+        w_i = v * kappa_i + ky * v * e_lat + kth * e_hdg   (correction clipped to +- dw_max)
+    The heading term is not scaled by v, so a stopped chassis still turns to a dragged heading. The lead is never corrected.
+    Returns (wheels, states, errors)."""
+    errs = pose_errors(desired, measured)
+    states = []
+    for i, (k, (el, ey, eth)) in enumerate(zip(kappas, errs)):
+        if i == 0:
+            states.append((float(v), float(v * k)))
+            continue
+        vi = float(np.clip(v * np.cos(eth) + kx * el, v - dv_max, v + dv_max))
+        dw = float(np.clip(ky * v * ey + kth * eth, -dw_max, dw_max))
+        states.append((vi, float(v * k + dw)))
+    return wheels_from_states(states, wheel_radius, track), states, errs
+
+
+def level4_points(poses, p: float, bars):
+    """Where the level-4 command puts each hitch, in the lead's frame: (rear tube pivot, ball, front tube pivot), for drawing."""
+    out = []
+    for j, (l_r, l_f, yr, yf, _psi) in enumerate(bars):
+        xa, ya, ta = poses[j]
+        xb, yb, tb = poses[j + 1]
+        rp = np.array([xa - p * np.cos(ta), ya - p * np.sin(ta)])
+        fp = np.array([xb + p * np.cos(tb), yb + p * np.sin(tb)])
+        d = ta + np.pi + yr
+        ball = rp + (l_r - p) * np.array([np.cos(d), np.sin(d)])
+        out.append((rp.tolist(), ball.tolist(), fp.tolist()))
+    return out
 
 
 def level4_bars(poses: Sequence[tuple[float, float, float]], p: float, r_range: tuple[float, float], f_range: tuple[float, float],

@@ -60,9 +60,10 @@ class ControlWindow:
         wf.pack(fill="x", padx=6, pady=2)
         self.sub = {}
         self.sub_vars = {}
-        self.forces = self.configwin = self.paramwin = None
-        self._want = dict(zip(("forces", "config", "params"), show))
-        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters")):
+        self.forces = self.configwin = self.paramwin = self.levelswin = None
+        has_levels = bool(sandbox is not None and hasattr(sandbox.controller, "measured_world") and getattr(sandbox.cfg, "control_levels", False))
+        self._want = dict(zip(("forces", "config", "params", "levels"), tuple(show) + (has_levels,)))
+        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)")):
             var = tk.BooleanVar(value=bool(self._want[key]))
             self.sub_vars[key] = var
             tk.Checkbutton(wf, text=label, variable=var, command=lambda k=key: self._toggle_sub(k)).pack(side="left")
@@ -209,7 +210,9 @@ class ControlWindow:
         if self.session is not None:
             self.configwin = ConfigWindow(self.root, self.session, tk, self._changed)
             self.paramwin = ParamWindow(self.root, self.session, tk, self._changed, self.request_reload)
-        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin}
+        if sandbox is not None and hasattr(sandbox.controller, "measured_world"):
+            self.levelswin = LevelsWindow(self.root, sandbox, ctl, tk)
+        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin}
         for key, w in self.sub.items():
             if w is not None:
                 w.set_visible(bool(self._want[key]))
@@ -311,6 +314,8 @@ class ControlWindow:
         self._build_setpoints()
         if self.forces is not None:
             self.forces.rebind(sandbox)
+        if self.levelswin is not None:
+            self.levelswin.rebind(sandbox, ctl)
         for w in (self.configwin, self.paramwin):
             if w is not None:
                 w.refresh(force=True)
@@ -386,6 +391,8 @@ class ControlWindow:
                 self.sub_vars[key].set(w.visible)
         if self.forces is not None and self.forces.visible:
             self.forces.refresh()
+        if self.levelswin is not None and self.levelswin.visible:
+            self.levelswin.refresh()
 
     def update(self) -> bool:
         """Call every frame. False once the window has been closed."""
@@ -454,6 +461,128 @@ class ForceWindow:
         try:
             snap = self.sb.force_snapshot(self.hitch)
             draw_forces(self.canvas, snap, self.scale, self.w, self.h)
+        except Exception:
+            pass
+
+
+class LevelsWindow:
+    """Layered-control window (A2): level 1 and 2 on one top-down chart, with measured chassis, error lines, level 3 wheel commands
+    and the level 4 bars and ball. Tick 'Set poses myself' to drag the desired chassis poses (see levelview.py); the controller then
+    drives the wheels (L3, with pose-error correction) and bars (L4) to YOUR poses. Untick: the controller's own poses again."""
+
+    def __init__(self, parent, sandbox, ctl, tk_module):
+        import levelview as LV
+        tk = tk_module
+        self.tk, self.LV = tk, LV
+        self.sb, self.ctl = sandbox, ctl
+        self.view = LV.View(860, 420)
+        self._last = 0.0
+        self._drag = None
+        self._fitted = False
+        self.visible = True
+        self.win = tk.Toplevel(parent)
+        self.win.title("AGV levels: path, desired poses, wheels, bars")
+        self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
+        bar = tk.Frame(self.win)
+        bar.pack(fill="x")
+        self.manual_var = tk.BooleanVar(value=bool(ctl.level_manual))
+        tk.Checkbutton(bar, text="Set poses myself (drag)", variable=self.manual_var, command=self._toggle_manual).pack(side="left")
+        tk.Button(bar, text="Reset to controller", command=self._reset).pack(side="left", padx=4)
+        tk.Button(bar, text="Fit", command=self._fit).pack(side="left")
+        tk.Button(bar, text="Zoom +", command=lambda: self._zoom(1.25)).pack(side="left")
+        tk.Button(bar, text="Zoom -", command=lambda: self._zoom(0.8)).pack(side="left")
+        self.canvas = tk.Canvas(self.win, width=self.view.w, height=self.view.h, bg="white")
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<ButtonPress-1>", self._press)
+        self.canvas.bind("<B1-Motion>", self._motion)
+        self.canvas.bind("<ButtonRelease-1>", self._release)
+        self.text = tk.Text(self.win, height=9, width=130, font=("Courier", 9))
+        self.text.pack(fill="x", padx=4, pady=2)
+
+    def set_visible(self, on: bool) -> None:
+        self.visible = bool(on)
+        (self.win.deiconify if on else self.win.withdraw)()
+
+    def rebind(self, sandbox, ctl) -> None:
+        self.sb, self.ctl = sandbox, ctl
+        self.manual_var.set(bool(ctl.level_manual))
+        self._fitted = False
+
+    def _lev(self):
+        return getattr(self.sb.controller, "last_levels", None)
+
+    def _dims(self):
+        cfg = self.sb.cfg
+        return float(cfg.chassis_half_len_m), float(cfg.chassis_half_width_m)
+
+    def _toggle_manual(self) -> None:
+        if self.manual_var.get():
+            lev = self._lev()
+            if not lev:
+                self.manual_var.set(False)
+                return
+            self.ctl.level_poses = [tuple(p) for p in lev["poses"]]          # start where the controller has them
+            self.ctl.level_manual = True
+        else:
+            self.ctl.level_manual, self.ctl.level_poses = False, None
+        self.refresh(force=True)
+
+    def _reset(self) -> None:
+        lev = self._lev()
+        if lev and self.ctl.level_manual:
+            self.ctl.level_poses = [tuple(p) for p in lev["auto_poses"]]
+        self.refresh(force=True)
+
+    def _fit(self) -> None:
+        lev = self._lev()
+        if lev:
+            hl, _ = self._dims()
+            pts = [(p[0] + sx * hl, p[1] + sy * hl) for p in lev["poses"] for sx in (-1, 1) for sy in (-1, 1)]
+            pts += [(x, y) for x, y, _ in lev.get("trail", [])]
+            self.view.fit(pts)
+            self._fitted = True
+        self.refresh(force=True)
+
+    def _zoom(self, f: float) -> None:
+        self.view.zoom(f)
+        self.refresh(force=True)
+
+    def _press(self, e) -> None:
+        lev = self._lev()
+        if not (self.ctl.level_manual and lev and self.ctl.level_poses):
+            return
+        self._drag = self.LV.hit_test(self.view, self.ctl.level_poses, self._dims()[0], e.x, e.y)
+
+    def _motion(self, e) -> None:
+        if self._drag is None or not self.ctl.level_poses:
+            return
+        mx, my = self.view.to_m(e.x, e.y)
+        self.ctl.level_poses = self.LV.drag_pose(self.ctl.level_poses, self._drag[0], self._drag[1], mx, my)
+        self.refresh(force=True)
+
+    def _release(self, _e) -> None:
+        self._drag = None
+
+    def refresh(self, force: bool = False) -> None:
+        import time
+        now = time.time()
+        if not force and now - self._last < REFRESH_S:
+            return
+        self._last = now
+        if self.manual_var.get() != bool(self.ctl.level_manual):             # e.g. cleared by Swap lead
+            self.manual_var.set(bool(self.ctl.level_manual))
+        lev = self._lev()
+        if lev and not self._fitted:
+            self._fit()
+            return
+        try:
+            balls = self.sb.levels_measured_balls() if hasattr(self.sb, "levels_measured_balls") else None
+            hl, hw = self._dims()
+            if lev and self.ctl.level_manual and self.ctl.level_poses:      # draw the poses as you hold them, this very frame
+                lev = dict(lev, poses=list(self.ctl.level_poses))
+            self.LV.draw(self.canvas, self.view, lev, hl, hw, balls)
+            self.text.delete("1.0", "end")
+            self.text.insert("1.0", self.LV.levels_text(lev))
         except Exception:
             pass
 

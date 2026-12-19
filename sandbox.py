@@ -102,6 +102,14 @@ class Sandbox:
         hdg, _, _ = quat_to_euler(quats[0])                      # trailer 1: what telemetry logs, whoever leads
         self.controller.sim_time = t
         self.controller.follow_override = ctl.get("follow_kappa")
+        if hasattr(self.controller, "measured_world"):           # layered control (A2): measured poses for L3 and the Levels window; your dragged poses
+            n = cfg.num_trailers
+            world = [(float(data.body(f"trailer_{i}").xpos[0]), float(data.body(f"trailer_{i}").xpos[1]), quat_to_euler(quats[i - 1])[0])
+                     for i in range(1, n + 1)]
+            if self.swapped:                                     # own order and own heading (physical -x is own forward)
+                world = [(x, y, float(np.arctan2(np.sin(h + np.pi), np.cos(h + np.pi)))) for x, y, h in reversed(world)]
+            self.controller.measured_world = world
+            self.controller.levels_manual_poses = ctl.level_poses if ctl.level_manual else None
         if self.swapped:                                         # the controller sees the mirrored train, led by the caboose
             lead_pos, lead_hdg = mirror_pose(np.array(data.body(f"trailer_{cfg.num_trailers}").xpos[:2], dtype=float),
                                              quat_to_euler(quats[-1])[0])
@@ -234,6 +242,31 @@ class Sandbox:
         telemetry.update(float(data.time), np.array(data.body("trailer_1").xpos[:2], dtype=float), r["hdg"], r["joint_yaws"],
                          joint_eulers(cfg, data, quats), forces, extra, cables, positions,
                          ir_readings=[(i.yaw, i.pitch, i.roll) for i in r["ir"]])
+
+    def levels_measured_balls(self):
+        """Measured ball of each hitch in the lead's frame, for the Levels window (None when it cannot be told: swapped lead, or no
+        tube/slide joints). From the measured chassis poses, rear tube yaw and rear bar length, as the readout reads them."""
+        import snake_levels as lv
+        from bar_geometry import pivot_x_m
+        cfg, data = self.cfg, self.data
+        world = getattr(self.controller, "measured_world", None)
+        if self.swapped or not world or not self.ctl.bars:
+            return None
+        poses = lv.poses_to_lead_frame(world)
+        p, sgn = pivot_x_m(cfg), cfg.joint_yaw_sign
+        r_max = cfg.rear_bar_range_m[1]
+        out = []
+        for j in range(1, cfg.num_trailers):
+            try:
+                yr = sgn * float(data.joint(f"yaw_rear_{j}").qpos.item())
+                l_r = r_max - float(data.joint(f"slide_rear_{j}").qpos.item())
+            except Exception:
+                out.append(None)
+                continue
+            xa, ya, ta = poses[j - 1]
+            d = ta + np.pi + yr
+            out.append((xa - p * np.cos(ta) + (l_r - p) * np.cos(d), ya - p * np.sin(ta) + (l_r - p) * np.sin(d)))
+        return out
 
     def _check_compression(self, t: float) -> None:
         """Freeze the physics at the first sign of a hitch being pushed (a failure mode), so the state can be inspected."""

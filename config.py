@@ -119,6 +119,10 @@ class AGVConfig:
     wheel_speed_from_ir: bool = False
     hitch_joint: str = "ball"                    # chassis A: 'ball' (passive 3-DOF) or 'yaw_roll' (yaw hinge c1rdby, rigid bar, roll hinge c2fdbo)
     control_levels: bool = False                # A2: layered control (snake_levels.py): wheels turn the path, bars from the desired chassis poses
+    levels_pose_correction: bool = False        # A2 levels: L3 also nulls each chassis's measured-vs-desired pose error (needs measured poses: sandbox only so far)
+    levels_kx: float = 1.0                      # L3 along-track gain (1/s)
+    levels_ky: float = 1.0                      # L3 cross-track gain (1/m^2: w = ky * v * e_lat)
+    levels_kth: float = 1.0                     # L3 heading gain (1/s)
     follower_wheel_law: str = "hitch"           # 'hitch': from measured hitch yaw; 'path': wheels steer, each follower tracks the lead's trail
     follower_lookahead_m: float = 0.6           # 'path' law: pure-pursuit lookahead on the lead's trail
     follower_long_gain: float = 1.0             # 'path' law: speed correction per metre of along-trail error (1/s)
@@ -564,6 +568,10 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         wheel_speed_from_ir=bool(raw["controller"].get("wheel_speed_from_ir", False)),
         hitch_joint=str(raw["drawbar"].get("hitch_joint", "ball")),
         control_levels=bool(raw["controller"].get("control_levels", False)),
+        levels_pose_correction=bool(raw["controller"].get("levels_pose_correction", False)),
+        levels_kx=float(raw["controller"].get("levels_kx", 1.0)),
+        levels_ky=float(raw["controller"].get("levels_ky", 1.0)),
+        levels_kth=float(raw["controller"].get("levels_kth", 1.0)),
         follower_wheel_law=str(raw["controller"].get("follower_wheel_law", "hitch")),
         follower_lookahead_m=float(raw["controller"].get("follower_lookahead_m", 0.6)),
         follower_long_gain=float(raw["controller"].get("follower_long_gain", 1.0)),

@@ -39,16 +39,11 @@ PARTS_STAMP := $(PARTS_DIR)/README.md
 FC_DEP := $(if $(strip $(FCAD)),$(PARTS_STAMP))   # the part files must exist when FreeCAD is animated
 README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.toml)
 
-.PHONY:  all docs readme diagrams design compile selfcheck view clean-logs
+.PHONY:  all docs compile selfcheck view clean-logs
 
 all: docs compile selfcheck ## regenerate out-of-date docs, compile, and run selfcheck
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
-
-readme: README.md  ## regenerate README.md if script, cli.py, or configs changed
-diagrams: docs/architecture.drawio docs/hitch_forces.drawio  ## regenerate docs/architecture.drawio and docs/hitch_forces.drawio
-design: docs/design.html  ## regenerate docs/design.html from design.xml (fails if the XML does not parse)
- 
 
 # Real file targets (only run when inputs are newer than the output)
 README.md: $(README_DEPS)
@@ -94,10 +89,10 @@ run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 run_sign_check: compile selfcheck  ## Sign-convention self-check
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
 
+.PHONY: dims
 dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)
 	$(PYTHON) dimension_links.py --md
 
-.PHONY: dims
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
 

@@ -94,6 +94,10 @@ run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 run_sign_check: compile selfcheck  ## Sign-convention self-check
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
 
+dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)
+	$(PYTHON) dimension_links.py --md
+
+.PHONY: dims
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
 

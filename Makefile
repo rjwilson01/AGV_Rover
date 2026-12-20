@@ -107,7 +107,11 @@ clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 # $env:TRACE = "trace_calls.py"
 # make view
 # Remove-Item Env:TRACE   # turn it back off
-
+gitpull:
+	git pull
+	git push origin main:refs/heads/main
+	git push github main:refs/heads/main
+	git status
 
 git:
 	git add .
@@ -188,7 +192,7 @@ patch:
 abandon_csv:
 	git checkout HEAD -- sim_view_log.csv
 	git checkout HEAD -- sim_test_log.csv
-	git checkout HEAD -- sim_log.csv
+#	git checkout HEAD -- sim_log.csv
 	git restore sim_log.csv
 	git restore sim_test_log.csv
 

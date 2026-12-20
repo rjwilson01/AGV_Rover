@@ -3,7 +3,7 @@
 # =====================================================================
 
 [geometry]
-num_trailers = 3
+num_trailers = 2
 chassis_half_len_m = 0.45
 chassis_half_width_m = 0.325
 chassis_half_height_m = 0.12

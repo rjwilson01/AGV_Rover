@@ -59,7 +59,7 @@ def test_wheels_run_each_chassis_round_its_own_radius():
 
 
 def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25, understeer=1.0, trail="measured"):
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False, levels_trail=trail)
+    cfg = replace(load_config("A2"), num_trailers=3, control_levels=True, planner_enabled=False, levels_trail=trail)
     n = cfg.num_trailers
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (v, amp * np.sin(2 * np.pi * t / 10.0))
@@ -122,7 +122,7 @@ def test_pose_correction_does_nothing_at_zero_error_and_turns_toward_the_pose():
 
 
 def test_manual_poses_drive_the_bars_and_the_wheels_pull_the_chassis_there():
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    cfg = replace(load_config("A2"), num_trailers=3, control_levels=True, planner_enabled=False)
     n, dt, v = cfg.num_trailers, 0.02, 0.8
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (v, 0.0)
@@ -149,7 +149,7 @@ def test_manual_poses_drive_the_bars_and_the_wheels_pull_the_chassis_there():
 
 
 def test_auto_mode_recovers_from_a_displaced_follower_with_the_correction_on():
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False, levels_pose_correction=True)
+    cfg = replace(load_config("A2"), num_trailers=3, control_levels=True, planner_enabled=False, levels_pose_correction=True)
     n, dt, v = cfg.num_trailers, 0.02, 0.8
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (v, 0.15)
@@ -174,7 +174,7 @@ def test_auto_mode_recovers_from_a_displaced_follower_with_the_correction_on():
 def test_a_creeping_jittering_lead_at_rest_does_not_shorten_the_followers_spacing():
     """Regression (log 13:50): at rest the lead crept backwards a few cm; the arc length grew by every |step|, the desired spacing
     shrank by twice the creep, the bars pulled the followers in and the lead was pushed back further."""
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    cfg = replace(load_config("A2"), num_trailers=3, control_levels=True, planner_enabled=False)
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (0.0, 0.0)
     rng = np.random.default_rng(3)
@@ -193,7 +193,7 @@ def test_a_creeping_jittering_lead_at_rest_does_not_shorten_the_followers_spacin
 
 
 def test_without_measured_poses_levels_run_as_before_and_report_no_errors():
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    cfg = replace(load_config("A2"), num_trailers=3, control_levels=True, planner_enabled=False)
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (0.8, 0.1)
     ctl.step(np.zeros(2), 0.0)

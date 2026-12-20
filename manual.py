@@ -128,6 +128,16 @@ class ManualControls:
                 Param(f"h{j}_rear", f"hitch {j} rear bar (len law OFF)", "m", r_max, r_max, r_min, r_max, 0.02),
                 Param(f"h{j}_front", f"hitch {j} front bar (len law OFF)", "m", f_max, f_max, f_min, f_max, 0.02),
             ]
+        if getattr(cfg, "view_plates", False):
+            # TEST RIG: tiltable plates under the chassis (set-points below), open-loop controller switches off, the stick not used
+            for name in ("wheel_law", "bar_len_law", "bar_yaw_law"):
+                self.flags[name] = False
+            self.params += [Param("plate_rate", "plate speed", "deg/s", float(cfg.view_plate_rate_dps), float(cfg.view_plate_rate_dps), 0.5, 60.0, 0.5)]
+            for i in range(1, cfg.num_trailers + 1):
+                self.params += [
+                    Param(f"plate{i}_roll", f"plate {i} roll (+ = left side up)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
+                    Param(f"plate{i}_pitch", f"plate {i} pitch (+ = rises toward the front)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
+                ]
         self.readout = ""        # filled by the sandbox each frame: commanded vs measured values
 
     def copy_state_from(self, old: "ManualControls") -> None:

@@ -41,6 +41,16 @@ class Sandbox:
         self.joints = {model.joint(i).name for i in range(model.njnt)}
         self.base = "free"                                   # set by viewmodel: free, fixed (trailer 1 welded) or planar
         self.sim_time = 0.0
+        self.rig = False                                     # test rig: plates under the chassis, tethers at their centres (see _rig_step)
+        self._rig_anchor, self._rig_t, self._plate_ang, self._tether = None, 0.0, [], []
+        if getattr(cfg, "view_plates", False):
+            try:
+                for i in range(1, cfg.num_trailers + 1):
+                    model.body(f"plate_{i}")
+                self.rig = True
+                self._plate_ang = [[0.0, 0.0] for _ in range(cfg.num_trailers)]
+            except Exception:
+                print("[view] view_plates is on but the model has no plates: reload the model (Reload XML)")
         self._grace_until = 0.0
         self._cells = None                              # load-cell models, created on the first recorded sample
         self.states = []
@@ -105,6 +115,9 @@ class Sandbox:
         n = max(self.cfg.num_trailers - 1, 0)
         self.baseline, self._cable_sum = [None] * n, [0.0] * n
         self._grace_until = 0.0
+        self._rig_anchor = None
+        if self.rig:
+            self._plate_ang = [[0.0, 0.0] for _ in range(self.cfg.num_trailers)]
         self.reset_controller()
 
     def step(self) -> None:
@@ -203,6 +216,8 @@ class Sandbox:
                     data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (
                         calc_cable_len(-y_cmd, -p_ball, r_ball, ys, zs, cfg, rear_bar_m=r_cmd, front_bar_m=f_cmd)
                         - cfg.cable_preload_offset_m)
+        if self.rig:
+            self._rig_step()
         self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir, bar_lengths=list(bar_lengths))
         v_lead, k_lead = ctl.lead_command()
         rtf = getattr(ctl, "rtf", None)
@@ -247,6 +262,11 @@ class Sandbox:
                         extra[f"trailer{i}/L2_hdg_des_deg"] = round(float(np.degrees(th)), 2)
                 for h, (r_cmd, f_cmd) in enumerate(r["bar_lengths"], start=1):
                     extra[f"joint{h}/rear_bar_cmd_m"], extra[f"joint{h}/front_bar_cmd_m"] = round(float(r_cmd), 4), round(float(f_cmd), 4)
+        if self.rig:
+            for i, ang in enumerate(self._plate_ang, start=1):
+                extra[f"rig/plate{i}_roll_deg"], extra[f"rig/plate{i}_pitch_deg"] = round(ang[0], 3), round(ang[1], 3)
+            for i, th in enumerate(self._tether, start=1):
+                extra[f"rig/tether{i}_fx_N"], extra[f"rig/tether{i}_fy_N"], extra[f"rig/tether{i}_tz_Nm"] = round(th[0], 2), round(th[1], 2), round(th[2], 2)
         extra["view/lead_swapped"] = int(self.swapped)
         extra["view/steer_joystick"] = int(ctl.steer_mode == "joystick")
         extra["view/joy_x"], extra["view/joy_y"] = round(ctl.joy[0], 3), round(ctl.joy[1], 3)
@@ -267,6 +287,64 @@ class Sandbox:
         telemetry.update(float(data.time), np.array(data.body("trailer_1").xpos[:2], dtype=float), r["hdg"], r["joint_yaws"],
                          joint_eulers(cfg, data, quats), forces, extra, cables, positions,
                          ir_readings=[(i.yaw, i.pitch, i.roll) for i in r["ir"]])
+
+    # -- test rig: plates and tethers ------------------------------------------------------------------------------
+    @staticmethod
+    def _quat(roll: float, pitch: float, yaw: float):
+        """Plate orientation: yaw about z, then roll about x (+ = left side up), then pitch (+ = rises toward the front, i.e. -rotation about y)."""
+        def q(axis, a):
+            h = 0.5 * a
+            v = np.zeros(4)
+            v[0] = np.cos(h)
+            v[1 + axis] = np.sin(h)
+            return v
+
+        def mul(a, b):
+            w1, x1, y1, z1 = a
+            w2, x2, y2, z2 = b
+            return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                             w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
+        return mul(mul(q(2, yaw), q(0, roll)), q(1, -pitch))
+
+    def _rig_step(self) -> None:
+        """Move the plates to their roll/pitch set-points (slewed at plate_rate) and tether each chassis at its CENTRE: a spring-damper on x, y
+        and yaw only, so the chassis can still pitch, roll and heave freely about that point. The plate pivots about the same point."""
+        cfg, data, model, ctl = self.cfg, self.data, self.model, self.ctl
+        n = cfg.num_trailers
+        if self._rig_anchor is None:                          # where each chassis centre is when the rig starts (or after Reset all)
+            self._rig_anchor = []
+            for i in range(1, n + 1):
+                x, y, yaw = self._ground_pose(i)
+                self._rig_anchor.append((x, y, yaw))
+            self._rig_t = float(data.time)
+        t = float(data.time)
+        dt = min(max(t - self._rig_t, 0.0), 0.1)
+        self._rig_t = t
+        step = float(ctl.get("plate_rate")) * dt
+        self._tether = []
+        for i in range(1, n + 1):
+            ang = self._plate_ang[i - 1]
+            for k, key in enumerate((f"plate{i}_roll", f"plate{i}_pitch")):
+                tgt = float(ctl.get(key))
+                ang[k] += float(np.clip(tgt - ang[k], -step, step))
+            x0, y0, yaw0 = self._rig_anchor[i - 1]
+            mid = int(model.body(f"plate_{i}").mocapid[0])
+            data.mocap_pos[mid] = [x0, y0, cfg.view_plate_height_m]
+            data.mocap_quat[mid] = self._quat(np.deg2rad(ang[0]), np.deg2rad(ang[1]), yaw0)
+            b = data.body(f"trailer_{i}")
+            bid = int(model.body(f"trailer_{i}").id)
+            vel = np.zeros(6)
+            mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, bid, vel, 0)       # [rot; lin] at the body origin, world axes
+            x, y, yaw = self._ground_pose(i)
+            f = np.array([-cfg.view_tether_k * (x - x0) - cfg.view_tether_c * vel[3],
+                          -cfg.view_tether_k * (y - y0) - cfg.view_tether_c * vel[4], 0.0])
+            dyaw = float(np.arctan2(np.sin(yaw - yaw0), np.cos(yaw - yaw0)))
+            tz = -cfg.view_tether_yaw_k * dyaw - cfg.view_tether_yaw_c * vel[2]
+            # xfrc_applied acts at the body's centre of mass: move the force to the chassis centre (body origin) with the matching torque
+            arm = np.array(b.xpos, dtype=float) - np.array(b.xipos, dtype=float)
+            data.xfrc_applied[bid, :3] = f
+            data.xfrc_applied[bid, 3:] = np.cross(arm, f) + np.array([0.0, 0.0, tz])
+            self._tether.append((float(f[0]), float(f[1]), float(tz)))
 
     def _ground_pose(self, i: int) -> tuple[float, float, float]:
         """(x, y, heading) of chassis i on the ground plane: the chassis centre's x, y and the heading of its forward axis projected onto
@@ -391,6 +469,10 @@ class Sandbox:
                     lines.append("  formula check (formula - actual tendon, mm, at the measured pose): " + "  ".join(errs))
                 except Exception:
                     pass
+        if self.rig:
+            lines.append("RIG   plate roll/pitch (deg)   tether Fx / Fy (N)  Tz (N*m)")
+            for i, (ang, th) in enumerate(zip(self._plate_ang, self._tether), start=1):
+                lines.append(f"  chassis {i}: roll {ang[0]:+5.1f} pitch {ang[1]:+5.1f}   tether {th[0]:+7.1f} {th[1]:+7.1f}  {th[2]:+7.1f}")
         lines.append("WHEELS (cmd rad/s)  L / R")
         for i in range(1, cfg.num_trailers + 1):
             l = float(data.actuator(f"m_t{i}_l").ctrl.item())

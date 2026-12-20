@@ -43,7 +43,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck files ## regenerate out-of-date docs, compile, and run selfcheck
+all: docs compile selfcheck files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -71,11 +71,15 @@ compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (
 .venv: pyproject.toml uv.lock
 	uv sync
 
-selfcheck: .selfcheck.stamp run_sign_check dims ## run selfchecks 
-	
-# own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it
-.selfcheck.stamp: $(PY_FILES) $(wildcard configs/*.toml)
-	$(PYTHON) selfcheck.py
+# The real check is main.py --selfcheck (short open-loop manoeuvres in MuJoCo, exit status 1 on any FAIL, which stops the make: no stamp is written, so
+# the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_sign_check, to force it.
+SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
+
+selfcheck: .selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
+
+# own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it.  .compile.stamp, not the phony compile: a phony would make this always stale
+.selfcheck.stamp: .compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
+	$(SELFCHECK_CMD)
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
@@ -93,8 +97,9 @@ run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox
 run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0
 
-run_sign_check: compile selfcheck  ## Sign-convention self-check
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
+.PHONY: run_sign_check
+run_sign_check: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)
+	$(SELFCHECK_CMD)
 
 .PHONY: dims
 dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)

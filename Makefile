@@ -72,7 +72,6 @@ compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (
 	uv sync
 
 selfcheck: .selfcheck.stamp run_sign_check dims ## run selfchecks 
-	-$(MAKE) optional_dep
 	
 # own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it
 .selfcheck.stamp: $(PY_FILES) $(wildcard configs/*.toml)

@@ -58,8 +58,8 @@ def test_wheels_run_each_chassis_round_its_own_radius():
     assert states[1] == (1.0, 0.2)
 
 
-def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25):
-    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25, understeer=1.0, trail="measured"):
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False, levels_trail=trail)
     n = cfg.num_trailers
     ctl = create_controller(cfg)
     ctl.drive = lambda t: (v, amp * np.sin(2 * np.pi * t / 10.0))
@@ -74,6 +74,8 @@ def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25):
         for i in range(n):
             vi = cfg.wheel_radius_m * (wheels[2 * i] + wheels[2 * i + 1]) / 2.0
             wi = cfg.wheel_radius_m * (wheels[2 * i + 1] - wheels[2 * i]) / cfg.track_width_m
+            if i == 0:
+                wi *= understeer                                  # a lead that turns less than it is told to (drag)
             mid = th[i] + 0.5 * wi * dt
             pos[i] += vi * dt * np.array([np.cos(mid), np.sin(mid)]); th[i] += wi * dt
         if step % 4 == 0:
@@ -89,6 +91,13 @@ def test_followers_stay_on_the_leads_trail_with_wheels_alone():
     worst, ctl = _train()
     assert worst[1] < 0.25 and worst[2] < 0.35, f"followers left the trail by {worst[1:]} m"
     assert all(len(b) == 2 for b in ctl.last_bar_lengths)
+
+
+def test_followers_stay_on_the_real_trail_of_a_lead_that_understeers():
+    worst, _ = _train(understeer=0.4, trail="measured")
+    assert worst[1] < 0.25 and worst[2] < 0.35, f"followers left the lead's real trail by {worst[1:]} m"
+    worst_cmd, _ = _train(understeer=0.4, trail="commanded")
+    assert worst_cmd[2] > 2.0 * worst[2], "the commanded-curvature trail should do clearly worse here (that is why the trail is measured)"
 
 
 def test_pose_errors_are_in_the_chassis_frame_and_zero_for_the_lead():
@@ -137,6 +146,29 @@ def test_manual_poses_drive_the_bars_and_the_wheels_pull_the_chassis_there():
     ex, ey, eth = lev["errors"][1]
     assert abs(ex) < 0.05 and abs(ey) < 0.05 and abs(eth) < 0.05, (ex, ey, eth)
     assert abs(ctl.last_bar_yaws[0][0]) > 0.02 and abs(ctl.last_bar_yaws[0][1]) > 0.02, "the tubes yaw toward the dragged pose (L4)"
+
+
+def test_auto_mode_recovers_from_a_displaced_follower_with_the_correction_on():
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False, levels_pose_correction=True)
+    n, dt, v = cfg.num_trailers, 0.02, 0.8
+    ctl = create_controller(cfg)
+    ctl.drive = lambda t: (v, 0.15)
+    gap0 = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+    pos = np.array([[-i * gap0, 0.0] for i in range(n)]); th = np.zeros(n)
+    pos[1] += [0.2, 0.5]; th[1] = 0.3; pos[2] += [-0.3, -0.4]; th[2] = -0.25      # shoved off the trail
+    errs = []
+    for step in range(int(80.0 / dt)):
+        ctl.measured_world = [(float(pos[i][0]), float(pos[i][1]), float(th[i])) for i in range(n)]
+        ctl.sim_time = step * dt
+        wheels, _, _ = ctl.step(pos[0], th[0])
+        for i in range(n):
+            vi = cfg.wheel_radius_m * (wheels[2 * i] + wheels[2 * i + 1]) / 2.0
+            wi = cfg.wheel_radius_m * (wheels[2 * i + 1] - wheels[2 * i]) / cfg.track_width_m
+            mid = th[i] + 0.5 * wi * dt
+            pos[i] += vi * dt * np.array([np.cos(mid), np.sin(mid)]); th[i] += wi * dt
+        e = ctl.last_levels["errors"]
+        errs.append(max(abs(e[i][1]) for i in (1, 2)))
+    assert errs[0] > 0.3 and max(errs[-500:]) < 0.12, (errs[0], max(errs[-500:]))
 
 
 def test_without_measured_poses_levels_run_as_before_and_report_no_errors():

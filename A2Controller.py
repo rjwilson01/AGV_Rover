@@ -39,6 +39,7 @@ class A2Controller(BaseSnakeController):
         self._record_dev(kappa)
 
         if self.cfg.control_levels:
+            self._note_lead(pos_xy, lead_hdg_rad)
             return self._levels_step(v_cmd, kappa)
 
         r_min, r_max = self.cfg.rear_bar_range_m
@@ -122,6 +123,37 @@ class A2Controller(BaseSnakeController):
     levels_manual_poses = None      # list of (x, y, heading) the user set; None = the controller's own Level-2 poses
     measured_world = None           # list of (x, y, heading) of every chassis, world frame, lead first (own heading); enables L3 correction
 
+    CRUMB_DS_M = 0.05
+    CRUMB_TAIL_M = 15.0
+
+    def reset(self) -> None:
+        super().reset()
+        self._crumbs = None
+
+    def _note_lead(self, pos_xy, hdg: float) -> None:
+        """Breadcrumbs of where the lead really is: (arc length travelled, x, y). The train starts straight, so the trail begins with a
+        straight tail behind the starting pose."""
+        x, y, s = float(pos_xy[0]), float(pos_xy[1]), float(self.dist_traveled)
+        if getattr(self, "_crumbs", None) is None:
+            c, sn = np.cos(hdg), np.sin(hdg)
+            self._crumbs = [(s - d, x - c * d, y - sn * d) for d in np.arange(self.CRUMB_TAIL_M, 0.0, -self.CRUMB_DS_M)]
+            self._crumbs.append((s, x, y))
+        elif s - self._crumbs[-1][0] >= self.CRUMB_DS_M:
+            self._crumbs.append((s, x, y))
+            if len(self._crumbs) > 6000:
+                del self._crumbs[:1000]
+        self._lead_pose = (x, y, float(hdg), s)
+
+    def _measured_trail(self, arcs):
+        """(world poses, curvatures) of the chassis from the lead's breadcrumbs, or None before there are any."""
+        if getattr(self, "_crumbs", None) is None:
+            return None
+        x, y, hdg, s = self._lead_pose
+        S, X, Y = zip(*self._crumbs[-3000:])
+        S, X, Y = list(S) + [s], list(X) + [x], list(Y) + [y]
+        rows = lv.trail_world(S, X, Y, s, arcs[1:])
+        return [(x, y, hdg)] + [(rx, ry, rt) for rx, ry, rt, _ in rows], [None] + [rk for *_, rk in rows], (S, X, Y, s)
+
     def _levels_step(self, v_cmd: float, kappa: float):
         """Layered control (snake_levels.py): L1 per-chassis curvature, L2 desired poses, L3 wheels, L4 bars. A2 only."""
         cfg = self.cfg
@@ -133,6 +165,15 @@ class A2Controller(BaseSnakeController):
         kappas = lv.level1_curvatures(kappa_at, arcs)
         kappas[0] = float(kappa)
         auto = lv.level2_poses(kappa_at, arcs)
+        trail_pts = None
+        mt = self._measured_trail(arcs) if cfg.levels_trail == "measured" else None
+        if mt is not None:                                    # the followers' path = where the lead really went
+            world, ks, (S, X, Y, s_now) = mt
+            kappas = [float(kappa)] + [float(k) for k in ks[1:]]
+            auto = lv.poses_to_lead_frame(world)
+            t_arcs = [0.25 * n for n in range(1, int((arcs[-1] + 0.5 * spacing) / 0.25) + 1)]
+            tw = lv.trail_world(S, X, Y, s_now, t_arcs)
+            trail_pts = lv.poses_to_lead_frame([world[0]] + [(a_, b_, c_) for a_, b_, c_, _ in tw])
         manual = self.levels_manual_poses
         if manual is not None and len(manual) == len(auto):
             poses = [(0.0, 0.0, 0.0)] + [tuple(float(c) for c in p) for p in list(manual)[1:]]        # the lead defines the frame
@@ -140,7 +181,8 @@ class A2Controller(BaseSnakeController):
             manual, poses = None, auto
         measured = lv.poses_to_lead_frame(self.measured_world) if self.measured_world and len(self.measured_world) == len(poses) else None
         errors = None
-        if measured is not None and (cfg.levels_pose_correction or manual is not None):
+        # In auto mode the correction only runs while the lead is moving (a stopped train stays stopped); with your dragged poses it always runs.
+        if measured is not None and ((cfg.levels_pose_correction and abs(v_cmd) > 0.02) or manual is not None):
             wheels, states, errors = lv.level3_pose_correction(v_cmd, kappas, poses, measured, cfg.wheel_radius_m, cfg.track_width_m,
                                                                cfg.levels_kx, cfg.levels_ky, cfg.levels_kth)
         else:
@@ -159,7 +201,7 @@ class A2Controller(BaseSnakeController):
         self.last_levels = {"kappa": kappas, "poses": poses, "auto_poses": auto, "manual": manual is not None, "measured": measured,
                             "errors": errors, "states": list(states), "wheels": list(wheels), "bars": bars,
                             "bar_points": lv.level4_points(poses, p_piv, bars), "arcs": arcs,
-                            "trail": lv.level2_poses(kappa_at, trail_arcs, du=0.25)}
+                            "trail": trail_pts if trail_pts is not None else lv.level2_poses(kappa_at, trail_arcs, du=0.25)}
         self.last_follow_states = states
         self.last_joint_yaws = list(joint_yaws)
         self.last_bar_lengths = list(bar_lengths)

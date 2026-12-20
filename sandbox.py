@@ -120,7 +120,7 @@ class Sandbox:
         ir = self.ir.measure(t, quats)
         self._last_ir = ir
         pos_xy = np.array(data.body("trailer_1").xpos[:2], dtype=float)
-        hdg, _, _ = quat_to_euler(quats[0])                      # trailer 1: what telemetry logs, whoever leads
+        hdg = self._ground_pose(1)[2]                            # trailer 1: what telemetry logs, whoever leads (ground-projected: roll and pitch do not leak in)
         self.controller.sim_time = t
         # The followers' own curvature set-point only applies in set-point mode. Driving with the stick, they read the lead's trail
         # (before this, the set-point's 0.0 overrode the trail, so every follower was told "straight" whatever the lead did).
@@ -134,7 +134,7 @@ class Sandbox:
             self.controller.levels_manual_poses = ctl.level_poses if ctl.level_manual else None
         if self.swapped:                                         # the controller sees the mirrored train, led by the caboose
             lead_pos, lead_hdg = mirror_pose(np.array(data.body(f"trailer_{cfg.num_trailers}").xpos[:2], dtype=float),
-                                             quat_to_euler(quats[-1])[0])
+                                             self._ground_pose(cfg.num_trailers)[2])
             wheel_vels, joint_yaws, bar_lengths = self.controller.step(lead_pos, lead_hdg, ir_readings=mirror_ir(ir))
             wheel_vels = unmirror_wheels(wheel_vels)
             joint_yaws = unmirror_joint_yaws(joint_yaws)

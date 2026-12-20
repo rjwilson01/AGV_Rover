@@ -30,9 +30,9 @@ N_CHASSIS = 3
 # ---- chassis frame (SA4): 4080 aluminium sections ----
 RAIL_W, RAIL_H = 40.0, 80.0            # edge rails, 80 dimension vertical
 CROSS_W, CROSS_H = 80.0, 40.0          # central cross member, 80 dimension horizontal, above the axles
-CH_L, CH_W = 900.0, 480.0              # outer size of the frame along x and y
+CH_L, CH_W = 900.0, 650.0              # outer size of the frame along x and y
 CH_H = RAIL_H
-FRAME_Z0 = 230.0                       # underside of the frame
+FRAME_Z0 = 250.0                       # underside of the frame (puts the axle 140 mm below the chassis centre)
 FRAME_Z1 = FRAME_Z0 + RAIL_H           # top of the rails and of the cross member (flush)
 CH_Z = FRAME_Z0 + RAIL_H / 2.0         # chassis body origin: centre of the frame
 # ---- drawbar (SA1R, SA1F) ----
@@ -44,15 +44,16 @@ BALL_OFF = REAR_OFF + CUP_T                     # next chassis centre to the sam
 PITCH = REAR_OFF + BALL_OFF            # chassis centre spacing
 HOLE_D, HOLE_DEPTH = 4.2, 10.0         # M5 tap drill
 # ---- axle assembly (SA2) ----
-WHEEL_D, WHEEL_W = 270.0, 60.0         # P5 rim outer dia, width
-TYRE_OD = 300.0                        # P6 tyre outer dia (inner dia = WHEEL_D, same width)
+WHEEL_D, WHEEL_W = 270.0, 127.0        # P5 rim outer dia, width (tyre 13x5.00-6: 127 mm section)
+TYRE_OD = 300.0                        # P6 tyre outer dia (inner dia = WHEEL_D, same width). 13x5.00-6: rolling circumference 942 mm -> rolling radius 150 mm
 WHEEL_R = TYRE_OD / 2                  # rolling radius
 AXLE_Z = WHEEL_R                       # axle height = wheel radius
-WHEEL_Y = 335.0                        # wheel centre distance from the chassis centre line
+WHEEL_GAP = 40.0                       # clear gap between the frame's outer face and the tyre's inner face
+WHEEL_Y = CH_W / 2 + WHEEL_W / 2 + WHEEL_GAP    # wheel centre distance from the chassis centre line
 HUB_D, HUB_L = 60.0, 80.0              # P26 hub (bore = axle)
 RIM_BARREL_T, RIM_WEB_T = 6.0, 10.0
 AXLE_D = 25.0                          # P8 live axle: 25 mm keyed bright mild steel
-AXLE_Y0, AXLE_Y1 = 55.0, 375.0
+AXLE_Y0, AXLE_Y1 = 55.0, WHEEL_Y + 40.0           # the axle ends 40 mm beyond the wheel centre
 AXLE_L, AXLE_Y = AXLE_Y1 - AXLE_Y0, (AXLE_Y0 + AXLE_Y1) / 2
 SPR_Y = 135.0                          # chain plane: drive and axle sprockets share this y
 # chain 08B-1 (ISO 606 simplex, as design.xml): pitch 12.7, inner width 7.75, link plate height about 12

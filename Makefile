@@ -43,7 +43,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck files ## regenerate out-of-date docs, compile, and run selfcheck
+all: docs compile files dims ## regenerate docs, byte-compile, build parts/train/BOM, check the dimension links (no simulation, no controller tests)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 

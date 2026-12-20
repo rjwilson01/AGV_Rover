@@ -30,7 +30,9 @@ FC_GOALS := view run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
 # they upset git and OneDrive).  Only asked for when a goal needs it.
-ifneq ($(filter parts train bom $(FC_GOALS),$(MAKECMDGOALS)),)
+# every goal that reaches parts/train/bom, directly or through another goal (files, all), needs it
+BIN_GOALS := parts train bom files all $(FC_GOALS)
+ifneq ($(filter $(BIN_GOALS),$(MAKECMDGOALS)),)
 BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
 N_CHASSIS := $(shell $(PYTHON) $(MJDIR)/train_spec.py --n)
 endif

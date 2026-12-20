@@ -5,12 +5,12 @@
 [geometry]
 num_trailers = 3
 chassis_half_len_m = 0.45
-chassis_half_width_m = 0.25
+chassis_half_width_m = 0.325
 chassis_half_height_m = 0.12
-wheel_y_offset_m = 0.32
+wheel_y_offset_m = 0.4285          # = chassis half width 0.325 + wheel half width 0.0635 + gap 0.040 (train_spec.py: CH_W/2 + WHEEL_W/2 + WHEEL_GAP)
 wheel_z_offset_m = -0.14
-wheel_radius_m = 0.18
-wheel_half_width_m = 0.05
+wheel_radius_m = 0.15              # 13x5.00-6 tyre: rolling circumference 942 mm
+wheel_half_width_m = 0.0635        # 13x5.00-6: 127 mm section
 wheel_mass_kg = 8.0
 lead_dry_mass_kg = 110.0
 trailer_dry_mass_kg = 100.0

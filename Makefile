@@ -41,7 +41,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck ## regenerate out-of-date docs, compile, and run selfcheck
+all: docs compile selfcheck files ## regenerate out-of-date docs, compile, and run selfcheck
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -57,6 +57,8 @@ docs/design.html: design.xml make_design_html.py
 
 # compile and selfcheck only run when a .py file (or, for selfcheck, a config) is newer than their marker file.  make -B compile selfcheck forces them.
 PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
+.PHONY: files
+files: train parts bom 
 
 compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
 
@@ -64,8 +66,9 @@ compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (
 	$(PYTHON) -m compileall -q $(PY_FILES)
 	$(PYTHON) -c "open('.compile.stamp', 'w').close()"
 
-selfcheck: .selfcheck.stamp  ## run selfcheck.py (only if code or configs changed)
-
+selfcheck: .selfcheck.stamp run_sign_check ## run selfcheck.py (only if code or configs changed)
+	-$(MAKE) optional_dep
+	
 # own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it
 .selfcheck.stamp: $(PY_FILES) $(wildcard configs/*.toml)
 	$(PYTHON) selfcheck.py

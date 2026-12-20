@@ -320,6 +320,9 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `camera_elevation_deg` | -45.0 |  |  |  |
 | `lead_speed_mps` | 0.0 |  |  | --view starts with the lead at this speed (the wheel law's straightening needs v > 0; raise it in the window) |
 | `pause_on_compression` | false |  |  | --view: freeze the physics the moment any hitch is pushed (compression); Space resumes (also a tick box) |
+| `steps_per_frame` | 0 |  |  | --view speed: physics steps per frame (0 = automatic, as many as keep up with real time). Also set live in the control window |
+| `max_steps_per_frame` | 20 |  |  | --view: cap for the automatic setting; the controller runs once per frame, so its period is this x timestep |
+| `ui_hz` | 15.0 |  |  | --view: redraw rate of the Tk windows, charts and 3D view (0 = every frame: much slower than real time). Raise it to see more detail |
 | `show_force_window` | true |  |  | --view sub-windows: live force diagram, config-file list, all parameters (also toggled in the control window) |
 | `show_config_window` | true |  |  |  |
 | `show_param_window` | true |  |  |  |

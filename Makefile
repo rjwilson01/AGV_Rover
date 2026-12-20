@@ -60,7 +60,7 @@ docs/design.html: design.xml make_design_html.py
 # compile and selfcheck only run when a .py file (or, for selfcheck, a config) is newer than their marker file.  make -B compile selfcheck forces them.
 PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
 .PHONY: files
-files: train parts bom 
+files: train parts bom cad
 
 compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
 
@@ -68,7 +68,10 @@ compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (
 	$(PYTHON) -m compileall -q $(PY_FILES)
 	$(PYTHON) -c "open('.compile.stamp', 'w').close()"
 
-selfcheck: .selfcheck.stamp run_sign_check ## run selfcheck.py (only if code or configs changed)
+.venv: pyproject.toml uv.lock
+	uv sync
+
+selfcheck: .selfcheck.stamp run_sign_check dims ## run selfchecks 
 	-$(MAKE) optional_dep
 	
 # own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it

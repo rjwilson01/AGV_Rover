@@ -131,26 +131,35 @@ class A2Controller(BaseSnakeController):
         self._crumbs = None
 
     def _note_lead(self, pos_xy, hdg: float) -> None:
-        """Breadcrumbs of where the lead really is: (arc length travelled, x, y). The train starts straight, so the trail begins with a
-        straight tail behind the starting pose."""
-        x, y, s = float(pos_xy[0]), float(pos_xy[1]), float(self.dist_traveled)
+        """Breadcrumbs of where the lead really is: (arc length along the trail, x, y). The train starts straight, so the trail begins with a
+        straight tail behind the starting pose.
+        The arc length must NOT grow from jitter or from creeping backwards: that shortens the followers' desired spacing, the bars pull the
+        followers in, the lead is pushed back, and it runs away. So a crumb is only added when the lead is at least CRUMB_DS_M AHEAD of the
+        last one along its own heading (and mostly moving that way); the lead's arc position is the last crumb's plus the signed projection."""
+        x, y = float(pos_xy[0]), float(pos_xy[1])
+        c, sn = np.cos(hdg), np.sin(hdg)
         if getattr(self, "_crumbs", None) is None:
-            c, sn = np.cos(hdg), np.sin(hdg)
-            self._crumbs = [(s - d, x - c * d, y - sn * d) for d in np.arange(self.CRUMB_TAIL_M, 0.0, -self.CRUMB_DS_M)]
-            self._crumbs.append((s, x, y))
-        elif s - self._crumbs[-1][0] >= self.CRUMB_DS_M:
-            self._crumbs.append((s, x, y))
+            self._crumbs = [(-d, x - c * d, y - sn * d) for d in np.arange(self.CRUMB_TAIL_M, 0.0, -self.CRUMB_DS_M)]
+            self._crumbs.append((0.0, x, y))
+        sl, lx, ly = self._crumbs[-1]
+        dx, dy = x - lx, y - ly
+        fwd, dist = dx * c + dy * sn, float(np.hypot(dx, dy))
+        if fwd >= self.CRUMB_DS_M and fwd >= 0.7 * dist:
+            self._crumbs.append((sl + dist, x, y))
             if len(self._crumbs) > 6000:
                 del self._crumbs[:1000]
-        self._lead_pose = (x, y, float(hdg), s)
+            sl, fwd = sl + dist, 0.0
+        self._lead_pose = (x, y, float(hdg), sl + max(fwd, 0.0))      # behind the last crumb: the trail stays where it is (world-anchored), it is not dragged along
 
     def _measured_trail(self, arcs):
         """(world poses, curvatures) of the chassis from the lead's breadcrumbs, or None before there are any."""
         if getattr(self, "_crumbs", None) is None:
             return None
         x, y, hdg, s = self._lead_pose
-        S, X, Y = zip(*self._crumbs[-3000:])
-        S, X, Y = list(S) + [s], list(X) + [x], list(Y) + [y]
+        rows_ = [c for c in self._crumbs[-3000:] if c[0] < s - 1e-6]
+        S = [c[0] for c in rows_] + [s]
+        X = [c[1] for c in rows_] + [x]
+        Y = [c[2] for c in rows_] + [y]
         rows = lv.trail_world(S, X, Y, s, arcs[1:])
         return [(x, y, hdg)] + [(rx, ry, rt) for rx, ry, rt, _ in rows], [None] + [rk for *_, rk in rows], (S, X, Y, s)
 

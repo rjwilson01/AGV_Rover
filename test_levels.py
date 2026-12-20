@@ -171,6 +171,27 @@ def test_auto_mode_recovers_from_a_displaced_follower_with_the_correction_on():
     assert errs[0] > 0.3 and max(errs[-500:]) < 0.12, (errs[0], max(errs[-500:]))
 
 
+def test_a_creeping_jittering_lead_at_rest_does_not_shorten_the_followers_spacing():
+    """Regression (log 13:50): at rest the lead crept backwards a few cm; the arc length grew by every |step|, the desired spacing
+    shrank by twice the creep, the bars pulled the followers in and the lead was pushed back further."""
+    cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
+    ctl = create_controller(cfg)
+    ctl.drive = lambda t: (0.0, 0.0)
+    rng = np.random.default_rng(3)
+    gap = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+    for k in range(4000):
+        x = -0.00005 * k + rng.normal(0, 0.004)                      # creeps back 0.2 m, plus noise
+        y = rng.normal(0, 0.004)
+        ctl.sim_time = k * 0.01
+        ctl.step(np.array([x, y]), rng.normal(0, 0.01))
+    lev = ctl.last_levels
+    x, _ = -0.00005 * 3999, 0.0
+    # the chassis stay where they were: in the lead's frame they are the build spacing plus the creep, never closer than that
+    assert abs(lev["poses"][1][0] - (-gap - x)) < 0.03, lev["poses"][1]
+    assert abs(lev["poses"][2][0] - (-2 * gap - x)) < 0.03, lev["poses"][2]
+    assert all(l_r > 1.37 and l_f > 1.37 for l_r, l_f, *_ in lev["bars"]), lev["bars"]      # shorter by the creep (0.2 m split over two bars), no more
+
+
 def test_without_measured_poses_levels_run_as_before_and_report_no_errors():
     cfg = replace(load_config("A2"), control_levels=True, planner_enabled=False)
     ctl = create_controller(cfg)

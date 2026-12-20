@@ -48,11 +48,11 @@ Train (default, N_CHASSIS = 3): per chassis one SA4, two SA5 and two SA2 (that i
 
 ## Placeholder sizes (mm), all editable in train_spec.py
 
-- Chassis frame 900 x 480 x 80 of 4080 sections (rails 40 x 80, cross member 80 x 40); frame underside z 230; chassis spacing 1082.5; M5 holes (tap drill 4.2) 10 deep.
+- Chassis frame 900 x 650 x 80 of 4080 sections (rails 40 x 80, cross member 80 x 40); frame underside z 250; chassis spacing 1082.5; M5 holes (tap drill 4.2) 10 deep.
 - Ball P1 30 dia; cup P2 2.5 thick; rod P3 5 dia x 75.
-- Rim P5 270 dia x 60; tyre P6 300 OD x 270 ID x 60; hub P26 60 OD x 80; axle P8 25 dia x 320; sprockets 08B-1 18T (pitch dia 73.1) and 36T (145.7), chain plane at y = 135.
+- Rim P5 270 dia x 127; tyre P6 300 OD x 270 ID x 127; hub P26 60 OD x 80; axle P8 25 dia x 413.5; sprockets 08B-1 18T (pitch dia 73.1) and 36T (145.7), chain plane at y = 135.
 - Bearing insert P9 52 OD x 25 ID x 40; pillow block P10 70 x 40 x 60; flange housing P24 95 x 15 x 95; drop plates 10 thick.
-- Motor plate 420 x 460 x 10 with 36 mm of travel; drive sprocket 350 from the axle line, chain angle 32 degrees, about 92 pitches of chain (use an even number of links).
+- Motor plate 420 x 460 x 10 with 36 mm of travel; drive sprocket 350 from the axle line, chain angle 34 degrees, about 94 pitches of chain (use an even number of links).
 - Chassis count in the test train: 3. Wheel rolling radius 150.
 
 ## Files

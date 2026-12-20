@@ -120,6 +120,7 @@ class AGVConfig:
     hitch_joint: str = "ball"                    # chassis A: 'ball' (passive 3-DOF) or 'yaw_roll' (yaw hinge c1rdby, rigid bar, roll hinge c2fdbo)
     control_levels: bool = False                # A2: layered control (snake_levels.py): wheels turn the path, bars from the desired chassis poses
     levels_pose_correction: bool = False        # A2 levels: L3 also nulls each chassis's measured-vs-desired pose error (needs measured poses: sandbox only so far)
+    levels_trail: str = "measured"              # A2 levels: the path the followers take. 'measured' = where the lead really went (breadcrumbs); 'commanded' = the lead's commanded curvature history
     levels_kx: float = 1.0                      # L3 along-track gain (1/s)
     levels_ky: float = 1.0                      # L3 cross-track gain (1/m^2: w = ky * v * e_lat)
     levels_kth: float = 1.0                     # L3 heading gain (1/s)
@@ -575,6 +576,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         hitch_joint=str(raw["drawbar"].get("hitch_joint", "ball")),
         control_levels=bool(raw["controller"].get("control_levels", False)),
         levels_pose_correction=bool(raw["controller"].get("levels_pose_correction", False)),
+        levels_trail=str(raw["controller"].get("levels_trail", "measured")),
         levels_kx=float(raw["controller"].get("levels_kx", 1.0)),
         levels_ky=float(raw["controller"].get("levels_ky", 1.0)),
         levels_kth=float(raw["controller"].get("levels_kth", 1.0)),

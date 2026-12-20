@@ -180,8 +180,8 @@ def trailer_cable_len(
     calc_cable_len(-y, -p, r, ...).
     """
     R, t = hitch_transform(psi_r, psi_f, ball_ypr, r, f, cfg)
-    site_front = np.array([cfg.chassis_half_len_m, y_sign * cfg.cable_anchor_y_m, z_sign * cfg.cable_anchor_z_m])
-    site_rear = np.array([-cfg.chassis_half_len_m, y_sign * cfg.cable_anchor_y_m, z_sign * cfg.cable_anchor_z_m])
+    site_front = np.array([cfg.chassis_half_len_m, y_sign * cfg.cable_anchor_y_m, cfg.cable_z(z_sign)])
+    site_rear = np.array([-cfg.chassis_half_len_m, y_sign * cfg.cable_anchor_y_m, cfg.cable_z(z_sign)])
     return float(np.linalg.norm(R @ site_front + t - site_rear))
 
 

@@ -147,7 +147,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         for code, ys, zs in SITE_CORNERS:
             lines.append(
                 f'{ind}\t\t<site name="j_t{idx}_b{code}" '
-                f'pos="{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {zs * cfg.cable_anchor_z_m:.3f}" size="0.015"/>'
+                f'pos="{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {cfg.cable_z(zs):.3f}" size="0.015"/>'
             )
 
     b_ind = ind if is_lead else ind + "\t"
@@ -184,7 +184,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         for code, ys, zs in SITE_CORNERS:
             lines.append(
                 f'{b_ind}\t<site name="j_t{idx}_f{code}" '
-                f'pos="-{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {zs * cfg.cable_anchor_z_m:.3f}" size="0.015"/>'
+                f'pos="-{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {cfg.cable_z(zs):.3f}" size="0.015"/>'
             )
 
         if has_rear_slider:
@@ -309,7 +309,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
                f'damping="{damp}" limited="true" range="{front_lo:.2f} {front_hi:.2f}"/>')
         for code, ys, zs in SITE_CORNERS:
             add(3, f'<site name="j_t{idx}_b{code}" '
-                   f'pos="{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {zs * cfg.cable_anchor_z_m:.3f}" size="0.015"/>')
+                   f'pos="{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {cfg.cable_z(zs):.3f}" size="0.015"/>')
         lv = 3
 
     mass = cfg.lead_dry_mass_kg if is_lead else cfg.trailer_dry_mass_kg
@@ -337,7 +337,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     if not is_last:
         for code, ys, zs in SITE_CORNERS:
             add(lv, f'<site name="j_t{idx}_f{code}" '
-                    f'pos="-{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {zs * cfg.cable_anchor_z_m:.3f}" size="0.015"/>')
+                    f'pos="-{cx:.3f} {ys * cfg.cable_anchor_y_m:.3f} {cfg.cable_z(zs):.3f}" size="0.015"/>')
 
         # Rear tube pivots (yaw) about a point p behind the trailer centre
         add(lv, f'<body name="t{idx}_rear_tube" pos="{-p:.3f} 0 0">')

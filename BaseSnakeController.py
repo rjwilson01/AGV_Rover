@@ -36,7 +36,7 @@ def calc_cable_len(
     cp, sp = np.cos(pitch), np.sin(pitch)
     cr, sr = np.cos(roll), np.sin(roll)
 
-    bx, by, bz = l_front_plate, y_sign * W_y, z_sign * H_z
+    bx, by, bz = l_front_plate, y_sign * W_y, cfg.cable_z(z_sign)
     wx = (cy * cp) * bx + (cy * sp * sr - sy * cr) * by + (cy * sp * cr + sy * sr) * bz
     wy = (sy * cp) * bx + (sy * sp * sr + cy * cr) * by + (sy * sp * cr - cy * sr) * bz
     wz = (-sp) * bx + (cp * sr) * by + (cp * cr) * bz

@@ -140,6 +140,7 @@ class AGVConfig:
     cable_damping: float = 200.0
     cable_strength: float = 1.0                 # scales the hitch cables' force, stiffness and damping (1 = as built, 0 = none); chassis B only
     cable_width_m: float = 0.005
+    cable_anchor_z_low_m: float = 0.14         # lower cable anchor depth below the chassis centre (set by the loader)
     follower_max_speed_frac: float = 2.0       # follower speed limit, times the lead speed
     follower_max_yaw_rate: float = 3.0         # rad/s limit on the follower yaw rate in the wheel law
     nav_gnss_in_loop: bool = False             # controller gets the GNSS/gyro estimate instead of the true lead pose
@@ -250,6 +251,10 @@ class AGVConfig:
     test_duration_s: float | None = None
 
     # --- Derived Properties ---
+    def cable_z(self, z_sign: float) -> float:
+        """Cable anchor height in the chassis frame: upper bracket for z_sign > 0, lower descender end for z_sign < 0."""
+        return self.cable_anchor_z_m if z_sign > 0 else -self.cable_anchor_z_low_m
+
     @property
     def num_joints(self) -> int:
         return self.num_trailers - 1
@@ -439,8 +444,9 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         wheel_mass_kg=float(g["wheel_mass_kg"]),
         lead_dry_mass_kg=float(g["lead_dry_mass_kg"]),
         trailer_dry_mass_kg=float(g["trailer_dry_mass_kg"]),
-        cable_anchor_y_m=float(g["cable_anchor_y_m"]),
-        cable_anchor_z_m=float(g["cable_anchor_z_m"]),
+        cable_anchor_y_m=float(g["chassis_half_width_m"]) - float(g["cable_edge_gap_m"]),
+        cable_anchor_z_m=float(g["chassis_half_height_m"]) + float(g["cable_up_above_top_m"]),
+        cable_anchor_z_low_m=-(float(g["wheel_z_offset_m"]) + float(g["cable_low_rel_axle_m"])),
         cable_preload_offset_m=float(g["cable_preload_offset_m"]),
         ball_joint_limit_deg=float(g["ball_joint_limit_deg"]),
         ball_joint_damping=float(g["ball_joint_damping"]),

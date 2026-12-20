@@ -35,10 +35,15 @@ class FakeData:
         self.time = 1.0
         self.n = n
         self._act, self._joint = {}, {}
+        self.shift = {}                                              # test rig: push chassis i away from where it starts
+        self.mocap_pos = np.zeros((8, 3))
+        self.mocap_quat = np.tile(np.array([1.0, 0.0, 0.0, 0.0]), (8, 1))
+        self.xfrc_applied = np.zeros((40, 6))
 
     def body(self, name):
         i = int(name.split("_")[1]) if name.startswith("trailer_") else 1
-        return _Obj(xquat=np.array([1.0, 0.0, 0.0, 0.0]), xmat=np.eye(3).ravel(), xpos=np.array([-1.7 * (i - 1), 0.0, 0.3]))
+        pos = np.array([-1.7 * (i - 1), 0.0, 0.3]) + self.shift.get(i, 0.0)
+        return _Obj(xquat=np.array([1.0, 0.0, 0.0, 0.0]), xmat=np.eye(3).ravel(), xpos=pos, xipos=pos + np.array([0.0, 0.0, -0.02]))
 
     def actuator(self, name):
         return self._act.setdefault(name, _Act())
@@ -58,18 +63,26 @@ def _fake_model(cfg):
         acts += [f"act_slide_rear_{j}", f"act_slide_front_{j + 1}", f"act_yaw_rear_{j}", f"act_yaw_front_{j + 1}"]
         acts += [f"cap_t{j}_t{j + 1}_{c}" for c in ("tl", "tr", "bl", "br")]
         joints += [f"slide_rear_{j}", f"slide_front_{j + 1}", f"yaw_rear_{j}", f"yaw_front_{j + 1}"]
-    return _Obj(nu=len(acts), njnt=len(joints), actuator=lambda i: _Obj(name=acts[i]), joint=lambda i: _Obj(name=joints[i]))
+    def body(name):                                                   # only the rig asks for bodies by name
+        k = int(name.split("_")[1])
+        return _Obj(id=10 + k, mocapid=[k - 1]) if name.startswith("plate_") else _Obj(id=k, mocapid=[-1])
+    return _Obj(nu=len(acts), njnt=len(joints), actuator=lambda i: _Obj(name=acts[i]), joint=lambda i: _Obj(name=joints[i]), body=body)
 
 
 _RESETS: list = []
 
 
-def _sandbox(preset="A2"):
+def _sandbox(preset="A2", **over):
     sys.modules.setdefault("mujoco", types.SimpleNamespace(mj_kinematics=lambda m, d: None, mj_forward=lambda m, d: None,
-                                                           mj_resetData=lambda m, d: _RESETS.append(1)))
+                                                           mj_resetData=lambda m, d: _RESETS.append(1),
+                                                           mj_objectVelocity=lambda m, d, kind, i, res, flg: res.__setitem__(slice(None), 0.0),
+                                                           mjtObj=types.SimpleNamespace(mjOBJ_BODY=1)))
     from config import load_config
     from sandbox import Sandbox
     cfg = load_config(preset)
+    if over:
+        from dataclasses import replace
+        cfg = replace(cfg, **over)
     sb = Sandbox(cfg, _fake_model(cfg), FakeData(cfg.num_trailers))
     sb.ctl.pause_on_compression = False
     return sb, cfg
@@ -141,6 +154,34 @@ def test_speed_settings_come_from_the_config_and_survive_a_reload():
     new = M.ManualControls(cfg)
     new.copy_state_from(sb.ctl)
     assert (new.steps_per_frame, new.ui_hz) == (7, 40.0)
+
+
+def test_rig_plates_follow_their_setpoints_and_the_tether_acts_at_the_chassis_centre():
+    sb, cfg = _sandbox(view_plates=True)
+    assert sb.rig and not sb.ctl.flags["wheel_law"] and not sb.ctl.flags["bar_len_law"] and not sb.ctl.flags["bar_yaw_law"]
+    sb.ctl.params[[p.key for p in sb.ctl.params].index("plate_rate")].value = 1000.0
+    for key, v in (("plate2_roll", 10.0), ("plate2_pitch", 6.0)):
+        next(p for p in sb.ctl.params if p.key == key).value = v
+    sb.step()                                                                              # the first step only records where each chassis is
+    d = sb.data
+    d.time += 0.1
+    sb.step()
+    assert np.allclose(d.mocap_pos[0], [0.0, 0.0, cfg.view_plate_height_m]) and np.allclose(d.mocap_pos[1], [-1.7, 0.0, cfg.view_plate_height_m])
+    assert np.allclose(d.mocap_quat[0], [1, 0, 0, 0])                                      # plate 1 stays level
+    q = d.mocap_quat[1]
+    assert q[1] > 0.0 and q[2] < 0.0, q                                                    # roll + about x; pitch + (rises toward the front) = rotation about -y
+    assert np.allclose(d.xfrc_applied[1:3, :], 0.0), "no force while every chassis is at its anchor"
+    d.shift[2] = np.array([0.1, 0.0, 0.0])                                                 # chassis 2 pushed 0.1 m ahead
+    d.time += 0.1
+    sb.step()
+    f = d.xfrc_applied[2]
+    assert abs(f[0] + cfg.view_tether_k * 0.1) < 1e-6 and abs(f[1]) < 1e-9 and abs(f[2]) < 1e-9, f
+    assert abs(f[4] - (-10.0)) < 1e-6, f                                                  # F at the chassis centre, CoM 0.02 m below it: torque = arm x F
+
+
+def test_rig_off_by_default_has_no_plates_and_no_rig_params():
+    sb, cfg = _sandbox()
+    assert not sb.rig and not any(p.key.startswith("plate") for p in sb.ctl.params)
 
 
 def test_swap_lead_pulls_from_the_caboose():

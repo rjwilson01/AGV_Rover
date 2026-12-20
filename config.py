@@ -148,6 +148,14 @@ class AGVConfig:
     nav_course_tau_s: float = 2.0
     nav_pos_gain: float = 0.5
     view_pause_on_compression: bool = False    # --view: freeze the physics when a hitch goes into compression
+    view_plates: bool = False                  # --view test rig: a tiltable plate under every chassis (mocap), each chassis tethered at its centre (horizontal + yaw only)
+    view_plate_height_m: float = 0.12          # rig: plate surface height at its pivot (room for the tilt below the wheels)
+    view_plate_rate_dps: float = 5.0           # rig: how fast a plate follows its set-point (deg/s)
+    view_plate_friction: float = 0.02          # rig: sliding friction of the plates (their priority beats the wheels' mu)
+    view_tether_k: float = 5000.0              # rig: horizontal tether stiffness at the chassis centre (N/m)
+    view_tether_c: float = 600.0               # rig: horizontal tether damping (N*s/m)
+    view_tether_yaw_k: float = 2500.0          # rig: yaw tether stiffness (N*m/rad)
+    view_tether_yaw_c: float = 250.0           # rig: yaw tether damping (N*m*s/rad)
     view_steps_per_frame: int = 0              # --view: physics steps per frame (the controller runs once per frame). 0 = automatic: as many as keep up with real time
     view_max_steps_per_frame: int = 20         # --view: cap for the automatic setting (controller period = this x timestep)
     view_ui_hz: float = 15.0                   # --view: how often the Tk windows, charts and 3D view redraw (0 = every frame: slow, the sim then runs far below real time)
@@ -471,6 +479,14 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         nav_course_tau_s=float(raw.get("nav", {}).get("course_tau_s", 2.0)),
         nav_pos_gain=float(raw.get("nav", {}).get("pos_gain", 0.5)),
         view_pause_on_compression=bool(v.get("pause_on_compression", False)),
+        view_plates=bool(v.get("plates", False)),
+        view_plate_height_m=float(v.get("plate_height_m", 0.12)),
+        view_plate_rate_dps=float(v.get("plate_rate_dps", 5.0)),
+        view_plate_friction=float(v.get("plate_friction", 0.02)),
+        view_tether_k=float(v.get("tether_k", 5000.0)),
+        view_tether_c=float(v.get("tether_c", 600.0)),
+        view_tether_yaw_k=float(v.get("tether_yaw_k", 2500.0)),
+        view_tether_yaw_c=float(v.get("tether_yaw_c", 250.0)),
         view_steps_per_frame=int(v.get("steps_per_frame", 0)),
         view_max_steps_per_frame=int(v.get("max_steps_per_frame", 20)),
         view_ui_hz=float(v.get("ui_hz", 15.0)),

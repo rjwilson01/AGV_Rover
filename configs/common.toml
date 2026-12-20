@@ -104,6 +104,14 @@ camera_azimuth_deg = 90.0
 camera_elevation_deg = -45.0
 lead_speed_mps = 0.0              # --view starts with the lead at this speed (the wheel law's straightening needs v > 0; raise it in the window)
 pause_on_compression = false       # --view: freeze the physics the moment any hitch is pushed (compression); Space resumes (also a tick box)
+plates = false                     # --view TEST RIG: a tiltable frictionless plate under each chassis, each chassis tethered at its centre. Needs a model reload. Sets the open-loop switches (wheel/bar laws off)
+plate_height_m = 0.12              # rig: plate surface height at its pivot (the chassis start this much higher)
+plate_rate_dps = 5.0               # rig: how fast a plate follows its roll/pitch set-point (deg/s)
+plate_friction = 0.02              # rig: sliding friction of the plates (their contact priority beats the wheels' mu)
+tether_k = 5000.0                  # rig: horizontal tether at the chassis centre, stiffness (N/m): holds the chassis on its plate, leaves pitch, roll and height free
+tether_c = 600.0                   # rig: ... damping (N*s/m)
+tether_yaw_k = 2500.0              # rig: yaw tether stiffness (N*m/rad)
+tether_yaw_c = 250.0               # rig: yaw tether damping (N*m*s/rad)
 steps_per_frame = 0                # --view speed: physics steps per frame (0 = automatic, as many as keep up with real time). Also set live in the control window
 max_steps_per_frame = 20           # --view: cap for the automatic setting; the controller runs once per frame, so its period is this x timestep
 ui_hz = 15.0                       # --view: redraw rate of the Tk windows, charts and 3D view (0 = every frame: much slower than real time). Raise it to see more detail

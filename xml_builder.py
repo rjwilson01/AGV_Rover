@@ -24,6 +24,27 @@ def wheel_marks_xml(cfg) -> list[str]:
     ]
 
 
+def _rig_h(cfg: AGVConfig) -> float:
+    """Height the whole train starts at when the test rig (plates) is on."""
+    return float(cfg.view_plate_height_m) if cfg.view_plates else 0.0
+
+
+def _plates_xml(cfg: AGVConfig) -> str:
+    """Test rig: one mocap plate under every chassis. The plate's frame is its pivot, on its top surface; the sandbox moves it (roll, pitch).
+    priority=1 makes MuJoCo use THIS geom's friction in a contact instead of the larger of the two (the wheels' 1.0)."""
+    if not cfg.view_plates:
+        return ""
+    gap = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
+    hx, hy = cfg.chassis_half_len_m + 0.10, cfg.wheel_y_offset_m + cfg.wheel_half_width_m + 0.10
+    out = []
+    for i in range(1, cfg.num_trailers + 1):
+        out.append(f'\t\t<body name="plate_{i}" mocap="true" pos="{-(i - 1) * gap:.3f} 0 {cfg.view_plate_height_m:.3f}">\n'
+                   f'\t\t\t<geom name="plate_{i}_geom" type="box" size="{hx:.3f} {hy:.3f} 0.03" pos="0 0 -0.03" priority="1" '
+                   f'friction="{cfg.view_plate_friction:g} 0.005 0.0001" rgba="0.80 0.60 0.20 1"/>\n'
+                   f'\t\t</body>')
+    return "\n".join(out) + "\n"
+
+
 def _battery_xml(idx: int, cfg: AGVConfig, indent: str) -> str:
     """Battery pack as its own (non-colliding) mass block, so its height is part of the cart's CG."""
     if cfg.battery_mass_kg <= 0.0:
@@ -74,7 +95,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
 
     lines = []
     if is_lead:
-        body_pos = f"0 0 {cfg.wheel_radius_m - cfg.wheel_z_offset_m:.3f}"
+        body_pos = f"0 0 {cfg.wheel_radius_m - cfg.wheel_z_offset_m + _rig_h(cfg):.3f}"
         lines.append(f'{ind}<body name="trailer_{idx}" pos="{body_pos}">')
         lines.append(f'{ind}\t<freejoint name="root_jnt"/>')
     else:
@@ -244,7 +265,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     damp = cfg.bar_yaw_damping
 
     if is_lead:
-        add(0, f'<body name="trailer_{idx}" pos="0 0 {cfg.wheel_radius_m - cfg.wheel_z_offset_m:.3f}">')
+        add(0, f'<body name="trailer_{idx}" pos="0 0 {cfg.wheel_radius_m - cfg.wheel_z_offset_m + _rig_h(cfg):.3f}">')
         add(1, '<freejoint name="root_jnt"/>')
         lv = 1
     else:
@@ -444,7 +465,7 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
 \t\t<geom name="rut_1" type="box" pos="2.2 0.30 0.025" size="0.35 0.25 0.025" euler="0 5 0" material="rut"/>
 \t\t<geom name="rut_2" type="box" pos="3.6 -0.30 0.030" size="0.40 0.25 0.030" euler="0 -6 0" material="rut"/>
 \t\t<geom name="rut_3" type="box" pos="5.0 0.28 0.028" size="0.35 0.25 0.028" euler="4 0 0" material="rut"/>
-{trailers_xml}
+{_plates_xml(cfg)}{trailers_xml}
 \t</worldbody>
 \t<tendon>
 {chr(10).join(tendons)}

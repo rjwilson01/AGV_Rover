@@ -32,6 +32,8 @@ def test_hitch_limits_report_the_selfcheck_number():
     want = math.degrees(2 * math.atan(1.9 * 0.15))
     assert abs(hitch_limits.report(c)["need_deg"] - want) < 1e-6
     assert hitch_limits.report(c)["ok"]
+    r = hitch_limits.report(c)
+    assert abs(r["min_radius_longest_m"] - 1.0 / (math.tan(math.radians(25)) / 1.9)) < 0.02     # 2*atan(1.9*k) = 50 deg
 
 
 def test_explicit_range_too_long_for_the_tube_warns():

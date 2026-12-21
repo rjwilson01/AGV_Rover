@@ -137,6 +137,7 @@ class ManualControls:
                 self.params += [
                     Param(f"plate{i}_roll", f"plate {i} roll (+ = left side up)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
                     Param(f"plate{i}_pitch", f"plate {i} pitch (+ = rises toward the front)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
+                    Param(f"plate{i}_height", f"plate {i} height at its pivot", "m", float(cfg.view_plate_height_m), float(cfg.view_plate_height_m), 0.0, 0.30, 0.01),
                 ]
         self.readout = ""        # filled by the sandbox each frame: commanded vs measured values
 

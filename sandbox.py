@@ -42,13 +42,14 @@ class Sandbox:
         self.base = "free"                                   # set by viewmodel: free, fixed (trailer 1 welded) or planar
         self.sim_time = 0.0
         self.rig = False                                     # test rig: plates under the chassis, tethers at their centres (see _rig_step)
-        self._rig_anchor, self._rig_t, self._plate_ang, self._tether = None, 0.0, [], []
+        self._rig_anchor, self._rig_t, self._plate_ang, self._tether, self._plate_h = None, 0.0, [], [], []
         if getattr(cfg, "view_plates", False):
             try:
                 for i in range(1, cfg.num_trailers + 1):
                     model.body(f"plate_{i}")
                 self.rig = True
                 self._plate_ang = [[0.0, 0.0] for _ in range(cfg.num_trailers)]
+                self._plate_h = [float(cfg.view_plate_height_m)] * cfg.num_trailers
             except Exception:
                 print("[view] view_plates is on but the model has no plates: reload the model (Reload XML)")
         self._grace_until = 0.0
@@ -118,6 +119,7 @@ class Sandbox:
         self._rig_anchor = None
         if self.rig:
             self._plate_ang = [[0.0, 0.0] for _ in range(self.cfg.num_trailers)]
+            self._plate_h = [float(self.cfg.view_plate_height_m)] * self.cfg.num_trailers
         self.reset_controller()
 
     def step(self) -> None:
@@ -329,7 +331,10 @@ class Sandbox:
                 ang[k] += float(np.clip(tgt - ang[k], -step, step))
             x0, y0, yaw0 = self._rig_anchor[i - 1]
             mid = int(model.body(f"plate_{i}").mocapid[0])
-            data.mocap_pos[mid] = [x0, y0, cfg.view_plate_height_m]
+            hz = self._plate_h[i - 1]                                             # height slews at 5 cm/s so the chassis is lifted, not thrown
+            hz += float(np.clip(float(ctl.get(f"plate{i}_height")) - hz, -0.05 * dt, 0.05 * dt))
+            self._plate_h[i - 1] = hz
+            data.mocap_pos[mid] = [x0, y0, hz]
             data.mocap_quat[mid] = self._quat(np.deg2rad(ang[0]), np.deg2rad(ang[1]), yaw0)
             b = data.body(f"trailer_{i}")
             bid = int(model.body(f"trailer_{i}").id)

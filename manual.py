@@ -53,6 +53,7 @@ FLAGS = (
     ("tube_geometry", True, "Wheel law uses tube/ball geometry", "wheel_use_tube_geometry"),
     ("cable_measured", True, "Cables sized for MEASURED tubes/bars", "cable_use_measured_tubes"),
     ("pose_corr", False, "A2 levels: L3 also corrects the measured-vs-desired pose error", "levels_pose_correction"),
+    ("level_wheels", False, "Level: wheels balance each chassis's pitch (EXPERIMENTAL)", None),
     ("ball_hold_ir", False, "Ball pitch/roll held by IR (off: manual)", "use_ir_camera_feedback"),
 )
 
@@ -139,6 +140,12 @@ class ManualControls:
                     Param(f"plate{i}_pitch", f"plate {i} pitch (+ = rises toward the front)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
                     Param(f"plate{i}_height", f"plate {i} height at its pivot", "m", float(cfg.view_plate_height_m), float(cfg.view_plate_height_m), 0.0, 0.30, 0.01),
                 ]
+        self.params += [
+            Param("level_kp", "level: wheel speed per rad of pitch error", "rad/s/rad", 12.0, 12.0, 0.0, 60.0, 1.0),
+            Param("level_kd", "level: wheel speed per rad/s of pitch rate", "rad/s/(rad/s)", 1.5, 1.5, 0.0, 10.0, 0.1),
+            Param("level_pitch", "level: pitch each chassis is held at (nose up +)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
+            Param("level_max", "level: largest wheel speed the law may add", "rad/s", 3.0, 3.0, 0.5, 10.0, 0.5),
+        ]
         self.readout = ""        # filled by the sandbox each frame: commanded vs measured values
 
     def copy_state_from(self, old: "ManualControls") -> None:

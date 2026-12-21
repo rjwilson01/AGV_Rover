@@ -41,6 +41,7 @@ class Sandbox:
         self.joints = {model.joint(i).name for i in range(model.njnt)}
         self.base = "free"                                   # set by viewmodel: free, fixed (trailer 1 welded) or planar
         self.sim_time = 0.0
+        self.level_adds = []
         self.rig = False                                     # test rig: plates under the chassis, tethers at their centres (see _rig_step)
         self._rig_anchor, self._rig_t, self._plate_ang, self._tether, self._plate_h = None, 0.0, [], [], []
         if getattr(cfg, "view_plates", False):
@@ -172,6 +173,11 @@ class Sandbox:
             v = ctl.get("wheel_speed") / cfg.wheel_radius_m
             for name in self._wheel_names():
                 data.actuator(name).ctrl = v
+        self.level_adds = self._level_wheels() if ctl.flags.get("level_wheels") else []
+        for i, add in enumerate(self.level_adds, start=1):                 # added on top of whatever the wheels were told
+            for s in ("l", "r"):
+                a = data.actuator(f"m_t{i}_{s}")
+                a.ctrl = float(a.ctrl.item() if hasattr(a.ctrl, "item") else a.ctrl) + add
 
         # --- hitches
         rad = np.deg2rad
@@ -269,6 +275,11 @@ class Sandbox:
                 extra[f"rig/plate{i}_roll_deg"], extra[f"rig/plate{i}_pitch_deg"] = round(ang[0], 3), round(ang[1], 3)
             for i, th in enumerate(self._tether, start=1):
                 extra[f"rig/tether{i}_fx_N"], extra[f"rig/tether{i}_fy_N"], extra[f"rig/tether{i}_tz_Nm"] = round(th[0], 2), round(th[1], 2), round(th[2], 2)
+        if ctl.flags.get("level_wheels"):
+            for i, add in enumerate(self.level_adds, start=1):
+                p, pr = self.chassis_pitch(i)
+                extra[f"level/trailer{i}_pitch_deg"], extra[f"level/trailer{i}_pitch_rate_dps"] = round(float(np.degrees(p)), 3), round(float(np.degrees(pr)), 3)
+                extra[f"level/trailer{i}_wheel_add_rads"] = round(add, 3)
         extra["view/lead_swapped"] = int(self.swapped)
         extra["view/steer_joystick"] = int(ctl.steer_mode == "joystick")
         extra["view/joy_x"], extra["view/joy_y"] = round(ctl.joy[0], 3), round(ctl.joy[1], 3)
@@ -429,6 +440,27 @@ class Sandbox:
     def tare(self) -> None:
         """Take the current cable sums as the resting values (do this with the hitch relaxed)."""
         self.baseline = list(self._cable_sum)
+
+    def chassis_pitch(self, i: int):
+        """(pitch, pitch rate) of chassis i from its own IMU: nose up is positive, radians and rad/s."""
+        model, data = self.model, self.data
+        b = model.body(f"trailer_{i}")
+        pitch = float(np.arcsin(np.clip(data.xmat[b.id].reshape(3, 3)[2, 0], -1.0, 1.0)))
+        vel = np.zeros(6)
+        mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, b.id, vel, 1)      # local axes: [rot; lin]
+        return pitch, float(-vel[1])                                                       # rotation about +y is nose DOWN
+
+    def _level_wheels(self) -> list:
+        """EXPERIMENTAL, Segway-style: each chassis is an inverted pendulum about its axle (centre of gravity above it), so its wheels
+        drive toward the side the chassis is tipping: nose up (CG behind the axle) -> reverse. The same wheel speed goes to both wheels
+        of a chassis; the bars and cables couple the chassis, so on two chassis the rear ones reverse while the front ones drive forward.
+        Returns the wheel speed (rad/s) to add per chassis."""
+        ctl, out = self.ctl, []
+        kp, kd, ref, lim = ctl.get("level_kp"), ctl.get("level_kd"), np.deg2rad(ctl.get("level_pitch")), ctl.get("level_max")
+        for i in range(1, self.cfg.num_trailers + 1):
+            p, pr = self.chassis_pitch(i)
+            out.append(float(np.clip(-(kp * (p - ref) + kd * pr), -lim, lim)))
+        return out
 
     def _wheel_names(self):
         return [f"m_t{i}_{s}" for i in range(1, self.cfg.num_trailers + 1) for s in ("l", "r")]

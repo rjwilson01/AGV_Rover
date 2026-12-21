@@ -80,7 +80,7 @@ def _train(seconds=30.0, dt=0.005, v=0.8, amp=0.25, understeer=1.0, trail="measu
             pos[i] += vi * dt * np.array([np.cos(mid), np.sin(mid)]); th[i] += wi * dt
         if step % 4 == 0:
             trail.append(pos[0].copy())
-        if step * dt > 8.0:
+        if step * dt > (n - 1) * gap0 / v + 1.0:                # judge once the last follower has reached where the lead started
             tr = np.array(trail)
             for i in range(1, n):
                 worst[i] = max(worst[i], float(np.min(np.linalg.norm(tr - pos[i], axis=1))))

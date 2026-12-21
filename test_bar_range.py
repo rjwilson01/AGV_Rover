@@ -19,10 +19,19 @@ def test_a4_uses_the_derived_range_and_has_no_packaging_warning():
     assert bg.bar_packaging_warnings(c) == []
 
 
-def test_explicit_ranges_still_work_and_a2_has_no_warning():
+def test_a2_uses_the_derived_range_and_a1_keeps_its_fixed_bars():
     c = config.load_config("A2")
-    assert c.bar_tube_outward_m is None and c.rear_bar_range_m == (1.0, 1.5)
+    assert c.bar_tube_outward_m == 0.60 and abs(c.rear_bar_range_m[0] - 1.0) < 1e-9 and abs(c.rear_bar_range_m[1] - 1.9) < 1e-9
     assert bg.bar_packaging_warnings(c) == []
+    assert config.load_config("A1").rear_bar_range_m == (0.8, 0.8)
+
+
+def test_hitch_limits_report_the_selfcheck_number():
+    import hitch_limits, math
+    c = config.load_config("A2")
+    want = math.degrees(2 * math.atan(1.9 * 0.15))
+    assert abs(hitch_limits.report(c)["need_deg"] - want) < 1e-6
+    assert hitch_limits.report(c)["ok"]
 
 
 def test_explicit_range_too_long_for_the_tube_warns():

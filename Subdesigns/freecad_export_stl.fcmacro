@@ -24,8 +24,9 @@ os.makedirs(OUT, exist_ok=True)
 doc = App.ActiveDocument
 if doc is None or not any("MjBody" in o.PropertiesList for o in doc.Objects):
     doc = next((d for d in App.listDocuments().values() if any("MjBody" in o.PropertiesList for o in d.Objects)), doc)
-if doc is None:
-    raise RuntimeError("open the train document first (freecad_build_train.fcmacro)")
+if doc is None:                       # FreeCADCmd from make: open the train document from the mirror
+    import train_spec
+    doc = App.openDocument(agv_paths.binary_path("train%d.FCStd" % train_spec.N_CHASSIS, SPEC_DIR))
 
 bodies = {}
 for o in doc.Objects:

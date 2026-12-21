@@ -31,7 +31,7 @@ MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
 # they upset git and OneDrive).  Only asked for when a goal needs it.
 # every goal that reaches parts/train/bom, directly or through another goal (files, all), needs it
-BIN_GOALS := parts train bom files all $(FC_GOALS)
+BIN_GOALS := parts train bom meshes files all $(FC_GOALS)
 ifneq ($(filter $(BIN_GOALS),$(MAKECMDGOALS)),)
 BINDIR := $(shell $(PYTHON) $(MJDIR)/agv_paths.py --dir)
 N_CHASSIS := $(shell $(PYTHON) $(MJDIR)/train_spec.py --n)
@@ -60,7 +60,7 @@ docs/design.html: design.xml make_design_html.py
 # compile and selfcheck only run when a .py file (or, for selfcheck, a config) is newer than their marker file.  make -B compile selfcheck forces them.
 PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
 .PHONY: files
-files: train parts bom cad
+files: train parts bom meshes cad
 
 compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
 
@@ -139,7 +139,8 @@ git:
 
 PART_SCRIPT := .\Subdesigns\freecad_build_part.fcmacro
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro
-.PHONY: train bom
+STL_SCRIPT := .\Subdesigns\freecad_export_stl.fcmacro
+.PHONY: train bom meshes
 
 TRAIN_SCRIPT := .\Subdesigns\freecad_build_train.fcmacro
 
@@ -185,6 +186,14 @@ $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/tr
 
 train: $(TRAIN_FC)  ## build or update the FreeCAD train document from the part files
 bom: $(BOM_FC) $(MJDIR)/BOM.csv  ## BOM and manufacture lists: from FreeCAD (OneDrive mirror) and from the spec (Subdesigns)
+
+# CAD meshes for the viewer: one STL per MuJoCo body, exported from the train document (set [viewer] meshes = true to draw them).
+# c1.stl is the marker; the macro writes all of them to <mirror>/meshes.
+MESH_C1 := $(BINDIR)/meshes/c1.stl
+$(MESH_C1): $(TRAIN_FC) $(MJDIR)/freecad_export_stl.fcmacro $(MJDIR)/train_spec.py
+	"$(FREECADCMD)" "$(STL_SCRIPT)"
+
+meshes: $(MESH_C1)  ## export the train's STL meshes for the viewer (<mirror>/meshes, one per body)
 
 .PHONY: patch
 patch:

@@ -18,6 +18,7 @@ import mujoco
 
 from bar_geometry import trailer_cable_len
 from BaseSnakeController import calc_cable_len, create_controller, quat_to_euler
+from bar_geometry import ball_ypr_from_trailer_relative
 from ir_camera import relative_euler
 from xml_builder import generate_mujoco_xml
 
@@ -49,6 +50,30 @@ class _Rig:
                 for k, (_, ys, zs) in enumerate(CORNERS):
                     d.actuator(self.caps[4 * (j - 1) + k]).ctrl = (
                         calc_cable_len(0.0, 0.0, 0.0, ys, zs, cfg) - cfg.cable_preload_offset_m)
+
+    def size_cables_measured(self, psi_total: float, ir_readings) -> None:
+        """What the real controller does (main.py, cable_use_measured_tubes): size every hitch's four cables for where the tubes and bars
+        ARE, with the ball told to take the rest of the commanded relative yaw psi_total; pitch and roll held at the IR value."""
+        cfg, d = self.cfg, self.data
+        if not cfg.bar_yaw_control:
+            return
+        r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
+        for j in range(1, self.n):
+            pr = float(d.joint(f"yaw_rear_{j}").qpos[0])
+            pf = float(d.joint(f"yaw_front_{j + 1}").qpos[0])
+            r_cab = r_max - float(d.joint(f"slide_rear_{j}").qpos[0]) if cfg.cable_use_measured_tubes else r_max
+            f_cab = f_max - float(d.joint(f"slide_front_{j + 1}").qpos[0]) if cfg.cable_use_measured_tubes else f_max
+            if not cfg.cable_use_measured_tubes:
+                pr, pf = 0.5 * psi_total, 0.5 * psi_total
+            ir = ir_readings[j - 1]
+            if cfg.use_ir_camera_feedback:
+                _, p_ball, r_ball = ball_ypr_from_trailer_relative(tuple(ir), pr, pf)
+            else:
+                p_ball = r_ball = 0.0
+            y_ball = psi_total - pr - pf
+            for k, (_, ys, zs) in enumerate(CORNERS):
+                d.actuator(self.caps[4 * (j - 1) + k]).ctrl = (
+                    trailer_cable_len(pr, pf, (y_ball, p_ball, r_ball), ys, zs, cfg, r_cab, f_cab) - cfg.cable_preload_offset_m)
 
     def wheels(self, left: float, right: float, followers=None) -> None:
         for i in range(1, self.n + 1):
@@ -139,7 +164,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
             peak_yaw = float(yaws[np.argmax(np.abs(yaws))])
             peak_lat = float(lats[np.argmax(np.abs(lats))])
             verdict(f"hinge: {'+' if sign > 0 else '-'}yaw command gives {'+' if sign > 0 else '-'} IR relative yaw",
-                    peak_yaw * sign > 3.0, f"peak IR yaw {peak_yaw:+.1f} deg after a {sign * 46:+.0f} deg total command")
+                    peak_yaw * sign > 3.0, f"peak IR yaw {peak_yaw:+.1f} deg after a {np.degrees(sign * 0.4):+.0f} deg total command (both tubes 0.2 rad)")
             verdict(f"hinge: {'+' if sign > 0 else '-'}yaw swings the follower to the {'RIGHT (-y)' if sign > 0 else 'LEFT (+y)'}",
                     peak_lat * sign < -0.02, f"peak follower lateral offset in the lead frame {peak_lat:+.3f} m")
             rows += rig.rows
@@ -159,6 +184,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
         def drive(t, ctrl=ctrl, rig=rig, bars=bars, kappa=kappa):
             q = rig.quats()
             ctrl.last_ir_readings = [tuple(float(v) for v in relative_euler(q[j], q[j + 1])) for j in range(rig.n - 1)]
+            rig.size_cables_measured(psi_total, ctrl.last_ir_readings)          # cables follow the measured tubes and bars, as in a real run
             wv = ctrl._ir_wheel_vels(1.0 * _ramp(t), kappa, bars)
             for i in range(rig.n):
                 rig.data.actuator(f"m_t{i + 1}_l").ctrl = wv[2 * i]

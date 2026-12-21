@@ -33,6 +33,8 @@ These files were the `mujoco_freecad` folder and now sit directly in `Subdesigns
 - **P25** (inner_drop_plate): Inner drop plate, hung on the +x face of the central 4080; carries the inner pillow block.
 - **P26** (hub): Wheel hub, keyed to the axle.
 - **P27** (chain): Chain 08B-1, drawn as two straight runs in the chain plane (not articulated, not animated).
+- **P28** (cable_post_up): Upper cable post: 40 square, stands on the top of the long rail at a chassis corner, 30 mm in from the side edge; the cable anchor is its tip, 250 mm above the frame top. Four per chassis.
+- **P29** (cable_post_low): Lower cable post (descender): 40 square, hangs from the underside of the long rail at a chassis corner; the cable anchor is its tip, level with the axle. Keep its tip well above the ground on slopes. Four per chassis.
 
 ## Sub-assemblies
 
@@ -40,7 +42,7 @@ These files were the `mujoco_freecad` folder and now sit directly in `Subdesigns
 - **SA1F** (drawbar_front): SA1F = P2, P3. Front drawbar half: cup and rod, bolted to the chassis.
 - **SA2** (axle_assembly): SA2 = P5, P6, P26, P8, P7. Rim, tyre, hub, axle and axle sprocket; one rotating rigid body. Included twice per chassis (the left is the right turned 180 degrees about Z).
 - **SA3** (axle_support): SA3 = P23, P24, 2 x P9, P25, P10. One side's axle bearings on their drop plates: outer flange bearing on a drop plate on the outside of the rail, inner pillow block on a drop plate hung from the central 4080. Fixed to the chassis; included twice (the left is the right turned).
-- **SA4** (chassis_assembly): SA4 = 2 x P4, 2 x P11, P12, 2 x SA3, SA1R, SA1F. The rigid chassis body: 4080 frame (edge rails 80 vertical, central cross member 80 horizontal above the axles) carrying two axle supports and the two drawbar halves.
+- **SA4** (chassis_assembly): SA4 = 2 x P4, 2 x P11, P12, 4 x P28, 4 x P29, 2 x SA3, SA1R, SA1F. The rigid chassis body: 4080 frame (edge rails 80 vertical, central cross member 80 horizontal above the axles) carrying two axle supports and the two drawbar halves.
 - **SA5** (motor_mount): SA5 = P13, P14, P15, P16, P18, P17, P19, P20, P21, P22, P27. Motor plate on T-nuts with jack screw tensioning, motor, gearbox, shaft, drive sprocket, outboard bearing and chain. Fixed to the chassis; included twice (the left is the right turned). The shaft, sprocket and chain are not animated.
 - **SA6** (powered_chassis): SA6 = SA4, 2 x SA5, 2 x SA2. Top assembly of one powered chassis: SA4 chassis, two SA2 axle assemblies and two SA5 motor mounts. Not rigid (the axles spin); the train links the rigid units directly so each can move.
 

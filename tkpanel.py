@@ -37,6 +37,16 @@ class ControlWindow:
         self._pending = set()          # window names asked for from the viewer's key callback (another thread): shown in update()
         self._after_id = None
         self._last_refresh = 0.0
+        from remote_bridge import TabletRemoteBridge
+        try:
+            self.remote = TabletRemoteBridge(port=9999)
+        except OSError:
+            self.remote = None
+        self._remote_left_active = False
+        self._remote_right_target = "plate1"   # "plate1", "plate2", or "hitch1"
+
+
+
         self.root = tk.Tk()
         self.root.title("AGV manual sandbox")
         self.root.protocol("WM_DELETE_WINDOW", self._close)       # closing only hides; F1..F4 in the viewer (or the boxes) bring it back
@@ -144,6 +154,83 @@ class ControlWindow:
         tk.Button(row3, text="Stop (centre)", command=self._pad_centre).pack(side="right")
         self.joy_lbl = tk.Label(st, text="", anchor="w", font=("Courier", 9))
         self.joy_lbl.pack(fill="x")
+
+    def _poll_remote(self) -> None:
+        if self.remote is None:
+            return
+        self.remote.poll()
+        if not self.remote.connected:
+            return
+
+        # 1. Sync checkboxes (toggles) from tablet -> ctl / Tk
+        t = self.remote.toggles
+        if "latch" in t and bool(self.ctl.joy_latch) != t["latch"]:
+            self.latch_var.set(t["latch"])
+            self._set_latch()
+        if "paused" in t and bool(self.ctl.paused) != t["paused"]:
+            self.ctl.paused = t["paused"]
+        if "record" in t and hasattr(self, "record_var") and bool(self.record_var.get()) != t["record"]:
+            self.record_var.set(t["record"])
+            self._toggle_record()
+        for flag_name in ("wheel_law", "bar_len_law", "bar_yaw_law", "ball_hold_ir"):
+            if flag_name in t and bool(self.ctl.flags.get(flag_name)) != t[flag_name]:
+                self.flag_vars[flag_name].set(t[flag_name])
+                self._set_flag(flag_name)
+        if "right_target" in self.remote.toggles:
+            pass
+
+        # 2. One-shot buttons from tablet
+        while self.remote.pending_actions:
+            act = self.remote.pending_actions.pop(0)
+            if act == "swap_lead":
+                self._swap_lead()
+            elif act == "stop":
+                self._pad_centre()
+            elif act == "reload_xml":
+                self.request_reload()
+            elif act == "level_all" and self.plateswin is not None:
+                self.plateswin._level_all()
+            elif act == "target_plate1":
+                self._remote_right_target = "plate1"
+            elif act == "target_plate2":
+                self._remote_right_target = "plate2"
+            elif act == "target_hitch1":
+                self._remote_right_target = "hitch1"
+
+        # 3. Left stick -> Steering & Drive joystick
+        lx, ly = self.remote.left
+        if abs(lx) > 1e-3 or abs(ly) > 1e-3:
+            if self.ctl.steer_mode != "joystick":
+                self.ctl.set_steer_mode("joystick")
+                self.steer_var.set("joystick")
+            self.ctl.set_joystick(lx, ly)
+            self._remote_left_active = True
+        elif self._remote_left_active:
+            self.ctl.release_joystick()
+            self._remote_left_active = False
+
+        # 4. Right stick -> Plate 1 / Plate 2 / Hitch 1 pitch & roll set-points
+        rx, ry = self.remote.right
+        if abs(rx) > 1e-3 or abs(ry) > 1e-3:
+            tgt = self._remote_right_target
+            if tgt in ("plate1", "plate2") and any(p.key == f"{tgt}_roll" for p in self.ctl.params):
+                self._set_param(f"{tgt}_roll", -rx * 20.0)
+                self._set_param(f"{tgt}_pitch", ry * 20.0)
+            elif tgt == "hitch1":
+                self._set_param("h1_roll", -rx * 30.0)
+                self._set_param("h1_pitch", ry * 30.0)
+        # 5. Plate height sliders -> plate1_height, plate2_height (0.000 .. 0.300 m)
+        if self.remote.heights:
+            for idx, h_val in enumerate(self.remote.heights, start=1):
+                key = f"plate{idx}_height"
+                if any(p.key == key for p in self.ctl.params):
+                    self._set_param(key, h_val)
+
+    def _set_param(self, key: str, val: float) -> None:
+        for p in self.ctl.params:
+            if p.key == key:
+                p.value = float(min(max(val, p.lo), p.hi))
+                break
 
     # -- steering ---------------------------------------------------------------------------------------------------
     def _set_steer(self) -> None:
@@ -444,6 +531,7 @@ class ControlWindow:
         if not self.alive:
             return False
         try:
+            self._poll_remote()
             self._handle_pending()
             self.refresh()
             self.root.update()

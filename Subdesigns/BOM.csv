@@ -26,6 +26,8 @@ P24,Flange housing (outer axle bearing),6,buy,"UCF205 flange unit, bought with P
 P25,Inner drop plate,6,make,,Al plate 10 mm,cut plate; drill pillow block and rail bolts,modelled,Hung on the +x face of the central 4080.,,,
 P26,"Wheel hub, keyed 25 mm",6,buy,TBD,,cross-drill 6 mm through hub collar and shaft,modelled,Outer end of the axle.,6,each,
 P27,Chain 08B-1,6,buy+machine,TBD,,"cut to links, fit joiner link",modelled,"Pitch 12.7. Closed at the wheel sprocket with the wheel and guard off; no idlers. Length about 92 pitches (check at the final layout), even count, set by the plate position.",6,each,
+P28,Upper cable post (4040),12,buy+machine,4040 aluminium T-slot (supplier TBD),Al 4040 profile,cut to length; bolt to the top of the long rail; cable anchor at the tip,modelled,30 mm in from the side edge; tip 250 mm above the frame top. Four per chassis (mass per metre assumed).,12,each,
+P29,Lower cable post / descender (4040),12,buy+machine,4040 aluminium T-slot (supplier TBD),Al 4040 profile,cut to length; bolt under the long rail; cable anchor at the tip,modelled,"Tip level with the axle, 150 mm above the ground. Four per chassis (mass per metre assumed).",12,each,
 X2,M6 high-tensile bolt + nyloc nut (wheel retaining pin),6,buy,TBD,,,not modelled,Length TBD.,6,each,
 X3,25 mm split shaft collar (sprocket retaining),6,buy,TBD,,,not modelled,Or a second cross-drilled M6 pin.,6,each,
 X17,"Battery pack, one per wheel (on the powertrain plate)",6,buy,TBD,,,not modelled,Not modelled yet. Right is the left turned 180 degrees.,6,each,

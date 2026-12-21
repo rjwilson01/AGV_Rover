@@ -39,6 +39,7 @@ class FakeData:
         self.mocap_pos = np.zeros((8, 3))
         self.mocap_quat = np.tile(np.array([1.0, 0.0, 0.0, 0.0]), (8, 1))
         self.xfrc_applied = np.zeros((40, 6))
+        self.xmat = np.tile(np.eye(3).ravel(), (40, 1))              # per-body orientation, as in MuJoCo
 
     def body(self, name):
         i = int(name.split("_")[1]) if name.startswith("trailer_") else 1
@@ -214,6 +215,20 @@ def test_cad_meshes_replace_the_simple_shapes_in_the_view_only(tmp_path=None):
     assert [g.get("name") for g in r.iter("geom") if g.get("group") == "3" and g.get("name")] == ["t1_chassis", "t2_chassis"]
     off = ET.fromstring(generate_mujoco_xml(D.replace(cfg, view_meshes=False)))
     assert not list(off.iter("mesh")) and not [g for g in off.iter("geom") if g.get("group") == "3"]
+
+
+def test_level_wheels_drive_toward_the_tipping_side():
+    import numpy as np
+    sb, _ = _sandbox()
+    sb.ctl.flags["level_wheels"] = True
+    # a chassis pitched nose UP by 5 degrees (xmat[2,0] = sin(pitch)): the centre of gravity is behind the axle, so the wheels reverse
+    R = np.eye(3)
+    R[2, 0] = np.sin(np.deg2rad(5.0)); R[0, 0] = np.cos(np.deg2rad(5.0))
+    sb.data.xmat[:] = R.ravel()
+    adds = sb._level_wheels()
+    assert adds and all(a < 0 for a in adds), adds
+    sb.data.xmat[:] = np.eye(3).ravel()
+    assert all(abs(a) < 1e-9 for a in sb._level_wheels())
 
 
 def test_rig_off_by_default_has_no_plates_and_no_rig_params():

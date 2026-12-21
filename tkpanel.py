@@ -178,6 +178,7 @@ class ControlWindow:
 
     def _refresh_steering(self) -> None:
         ctl = self.ctl
+        ctl.sync_stick()
         if self.steer_var.get() != ctl.steer_mode:
             self.steer_var.set(ctl.steer_mode)
         if bool(self.latch_var.get()) != ctl.joy_latch:

@@ -179,6 +179,18 @@ def test_rig_plates_follow_their_setpoints_and_the_tether_acts_at_the_chassis_ce
     assert abs(f[4] - (-10.0)) < 1e-6, f                                                  # F at the chassis centre, CoM 0.02 m below it: torque = arm x F
 
 
+def test_stick_and_setpoints_show_the_same_command():
+    from dataclasses import replace
+    from config import load_config
+    from manual import ManualControls
+    m = ManualControls(replace(load_config("A2"), num_trailers=2))
+    m.set_steer_mode("joystick"); m.set_joystick(0.5, 0.8)
+    v, k = m.lead_command()
+    assert abs(m.get("lead_speed") - v) < 1e-9 and abs(m.get("lead_kappa") - k) < 1e-9 and v > 0 > k
+    m.set_steer_mode("setpoints"); m.joy = [0.0, 0.0]; m.lead_command()
+    assert abs(m.joy[0] - 0.5) < 1e-6 and abs(m.joy[1] - 0.8) < 1e-6
+
+
 def test_rig_off_by_default_has_no_plates_and_no_rig_params():
     sb, cfg = _sandbox()
     assert not sb.rig and not any(p.key.startswith("plate") for p in sb.ctl.params)

@@ -172,8 +172,7 @@ class ManualControls:
         if mode not in STEER_MODES:
             raise ValueError(f"steering mode must be one of {STEER_MODES}, got {mode!r}")
         if mode != self.steer_mode:
-            self.steer_mode = mode
-            self.centre_joystick()                       # never switch into a stick that is already deflected
+            self.steer_mode = mode                       # the stick and the set-points always show the same command (sync_stick), so nothing jumps
 
     def set_joystick(self, x: float, y: float) -> None:
         self.joy = [float(np.clip(x, -1.0, 1.0)), float(np.clip(y, -1.0, 1.0))]
@@ -186,6 +185,26 @@ class ManualControls:
         if not self.joy_latch:
             self.centre_joystick()
 
+    def _unshape(self, v: float, full: float) -> float:
+        """Inverse of the stick's dead-zone shaping: the stick deflection that gives the command v (full = full-scale)."""
+        u = max(-1.0, min(1.0, v / full)) if full else 0.0
+        return 0.0 if u == 0.0 else float(np.sign(u)) * (abs(u) * (1.0 - JOY_DEADZONE) + JOY_DEADZONE)
+
+    def sync_stick(self) -> None:
+        """Keep the stick and the lead speed / curvature set-points showing the same thing, whichever one you are moving.
+
+        Joystick mode: the stick writes the set-points. Set-points mode: the stick follows the set-points (the knob moves
+        when you change a row, to the nearest deflection the stick range allows)."""
+        names = {p.key: p for p in self.params}
+        if "lead_speed" not in names:
+            return
+        if self.steer_mode == "joystick":
+            v, k = self.joystick_command()
+            names["lead_speed"].value, names["lead_kappa"].value = v, k
+        else:
+            self.joy = [float(np.clip(-self._unshape(self.get("lead_kappa"), self.get("joy_kappa_max")), -1, 1)),
+                        float(np.clip(self._unshape(self.get("lead_speed"), self.get("joy_speed_max")), -1, 1))]
+
     def joystick_command(self) -> tuple[float, float]:
         """(speed m/s, curvature 1/m) for the lead from the stick, in the LEAD's own frame: up = its forward, stick left = its left turn."""
         def shape(u: float) -> float:
@@ -196,6 +215,7 @@ class ManualControls:
 
     def lead_command(self) -> tuple[float, float]:
         """What the lead is told: the stick in joystick mode, otherwise the two set-points."""
+        self.sync_stick()
         if self.steer_mode == "joystick":
             return self.joystick_command()
         return self.get("lead_speed"), self.get("lead_kappa")

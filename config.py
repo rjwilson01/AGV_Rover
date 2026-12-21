@@ -110,6 +110,7 @@ class AGVConfig:
     rear_bar_yaw_range_deg: tuple[float, float] = (-25.0, 25.0)
     front_bar_yaw_range_deg: tuple[float, float] = (-25.0, 25.0)
     bar_pivot_inset_m: float = 0.05             # tube pivot sits this far inside the chassis end
+    bar_tube_outward_m: float | None = None     # tube length outward of the pivot (TOx); set = the bar ranges come from the tube geometry
     coupling_pin_spacing_m: float = 0.0         # coupling part: pitch pin to yaw pin (0 = single ball joint, as before)
     coupling_yaw_pin_range_deg: float = 85.0    # yaw pin travel either side of straight
     coupling_swivel_range_deg: float = 45.0     # roll swivel travel either side of straight
@@ -415,6 +416,18 @@ def load_config(
     return config_from_raw(raw, infos)
 
 
+def derived_bar_range_m(chassis_half_len_m: float, pivot_inset_m: float, tube_outward_m: float, min_cover_m: float) -> tuple[float, float]:
+    """Drawbar range from the tube geometry, as bar length measured from the chassis centre to the yaw pin (the convention of
+    [drawbar] rear_bar_range_m). With Cx the chassis half length, s the pivot set back from the chassis end, TOx the tube length outward
+    of the pivot and p = Cx - s the pivot's distance from the centre, the tube runs inward from the pivot to the centre line, so reaching
+    out from the pivot the rod gives:
+        minimum reach = TOx                                   (rod fully in, its end at the tube's outer end)
+        maximum reach = 2*TOx + Cx - s - min_cover           (the rod keeps min_cover inside the tube)
+    and the bar length is p + reach."""
+    p = chassis_half_len_m - pivot_inset_m
+    return (p + tube_outward_m, p + 2.0 * tube_outward_m + p - min_cover_m)
+
+
 def normalise_chassis(raw) -> str:
     """'A', 'B', 'fixed', 'a4' ... -> 'A1', 'A2', 'A4' (anything else is upper-cased and left for the caller to reject)."""
     key = str(raw)
@@ -451,8 +464,14 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
     imu = raw.get("imu", {})
     bars = raw.get("bars", {})
 
-    r_min, r_max = d["rear_bar_range_m"]
-    f_min, f_max = d["front_bar_range_m"]
+    if bars.get("tube_outward_m") is not None:
+        # tube geometry decides the range: it replaces [drawbar] rear_bar_range_m / front_bar_range_m
+        r_min, r_max = f_min, f_max = derived_bar_range_m(
+            float(g["chassis_half_len_m"]), float(bars.get("pivot_inset_m", 0.05)),
+            float(bars["tube_outward_m"]), float(bars.get("min_engagement_m", 0.10)))
+    else:
+        r_min, r_max = d["rear_bar_range_m"]
+        f_min, f_max = d["front_bar_range_m"]
     yaw_min, yaw_max = d["yaw_angle_range_deg"]
 
     active_name = str(c["active_path"])
@@ -537,6 +556,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         view_show_config_window=bool(v.get("show_config_window", True)),
         view_show_param_window=bool(v.get("show_param_window", True)),
         bar_min_engagement_m=float(bars.get("min_engagement_m", 0.10)),
+        bar_tube_outward_m=(float(bars["tube_outward_m"]) if bars.get("tube_outward_m") is not None else None),
         follow_ideal_path=bool(raw["controller"].get("follow_ideal_path", True)),
         ref_smooth_m=float(raw["controller"].get("ref_smooth_m", 1.0)),
         ref_progress_gain=float(raw["controller"].get("ref_progress_gain", 1.5)),

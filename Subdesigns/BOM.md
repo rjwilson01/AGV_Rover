@@ -33,6 +33,8 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | P25 | Inner drop plate | 6 | make | TBD | modelled |
 | P26 | Wheel hub, keyed 25 mm | 6 | buy | TBD | modelled |
 | P27 | Chain 08B-1 | 6 | buy+machine | TBD | modelled |
+| P28 | Upper cable post (4040) | 12 | buy+machine | 4040 aluminium T-slot (supplier TBD) | modelled |
+| P29 | Lower cable post / descender (4040) | 12 | buy+machine | 4040 aluminium T-slot (supplier TBD) | modelled |
 | X2 | M6 high-tensile bolt + nyloc nut (wheel retaining pin) | 6 | buy | TBD | not modelled |
 | X3 | 25 mm split shaft collar (sprocket retaining) | 6 | buy | TBD | not modelled |
 | X17 | Battery pack, one per wheel (on the powertrain plate) | 6 | buy | TBD | not modelled |
@@ -68,6 +70,8 @@ Source: buy, make, or buy+machine (bought stock that needs work). Quantities of 
 | P23 | Outer drop plate | 6 | cut plate; bore for the axle; drill flange and rail bolts |
 | P25 | Inner drop plate | 6 | cut plate; drill pillow block and rail bolts |
 | P27 | Chain 08B-1 | 6 | cut to links, fit joiner link |
+| P28 | Upper cable post (4040) | 12 | cut to length; bolt to the top of the long rail; cable anchor at the tip |
+| P29 | Lower cable post / descender (4040) | 12 | cut to length; bolt under the long rail; cable anchor at the tip |
 
 ## Purchase list (what is ordered)
 
@@ -93,6 +97,8 @@ Stock items are ordered as stock, not as the cut parts, so the order quantity ca
 | P24 | each | 6 | 6 | UCF205 flange unit, bought with P9 |  |
 | P26 | each | 6 | 6 | TBD |  |
 | P27 | each | 6 | 6 | TBD |  |
+| P28 | each | 12 | 12 | 4040 aluminium T-slot (supplier TBD) |  |
+| P29 | each | 12 | 12 | 4040 aluminium T-slot (supplier TBD) |  |
 | X2 | each | 6 | 6 | TBD |  |
 | X3 | each | 6 | 6 | TBD |  |
 | X17 | each | 6 | 6 | TBD |  |
@@ -115,13 +121,13 @@ Masses come from the BOM rules (steel density for solid steel shapes, other item
 
 | Body | Mass kg | CoM in the body frame (mm) | CoM in the build frame (mm) |
 |---|---|---|---|
-| c1 | 48.81 | 1, 0, 31 | 1, 0, 321 |
+| c1 | 51.22 | 1, 0, 32 | 1, 0, 322 |
 | c1lw | 7.89 | 0, 52, 0 | 0, -376, 150 |
 | c1rw | 7.89 | 0, -52, 0 | 0, 376, 150 |
-| c2 | 48.81 | 1, 0, 31 | 1083, 0, 321 |
+| c2 | 51.22 | 1, 0, 32 | 1083, 0, 322 |
 | c2lw | 7.89 | 0, 52, 0 | 1082, -376, 150 |
 | c2rw | 7.89 | 0, -52, 0 | 1082, 376, 150 |
-| c3 | 48.81 | 1, 0, 31 | 2166, 0, 321 |
+| c3 | 51.22 | 1, 0, 32 | 2166, 0, 322 |
 | c3lw | 7.89 | 0, 52, 0 | 2165, -376, 150 |
 | c3rw | 7.89 | 0, -52, 0 | 2165, 376, 150 |
-| **total** | 193.79 | | |
+| **total** | 201.02 | | |

@@ -1,0 +1,49 @@
+# FreeCAD macro: export one STL per MuJoCo body from the train document (built by freecad_build_train.fcmacro), so MuJoCo draws the
+# CAD itself instead of a second, hand-copied description of it.
+#   - one file per body named like the spec: c1.stl (chassis: frame, axle supports, motor mounts, drawbar halves, cable posts),
+#     c1lw.stl / c1rw.stl (wheel assemblies: rim, tyre, hub, axle, sprocket);  c2, c2lw, ... for the other chassis
+#   - each mesh is in that body's own frame (MjBodyPlacement0 undone), in MILLIMETRES: the model scales it by 0.001
+#   - written to <FreeCAD binaries folder>/meshes (agv_paths.mirror_dir), or to the folder in environment AGV_MESH_DIR
+# In MuJoCo set  [viewer] meshes = true  (and mesh_dir = "..." if the folder is elsewhere), then Reload XML.  The simple chassis box and
+# wheel cylinders stay as the collision shapes (hidden); the meshes are visual only.
+# Facet quality: LIN_DEFLECTION mm and ANG_DEFLECTION deg below.   UNTESTED in FreeCAD (not available where this was written).
+import math, os, sys
+import FreeCAD as App
+import Part, Mesh, MeshPart
+
+SPEC_DIR = os.path.dirname(os.path.abspath(globals().get("__file__", ""))) if globals().get("__file__") else \
+    r"C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\Subdesigns"
+if os.path.isdir(SPEC_DIR):
+    sys.path.insert(0, SPEC_DIR)
+import agv_paths
+
+LIN_DEFLECTION, ANG_DEFLECTION = 0.5, 15.0
+OUT = os.environ.get("AGV_MESH_DIR") or os.path.join(agv_paths.mirror_dir(SPEC_DIR), "meshes")
+os.makedirs(OUT, exist_ok=True)
+
+doc = App.ActiveDocument
+if doc is None or not any("MjBody" in o.PropertiesList for o in doc.Objects):
+    doc = next((d for d in App.listDocuments().values() if any("MjBody" in o.PropertiesList for o in d.Objects)), doc)
+if doc is None:
+    raise RuntimeError("open the train document first (freecad_build_train.fcmacro)")
+
+bodies = {}
+for o in doc.Objects:
+    if "MjBody" in o.PropertiesList and "MjBodyPlacement0" in o.PropertiesList:
+        bodies.setdefault(o.MjBody, []).append(o)
+
+for name, objs in sorted(bodies.items()):
+    inv = App.Placement(objs[0].MjBodyPlacement0).inverse().toMatrix()
+    mesh = Mesh.Mesh()
+    for o in objs:
+        if "MjBuildPlacement" in o.PropertiesList:                 # the build pose, even if the file was saved mid-animation
+            o.Placement = App.Placement(o.MjBuildPlacement)
+        shape = Part.getShape(o).copy()
+        shape.transformShape(inv)                                  # into the body's frame
+        for solid in (shape.Solids or [shape]):
+            mesh.addMesh(MeshPart.meshFromShape(Shape=solid, LinearDeflection=LIN_DEFLECTION,
+                                                AngularDeflection=math.radians(ANG_DEFLECTION), Relative=False))
+    path = os.path.join(OUT, name + ".stl")
+    mesh.write(path)
+    App.Console.PrintMessage("%s: %d facets -> %s\n" % (name, mesh.CountFacets, path))
+App.Console.PrintMessage("STL export done: %d bodies in %s\n" % (len(bodies), OUT))

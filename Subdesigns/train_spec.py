@@ -35,6 +35,10 @@ CH_H = RAIL_H
 FRAME_Z0 = 250.0                       # underside of the frame (puts the axle 140 mm below the chassis centre)
 FRAME_Z1 = FRAME_Z0 + RAIL_H           # top of the rails and of the cross member (flush)
 CH_Z = FRAME_Z0 + RAIL_H / 2.0         # chassis body origin: centre of the frame
+CABLE_POST = 40.0                      # P27/P28 cable post section (square)
+CABLE_EDGE_GAP = 30.0                  # the cable anchor is this far in from the chassis side edge   (config cable_edge_gap_m)
+CABLE_UP_ABOVE_TOP = 250.0             # upper post: anchor this far above the top of the frame        (config cable_up_above_top_m)
+CABLE_LOW_REL_AXLE = 0.0               # lower post: anchor this far above the axle height (0 = level)  (config cable_low_rel_axle_m)
 # ---- drawbar (SA1R, SA1F) ----
 BALL_D = 30.0
 CUP_T = 2.5                            # "slightly more than 2 mm"
@@ -205,6 +209,19 @@ def sa4(prefix, body):
         r["holes"] = [((cx + RAIL_W / 2, 0, 0), (-1, 0, 0), HOLE_D, HOLE_DEPTH), ((cx - RAIL_W / 2, 0, 0), (1, 0, 0), HOLE_D, HOLE_DEPTH)]
         parts.append(r)
     parts.append(_part(prefix, "p12", body, "box", center=(0, 0, zl(FRAME_Z1 - CROSS_H / 2)), size=(CROSS_W, CH_W - 2 * RAIL_W, CROSS_H)))
+    # cable posts at the four corners (config: cable_edge_gap_m, cable_up_above_top_m, cable_low_rel_axle_m). The cable anchor is the
+    # tip of the post, CABLE_EDGE_GAP in from the side edge, on the end face of the frame.
+    ay, ax = CH_W / 2 - CABLE_EDGE_GAP, CH_L / 2 - CABLE_POST / 2
+    up_top = RAIL_H / 2 + CABLE_UP_ABOVE_TOP                    # anchor height above the chassis centre
+    low_bot = -(FRAME_Z0 + RAIL_H / 2 - AXLE_Z) + CABLE_LOW_REL_AXLE   # anchor height below it (axle is 140 below the centre)
+    k = 0
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            k += 1
+            parts.append(_part(prefix, f"p28_{k}", body, "box", center=(sx * ax, sy * ay, (RAIL_H / 2 + up_top) / 2),
+                               size=(CABLE_POST, CABLE_POST, up_top - RAIL_H / 2)))
+            parts.append(_part(prefix, f"p29_{k}", body, "box", center=(sx * ax, sy * ay, (-RAIL_H / 2 + low_bot) / 2),
+                               size=(CABLE_POST, CABLE_POST, RAIL_H / 2 - low_bot)))
     return parts
 
 
@@ -399,6 +416,8 @@ PARTS = [  # id, short name, description
     ("P25", "inner_drop_plate", "Inner drop plate, hung on the +x face of the central 4080; carries the inner pillow block."),
     ("P26", "hub", "Wheel hub, keyed to the axle."),
     ("P27", "chain", "Chain 08B-1, drawn as two straight runs in the chain plane (not articulated, not animated)."),
+    ("P28", "cable_post_up", "Upper cable post: 40 square, stands on the top of the long rail at a chassis corner, 30 mm in from the side edge; the cable anchor is its tip, 250 mm above the frame top. Four per chassis."),
+    ("P29", "cable_post_low", "Lower cable post (descender): 40 square, hangs from the underside of the long rail at a chassis corner; the cable anchor is its tip, level with the axle. Keep its tip well above the ground on slopes. Four per chassis."),
 ]
 ASSEMBLIES = [  # id, short name, description.  Parts are in OWN / SUBS.  Every one except SA6 is a RIGID unit.
     ("SA1R", "drawbar_rear", "Rear drawbar half: rod and ball, bolted to the chassis. With SA1F it makes the SA1 drawbar; the ball joint in the middle is the articulation between chassis."),

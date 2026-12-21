@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+import math
 import tomllib
 
 
@@ -251,6 +252,13 @@ class AGVConfig:
     test_duration_s: float | None = None
 
     # --- Derived Properties ---
+    def descender_clearance_m(self, dip_deg: float) -> float:
+        """Height of the lower cable anchor above the ground when the ground ahead of (or behind) the axle rises by dip_deg relative to
+        the plane the chassis sits in (a dip or the foot of a slope; chassis parallel to the ground under its axle). Negative = a dig-in."""
+        h = self.wheel_radius_m + self.cable_z(-1.0) - self.wheel_z_offset_m          # axle height + (anchor z - axle z)
+        d = math.radians(dip_deg)
+        return float(h * math.cos(d) - self.chassis_half_len_m * math.sin(d))
+
     def cable_z(self, z_sign: float) -> float:
         """Cable anchor height in the chassis frame: upper bracket for z_sign > 0, lower descender end for z_sign < 0."""
         return self.cable_anchor_z_m if z_sign > 0 else -self.cable_anchor_z_low_m

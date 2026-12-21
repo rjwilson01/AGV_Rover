@@ -191,6 +191,14 @@ def test_stick_and_setpoints_show_the_same_command():
     assert abs(m.joy[0] - 0.5) < 1e-6 and abs(m.joy[1] - 0.8) < 1e-6
 
 
+def test_descender_clearance_shrinks_with_a_dip_in_the_ground():
+    from config import load_config
+    c = load_config("A2")
+    assert abs(c.descender_clearance_m(0.0) - 0.15) < 1e-9          # level with the axle: one wheel radius above the ground
+    assert c.descender_clearance_m(10.0) < c.descender_clearance_m(5.0) < 0.15
+    assert c.descender_clearance_m(20.0) < 0.0                       # about 18 degrees of dip and the tip digs in
+
+
 def test_rig_off_by_default_has_no_plates_and_no_rig_params():
     sb, cfg = _sandbox()
     assert not sb.rig and not any(p.key.startswith("plate") for p in sb.ctl.params)

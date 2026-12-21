@@ -259,6 +259,13 @@ class AGVConfig:
         d = math.radians(dip_deg)
         return float(h * math.cos(d) - self.chassis_half_len_m * math.sin(d))
 
+    def descender_clearance_level_m(self, slope_deg: float) -> float:
+        """Tip height above the ground at the uphill chassis end when the chassis is held LEVEL (absolute pitch 0) on a steady slope.
+        Exact: the wheel rests on the slope, the tip is level_h = axle height + (anchor z - axle z) above the axle plane."""
+        t = math.radians(slope_deg)
+        up = self.cable_z(-1.0) - self.wheel_z_offset_m
+        return float(self.wheel_radius_m / math.cos(t) + up - self.chassis_half_len_m * math.tan(t))
+
     def cable_z(self, z_sign: float) -> float:
         """Cable anchor height in the chassis frame: upper bracket for z_sign > 0, lower descender end for z_sign < 0."""
         return self.cable_anchor_z_m if z_sign > 0 else -self.cable_anchor_z_low_m

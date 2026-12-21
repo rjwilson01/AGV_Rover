@@ -60,10 +60,10 @@ class ControlWindow:
         wf.pack(fill="x", padx=6, pady=2)
         self.sub = {}
         self.sub_vars = {}
-        self.forces = self.configwin = self.paramwin = self.levelswin = None
+        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = None
         has_levels = bool(sandbox is not None and hasattr(sandbox.controller, "measured_world") and getattr(sandbox.cfg, "control_levels", False))
-        self._want = dict(zip(("forces", "config", "params", "levels"), tuple(show) + (has_levels,)))
-        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)")):
+        self._want = dict(zip(("forces", "config", "params", "levels", "plates"), tuple(show) + (has_levels, True)))
+        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates")):
             var = tk.BooleanVar(value=bool(self._want[key]))
             self.sub_vars[key] = var
             tk.Checkbutton(wf, text=label, variable=var, command=lambda k=key: self._toggle_sub(k)).pack(side="left")
@@ -234,7 +234,8 @@ class ControlWindow:
             self.paramwin = ParamWindow(self.root, self.session, tk, self._changed, self.request_reload)
         if sandbox is not None and hasattr(sandbox.controller, "measured_world"):
             self.levelswin = LevelsWindow(self.root, sandbox, ctl, tk)
-        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin}
+        self.plateswin = PlatesWindow(self.root, ctl, self.session, tk, self._changed, self.request_reload, sandbox)
+        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin}
         for key, w in self.sub.items():
             if w is not None:
                 w.set_visible(bool(self._want[key]))
@@ -349,6 +350,8 @@ class ControlWindow:
             self.forces.rebind(sandbox)
         if self.levelswin is not None:
             self.levelswin.rebind(sandbox, ctl)
+        if self.plateswin is not None:
+            self.plateswin.rebind(ctl, sandbox)
         for w in (self.configwin, self.paramwin):
             if w is not None:
                 w.refresh(force=True)
@@ -433,6 +436,8 @@ class ControlWindow:
             self.forces.refresh()
         if self.levelswin is not None and self.levelswin.visible:
             self.levelswin.refresh()
+        if self.plateswin is not None and self.plateswin.visible:
+            self.plateswin.refresh()
 
     def update(self) -> bool:
         """Call every frame. False once the window has been closed."""
@@ -695,6 +700,132 @@ class _SubWindow:
     def set_visible(self, on: bool) -> None:
         self.visible = bool(on)
         (self.win.deiconify if on else self.win.withdraw)()
+
+
+class PlatesWindow(_SubWindow):
+    """Test-rig control: one panel per chassis plate. The pad is the plate's stick (right = right side up, up = nose up, the plate
+    follows at 'plate speed'; it stays where you leave it, 'Level' brings it back), the slider is the plate height, and the figures
+    are the set-point and the plate's actual angle. The rig itself ([viewer] plates) needs a model reload: the tick box sets it."""
+    PAD, KNOB, LIM = 170, 8, 20.0
+
+    def __init__(self, parent, ctl, session, tk, on_change, on_reload, sandbox):
+        self._init_window(parent, tk, "AGV test rig: plates (pitch, roll, height)", "720x420")
+        self.ctl, self.session, self.on_change, self.on_reload, self.sb = ctl, session, on_change, on_reload, sandbox
+        self._build()
+
+    def rebind(self, ctl, sandbox) -> None:
+        self.ctl, self.sb = ctl, sandbox
+        self._build()
+
+    def _has(self) -> bool:
+        return any(p.key == "plate1_roll" for p in self.ctl.params)
+
+    def _build(self) -> None:
+        tk = self.tk
+        for w in self.win.winfo_children():
+            w.destroy()
+        top = tk.Frame(self.win)
+        top.pack(fill="x", padx=6, pady=4)
+        try:
+            on = bool(self.session.cfg().view_plates) if self.session is not None else self._has()
+        except Exception:
+            on = self._has()
+        self.rig_var = tk.BooleanVar(value=on)
+        tk.Checkbutton(top, text="Rig on (plates under the chassis; reloads the model)", variable=self.rig_var, command=self._toggle_rig).pack(side="left")
+        self.cols = []
+        if not self._has():
+            tk.Label(self.win, text="The rig is off in this model: tick the box above (it reloads the model with the plates).", fg="#b35900").pack(pady=20)
+            return
+        self.rate_lbl = tk.Label(top, text="")
+        self.rate_lbl.pack(side="left", padx=10)
+        for txt, d in (("plate speed -", -1), ("+", +1)):
+            tk.Button(top, text=txt, command=lambda d=d: self._bump("plate_rate", d)).pack(side="left")
+        tk.Button(top, text="Level all", command=self._level_all).pack(side="right")
+        body = tk.Frame(self.win)
+        body.pack(fill="both", expand=True, padx=6)
+        n = self.ctl.cfg.num_trailers
+        for i in range(1, n + 1):
+            f = tk.LabelFrame(body, text=f"plate {i}" + (" (front)" if i == 1 else " (caboose)" if i == n else ""))
+            f.pack(side="left", fill="both", expand=True, padx=3)
+            pad = tk.Canvas(f, width=self.PAD, height=self.PAD, bg="#f4f4f0", highlightthickness=1, highlightbackground="#888")
+            pad.grid(row=0, column=0, padx=4, pady=4)
+            c = self.PAD / 2
+            pad.create_line(c, 0, c, self.PAD, fill="#bbb")
+            pad.create_line(0, c, self.PAD, c, fill="#bbb")
+            pad.create_text(c, 8, text="nose up", fill="#888", font=("Helvetica", 8))
+            pad.create_text(c, self.PAD - 8, text="nose down", fill="#888", font=("Helvetica", 8))
+            pad.create_text(28, c - 8, text="left up", fill="#888", font=("Helvetica", 8))
+            pad.create_text(self.PAD - 30, c - 8, text="right up", fill="#888", font=("Helvetica", 8))
+            ghost = pad.create_oval(0, 0, 0, 0, outline="#2a7", width=2)          # where the plate actually is
+            knob = pad.create_oval(0, 0, 0, 0, fill="#c0392b", outline="#7b241c")
+            for ev in ("<Button-1>", "<B1-Motion>"):
+                pad.bind(ev, lambda e, i=i: self._pad(i, e))
+            h = tk.Scale(f, from_=0.30, to=0.0, resolution=0.005, length=self.PAD, label="height m", orient="vertical",
+                         command=lambda v, i=i: self._set_h(i, v))
+            h.grid(row=0, column=1, padx=4)
+            h.set(self.ctl.get(f"plate{i}_height"))
+            lbl = tk.Label(f, text="", font=("Courier", 9), justify="left")
+            lbl.grid(row=1, column=0, columnspan=2, sticky="w")
+            tk.Button(f, text="Level", command=lambda i=i: self._level(i)).grid(row=2, column=0, sticky="w", padx=4, pady=2)
+            self.cols.append((pad, knob, ghost, h, lbl))
+        self.refresh()
+
+    def _toggle_rig(self) -> None:
+        if self.session is None:
+            return
+        self.session.set_value(("viewer", "plates"), bool(self.rig_var.get()))
+        self.on_change()
+        self.on_reload()
+
+    def _set(self, key: str, v: float) -> None:
+        p = next(p for p in self.ctl.params if p.key == key)
+        p.value = float(min(max(v, p.lo), p.hi))
+
+    def _bump(self, key: str, d: int) -> None:
+        p = next(p for p in self.ctl.params if p.key == key)
+        self._set(key, p.value + d * p.step)
+
+    def _pad(self, i: int, e) -> None:
+        c = self.PAD / 2
+        span = c - self.KNOB
+        x, y = max(-1.0, min(1.0, (e.x - c) / span)), max(-1.0, min(1.0, (c - e.y) / span))
+        self._set(f"plate{i}_roll", -x * self.LIM)        # roll + = left side up, so the pad's right edge is negative roll
+        self._set(f"plate{i}_pitch", y * self.LIM)
+        self.refresh()
+
+    def _set_h(self, i: int, v) -> None:
+        self._set(f"plate{i}_height", float(v))
+
+    def _level(self, i: int) -> None:
+        self._set(f"plate{i}_roll", 0.0)
+        self._set(f"plate{i}_pitch", 0.0)
+        self.refresh()
+
+    def _level_all(self) -> None:
+        for i in range(1, len(self.cols) + 1):
+            self._level(i)
+
+    def _dot(self, pad, item, roll: float, pitch: float) -> None:
+        c, span = self.PAD / 2, self.PAD / 2 - self.KNOB
+        x, y = c - roll / self.LIM * span, c - pitch / self.LIM * span
+        r = self.KNOB
+        pad.coords(item, x - r, y - r, x + r, y + r)
+
+    def refresh(self, force: bool = False) -> None:
+        if not self.cols:
+            return
+        self.rate_lbl.config(text=f"plate speed {self.ctl.get('plate_rate'):g} deg/s")
+        ang = getattr(self.sb, "_plate_ang", None) or []
+        hs = getattr(self.sb, "_plate_h", None) or []
+        for i, (pad, knob, ghost, h, lbl) in enumerate(self.cols, start=1):
+            r, p, z = self.ctl.get(f"plate{i}_roll"), self.ctl.get(f"plate{i}_pitch"), self.ctl.get(f"plate{i}_height")
+            self._dot(pad, knob, r, p)
+            a = ang[i - 1] if i <= len(ang) else (0.0, 0.0)
+            self._dot(pad, ghost, a[0], a[1])
+            if abs(float(h.get()) - z) > 1e-6:                 # moved by something else (Reset all, a key): keep the slider in step
+                h.set(z)
+            az = hs[i - 1] if i <= len(hs) else z
+            lbl.config(text=f"set  roll {r:+5.1f}  pitch {p:+5.1f}  h {z:.3f}\nnow  roll {a[0]:+5.1f}  pitch {a[1]:+5.1f}  h {az:.3f}")
 
 
 class ConfigWindow(_SubWindow):

@@ -14,13 +14,8 @@ wheel_mass_kg = 8.0
 lead_dry_mass_kg = 110.0
 trailer_dry_mass_kg = 100.0
 cable_edge_gap_m = 0.03            # cable anchor is this far in from the chassis side edge (anchor y = half width - gap)
-# cable_edge_gap_m     = 0.085
-
 cable_up_above_top_m = 0.25        # upper bracket: chassis top + 250 mm
-# cable_up_above_top_m = 0.045
-
 cable_low_rel_axle_m = 0.0         # lower descender end, relative to the axle height (0 = level with the axle; negative = lower). Keep well above the ground: a descender touching it digs in
-# cable_low_rel_axle_m = -0.025
 cable_preload_offset_m = 0.002
 ball_joint_limit_deg = 45.0
 ball_joint_damping = 12.0

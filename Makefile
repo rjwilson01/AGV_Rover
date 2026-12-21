@@ -113,20 +113,6 @@ clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
 # $env:TRACE = "trace_calls.py"
 # make view
 # Remove-Item Env:TRACE   # turn it back off
-gitpull:
-	git pull
-	git push origin main:refs/heads/main
-	git push github main:refs/heads/main
-	git status
-
-git:
-	git add .
-	git diff --cached --quiet || git commit
-	git pull
-	git push origin main:refs/heads/main
-	git push github main:refs/heads/main
-	git status
-
 
 PART_SCRIPT := .\Subdesigns\freecad_build_part.fcmacro
 BOM_SCRIPT := .\Subdesigns\freecad_export_bom.fcmacro

@@ -219,7 +219,8 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
         fmt = lambda v: "none" if v is None else f"{v:.1f} deg"
         verdict("geometry: hitch yaw before collision covers the chain turn (kappa 0.15, longest bars)", r["ok"],
                 f"needs {r['need_deg']:.1f} deg total tube yaw; first collision longest bars {fmt(r['collision_longest_deg'])} "
-                f"({r['why_longest']}), shortest bars {fmt(r['collision_shortest_deg'])} ({r['why_shortest']}); tube range allows {r['tube_deg']:.1f} deg")
+                f"({r['why_longest']}), shortest bars {fmt(r['collision_shortest_deg'])} ({r['why_shortest']}); tube range allows {r['tube_deg']:.1f} deg; "
+                f"tightest circle {r['min_radius_longest_m']:.2f} m longest bars, {r['min_radius_shortest_m']:.2f} m shortest")
 
     verdicts.append(f"RESULT | {'ALL CHECKS PASSED' if ok_all else 'SOME CHECKS FAILED'} | build_tag see header")
     print(verdicts[-1])

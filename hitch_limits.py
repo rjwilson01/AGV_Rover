@@ -52,16 +52,34 @@ def tube_limit_rad(cfg) -> float:
     return 2.0 * math.radians(min(abs(v) for v in (*cfg.rear_bar_yaw_range_deg, *cfg.front_bar_yaw_range_deg)))
 
 
+def min_radius_m(cfg, bar_rear_m: float, bar_front_m: float, total_yaw_rad: float | None = None) -> float:
+    """Tightest circle (radius of the lead axle) the tube stops allow for these bars, from the self-check's own relation
+    total yaw = atan(rear * kappa) + atan(front * kappa): solve for kappa at the available total yaw (default: the tube stops, or the first
+    collision if that comes sooner)."""
+    yaw = tube_limit_rad(cfg) if total_yaw_rad is None else total_yaw_rad
+    lo, hi = 0.0, 50.0
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if math.atan(bar_rear_m * mid) + math.atan(bar_front_m * mid) < yaw:
+            lo = mid
+        else:
+            hi = mid
+    return 1.0 / hi
+
+
 def report(cfg) -> dict:
     need, tube = yaw_needed_rad(cfg), tube_limit_rad(cfg)
     r_lo, r_hi = cfg.rear_bar_range_m
     f_lo, f_hi = cfg.front_bar_range_m
     c_long, why_long = collision_limit_rad(cfg, r_hi, f_hi)
     c_short, why_short = collision_limit_rad(cfg, r_lo, f_lo)
+    avail = lambda c: tube_limit_rad(cfg) if c is None else min(tube_limit_rad(cfg), c)
+    rad_long = min_radius_m(cfg, r_hi, f_hi, avail(c_long))
+    rad_short = min_radius_m(cfg, r_lo, f_lo, avail(c_short))
     deg = lambda v: None if v is None else math.degrees(v)
     return {"need_deg": deg(need), "tube_deg": deg(tube), "collision_longest_deg": deg(c_long), "why_longest": why_long,
             "collision_shortest_deg": deg(c_short), "why_shortest": why_short, "rear_range": cfg.rear_bar_range_m,
-            "front_range": cfg.front_bar_range_m, "ok": (c_long is None or c_long > need) and tube > need}
+            "front_range": cfg.front_bar_range_m, "min_radius_longest_m": rad_long, "min_radius_shortest_m": rad_short, "ok": (c_long is None or c_long > need) and tube > need}
 
 
 def main(names) -> None:
@@ -74,6 +92,8 @@ def main(names) -> None:
         print(f"    self-check turn (kappa {SELFCHECK_KAPPA}, longest bars) needs {r['need_deg']:.1f} deg total tube yaw")
         print(f"    longest bars : first collision at {f(r['collision_longest_deg'])} ({r['why_longest']})")
         print(f"    shortest bars: first collision at {f(r['collision_shortest_deg'])} ({r['why_shortest']})")
+        print(f"    tightest circle the hitch allows: {r['min_radius_longest_m']:.2f} m with the longest bars, {r['min_radius_shortest_m']:.2f} m with the shortest "
+              f"(lead steering limit: max_curvature {cfg.max_curvature} = {1.0 / cfg.max_curvature:.2f} m)")
         print(f"    tube yaw range allows {r['tube_deg']:.1f} deg total   ->  {'OK' if r['ok'] else 'NOT ENOUGH'}")
 
 

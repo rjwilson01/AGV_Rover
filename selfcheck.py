@@ -211,6 +211,16 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
     verdict("consistency: controller hinge command for a left turn is NEGATIVE (follower yaw is negative in a left turn)", cmd < 0,
             f"yaw_gain {cfg.yaw_gain:+.2f} x joint_yaw_sign {cfg.joint_yaw_sign:+.0f} -> command {np.degrees(cmd):+.1f} deg for kappa +0.15")
 
+    # 5. geometry (no simulation): the hitch must be able to yaw as far as the chain turn above commands, before the chassis or bars collide.
+    #    Same number as check 3: kappa 0.15 with the longest bars. See hitch_limits.py.
+    if cfg.bar_yaw_control:
+        import hitch_limits
+        r = hitch_limits.report(cfg)
+        fmt = lambda v: "none" if v is None else f"{v:.1f} deg"
+        verdict("geometry: hitch yaw before collision covers the chain turn (kappa 0.15, longest bars)", r["ok"],
+                f"needs {r['need_deg']:.1f} deg total tube yaw; first collision longest bars {fmt(r['collision_longest_deg'])} "
+                f"({r['why_longest']}), shortest bars {fmt(r['collision_shortest_deg'])} ({r['why_shortest']}); tube range allows {r['tube_deg']:.1f} deg")
+
     verdicts.append(f"RESULT | {'ALL CHECKS PASSED' if ok_all else 'SOME CHECKS FAILED'} | build_tag see header")
     print(verdicts[-1])
 

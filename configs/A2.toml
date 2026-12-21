@@ -1,8 +1,7 @@
 [drawbar]
 controller_class = "A2Controller"
 chassis = "A2"
-rear_bar_range_m = [1.00, 1.50]
-front_bar_range_m = [1.00, 1.50]
+# rear_bar_range_m / front_bar_range_m are not used: [bars] tube_outward_m derives them (config.derived_bar_range_m).
 # Limit on the commanded trailer-to-trailer yaw per hitch (rear bar yaw + front bar yaw + ball yaw).
 # The per-bar tube limits are in [bars] below; ball_joint_limit_deg is the physical stop on the ball.
 yaw_angle_range_deg = [-40.0, 50.0]
@@ -41,6 +40,7 @@ yaw_control = true
 rear_yaw_range_deg = [-25.0, 25.0]    # commanded yaw range of each rear tube (rear bar of trailer n)
 front_yaw_range_deg = [-25.0, 25.0]   # commanded yaw range of each front tube (front bar of trailer n+1)
 pivot_inset_m = 0.05                  # tube pivot sits this far inside the chassis end
+tube_outward_m = 0.60                 # TOx: tube length outward of the pivot. Bar reach from the pivot: TOx .. 2*TOx + Cx - pivot_inset - min_engagement (bars 1.00 .. 1.90 m from the chassis centre; was a fixed 1.00 .. 1.50)
 pin_spacing_m = 0.158                 # coupling part: pitch pin to yaw pin (Balljoint part.fcmacro). 0 = the old single ball joint. Bar lengths are measured to the YAW pin
 coupling_yaw_range_deg = 85.0         # yaw pin travel either side of straight
 coupling_swivel_range_deg = 45.0      # roll swivel travel either side of straight

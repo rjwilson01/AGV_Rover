@@ -1,5 +1,5 @@
 from bar_geometry import bar_packaging_warnings, pivot_x_m, validate_bar_config, warn_once
-from config import AGVConfig
+from config import AGVConfig, CHASSIS_WITH_BARS
 
 SITE_CORNERS = (
     ("tl",  1,  1),
@@ -84,7 +84,7 @@ def _build_trailer_body(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     ind = "\t" * depth
     is_lead = (idx == 1)
     is_last = (idx == cfg.num_trailers)
-    is_var = (cfg.chassis_type == "B")
+    is_var = (cfg.chassis_type in CHASSIS_WITH_BARS)
 
     cx = cfg.chassis_half_len_m
     r_min, r_max = cfg.rear_bar_range_m
@@ -425,17 +425,17 @@ def generate_mujoco_xml(cfg: AGVConfig) -> str:
 
 
 def _generate_mujoco_xml(cfg: AGVConfig) -> str:
-    is_var = (cfg.chassis_type == "B")
+    is_var = (cfg.chassis_type in CHASSIS_WITH_BARS)
     bars = cfg.bar_yaw_control
     if bars and not is_var:
-        raise ValueError("[bars] yaw_control = true requires [drawbar] chassis = \"B\"")
+        raise ValueError("[bars] yaw_control = true requires [drawbar] chassis = \"A2\" or \"A4\"")
     if bars:
         validate_bar_config(cfg)
         for w in bar_packaging_warnings(cfg):
             warn_once("bars", w)
     trailers_xml = _build_trailer_body_bars(1, cfg) if bars else _build_trailer_body(1, cfg)
     tendons, wheel_acts, capstan_acts, slide_acts = [], [], [], []
-    no_cables = (cfg.chassis_type == "A" and cfg.hitch_joint == "yaw_roll")      # A1: no cables, the bar and hinges hold the train
+    no_cables = (cfg.chassis_type == "A1" and cfg.hitch_joint == "yaw_roll")      # A1: no cables, the bar and hinges hold the train
     r_min, r_max = cfg.rear_bar_range_m
     f_min, f_max = cfg.front_bar_range_m
 

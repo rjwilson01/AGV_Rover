@@ -43,30 +43,30 @@ from = "paths"                       # the names of the tables under [paths]
 options = ["RK4", "Euler", "implicit", "implicitfast"]
 
 [choice."drawbar.controller_class"]
-options = ["A1Controller", "A2Controller"]
+options = ["A1Controller", "A2Controller", "A4Controller"]
 
 [choice."drawbar.chassis"]
-options = ["A", "B"]
+options = ["A1", "A2", "A4"]
 
 # ---- parameters that must move together ------------------------------------------------------------------------------
 # Picking a value in any member sets the others from the matching row. The algorithm (controller class) and the chassis type are
-# one choice: A2 commands telescoping bars and yaw tubes that chassis A does not have (and the reverse). A3 / chassis C is not built yet.
+# one choice: A2 and A4 command telescoping bars and yaw tubes that chassis A1 does not have (and the reverse). A3 (brace bar) is not built yet.
 [[link]]
 name = "Algorithm and chassis"
 members = ["drawbar.controller_class", "drawbar.chassis"]
-rows = [["A1Controller", "A"], ["A2Controller", "B"]]
+rows = [["A1Controller", "A1"], ["A2Controller", "A2"], ["A4Controller", "A4"]]
 
 # ---- one-way rules ------------------------------------------------------------------------------------------------------
 # When every `when` holds, the `then` values are set too (so a combination the code rejects cannot be built from this window).
 [[require]]
-why = "chassis A (fixed drawbars) has no yaw tubes"
-when = { "drawbar.chassis" = "A" }
+why = "chassis A1 (fixed drawbars) has no yaw tubes"
+when = { "drawbar.chassis" = "A1" }
 then = { "bars.yaw_control" = false }
 
 [[require]]
-why = "yaw tubes only exist on chassis B (algorithm A2)"
-when = { "bars.yaw_control" = true }
-then = { "drawbar.chassis" = "B", "drawbar.controller_class" = "A2Controller" }
+why = "yaw tubes only exist on chassis A2 and A4 (algorithms A2 and A4)"
+when = { "bars.yaw_control" = true, "drawbar.chassis" = "A1" }
+then = { "drawbar.chassis" = "A2", "drawbar.controller_class" = "A2Controller" }
 
 [[require]]
 why = "the estimate needs a GNSS receiver"

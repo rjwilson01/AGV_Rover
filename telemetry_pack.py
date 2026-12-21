@@ -31,7 +31,7 @@ def joint_eulers(cfg, data, trailer_quats) -> list[tuple[float, float, float]]:
     if cfg.bar_yaw_control:
         # With yaw tubes the ball joint is only part of the hitch: use the true trailer-to-trailer R/P/Y.
         return [tuple(relative_euler(trailer_quats[j], trailer_quats[j + 1])) for j in range(cfg.num_joints)]
-    if cfg.hitch_joint == "yaw_roll" and cfg.chassis_type == "A":
+    if cfg.hitch_joint == "yaw_roll" and cfg.chassis_type == "A1":
         return [(float(data.joint(f"yaw_hitch_{j}").qpos.item()), 0.0, float(data.joint(f"roll_hitch_{j}").qpos.item()))
                 for j in range(1, cfg.num_trailers)]
     return [quat_to_euler(data.joint(f"ball_joint_{j}").qpos) for j in range(1, cfg.num_trailers)]

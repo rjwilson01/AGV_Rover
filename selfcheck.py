@@ -67,6 +67,23 @@ class _Rig:
         q = self.quats()
         return float(relative_euler(q[j], q[j + 1])[0])
 
+    def _extra(self, p1, p2) -> dict:
+        """Hitch 1 internals for diagnosing a shortfall: tube yaw angles and torques, bar slide positions, centre distance, cable forces."""
+        d, out = self.data, {"centre_dist_m": round(float(np.linalg.norm(p2 - p1)), 4)}
+        for key, kind, owner in (("rear", "rear", 1), ("front", "front", 2)):
+            try:
+                out[f"tube_{key}_deg"] = round(float(np.degrees(d.joint(f"yaw_{kind}_{owner}").qpos[0])), 3)
+                out[f"tube_{key}_torque_nm"] = round(float(d.actuator(f"act_yaw_{kind}_{owner}").force[0]), 2)
+                out[f"slide_{key}_m"] = round(float(d.joint(f"slide_{kind}_{owner}").qpos[0]), 4)
+            except Exception:
+                pass
+        for c, _, _ in CORNERS:
+            try:
+                out[f"cable_{c}_N"] = round(float(d.actuator(f"cap_t1_t2_{c}").force[0]), 1)
+            except Exception:
+                pass
+        return out
+
     def step(self, phase: str, secs: float, hook=None, log_every=25) -> None:
         n = int(secs / self.model.opt.timestep)
         for k in range(n):
@@ -80,6 +97,7 @@ class _Rig:
                 h = self.lead_hdg()
                 dx, dy = p2[0] - p1[0], p2[1] - p1[1]
                 self.rows.append({
+                    **self._extra(p1, p2),
                     "phase": phase, "t": round(self.t, 3),
                     "lead_hdg_deg": round(float(np.degrees(h)), 3),
                     "gyro_z_dps": round(float(np.degrees(self.data.sensor("t1_gyro").data[2])), 3) if self.cfg.imu_enabled else "",
@@ -170,12 +188,14 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
     verdicts.append(f"RESULT | {'ALL CHECKS PASSED' if ok_all else 'SOME CHECKS FAILED'} | build_tag see header")
     print(verdicts[-1])
 
-    fields = ["phase", "t", "lead_hdg_deg", "gyro_z_dps", "ir_yaw_deg", "t2_lateral_in_lead_frame_m", "lead_x_m", "lead_y_m", "lead_speed_mps"]
+    fields = ["phase", "t", "lead_hdg_deg", "gyro_z_dps", "ir_yaw_deg", "t2_lateral_in_lead_frame_m", "lead_x_m", "lead_y_m", "lead_speed_mps",
+              "centre_dist_m", "tube_rear_deg", "tube_rear_torque_nm", "tube_front_deg", "tube_front_torque_nm", "slide_rear_m", "slide_front_m",
+              "cable_tl_N", "cable_tr_N", "cable_bl_N", "cable_br_N"]
     with open(out_path, "w", newline="") as f:
         f.write("# selfcheck: sign conventions measured in MuJoCo\n")
         for v in verdicts:
             f.write(f"# {v}\n")
-        w = csv.DictWriter(f, fieldnames=fields)
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
         w.writeheader()
         w.writerows(rows)
     print(f"Saved {out_path}")

@@ -199,6 +199,23 @@ def test_descender_clearance_shrinks_with_a_dip_in_the_ground():
     assert c.descender_clearance_m(20.0) < 0.0                       # about 18 degrees of dip and the tip digs in
 
 
+def test_cad_meshes_replace_the_simple_shapes_in_the_view_only(tmp_path=None):
+    import dataclasses as D, os, struct, tempfile, xml.etree.ElementTree as ET
+    from config import load_config
+    from xml_builder import generate_mujoco_xml
+    d = tempfile.mkdtemp()
+    for n in ("c1", "c1lw", "c1rw"):
+        open(os.path.join(d, n + ".stl"), "wb").write(b"\0" * 80 + struct.pack("<I", 0))
+    cfg = D.replace(load_config("A2"), num_trailers=2, view_meshes=True, view_mesh_dir=d)
+    r = ET.fromstring(generate_mujoco_xml(cfg))
+    meshes = [g for g in r.iter("geom") if g.get("type") == "mesh"]
+    assert len(meshes) == 6 and all(g.get("contype") == "0" and g.get("mass") == "0" for g in meshes)
+    assert all(m.get("scale") == "0.001 0.001 0.001" for m in r.iter("mesh"))
+    assert [g.get("name") for g in r.iter("geom") if g.get("group") == "3" and g.get("name")] == ["t1_chassis", "t2_chassis"]
+    off = ET.fromstring(generate_mujoco_xml(D.replace(cfg, view_meshes=False)))
+    assert not list(off.iter("mesh")) and not [g for g in off.iter("geom") if g.get("group") == "3"]
+
+
 def test_rig_off_by_default_has_no_plates_and_no_rig_params():
     sb, cfg = _sandbox()
     assert not sb.rig and not any(p.key.startswith("plate") for p in sb.ctl.params)

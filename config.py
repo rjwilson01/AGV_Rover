@@ -153,6 +153,8 @@ class AGVConfig:
     view_plates: bool = False                  # --view test rig: a tiltable plate under every chassis (mocap), each chassis tethered at its centre (horizontal + yaw only)
     view_plate_height_m: float = 0.12          # rig: plate surface height at its pivot (room for the tilt below the wheels)
     view_plate_rate_dps: float = 5.0           # rig: how fast a plate follows its set-point (deg/s)
+    view_meshes: bool = False                  # --view: draw the CAD meshes (STL from FreeCAD, freecad_export_stl.fcmacro) instead of the simple chassis box and wheel cylinders
+    view_mesh_dir: str = ""                     # folder of the STL files (blank = the 'meshes' folder beside the FreeCAD binaries, agv_paths)
     view_plate_friction: float = 0.02          # rig: sliding friction of the plates (their priority beats the wheels' mu)
     view_tether_k: float = 5000.0              # rig: horizontal tether stiffness at the chassis centre (N/m)
     view_tether_c: float = 600.0               # rig: horizontal tether damping (N*s/m)
@@ -501,6 +503,8 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         nav_pos_gain=float(raw.get("nav", {}).get("pos_gain", 0.5)),
         view_pause_on_compression=bool(v.get("pause_on_compression", False)),
         view_plates=bool(v.get("plates", False)),
+        view_meshes=bool(v.get("meshes", False)),
+        view_mesh_dir=str(v.get("mesh_dir", "")),
         view_plate_height_m=float(v.get("plate_height_m", 0.12)),
         view_plate_rate_dps=float(v.get("plate_rate_dps", 5.0)),
         view_plate_friction=float(v.get("plate_friction", 0.02)),

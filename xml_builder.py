@@ -365,7 +365,66 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     return "\n".join(out)
 
 
+def _mesh_dir(cfg: AGVConfig):
+    import os
+    import sys
+    if cfg.view_mesh_dir:
+        return cfg.view_mesh_dir
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Subdesigns")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import agv_paths
+    return os.path.join(agv_paths.mirror_dir(here), "meshes")
+
+
+def _with_cad_meshes(xml: str, cfg: AGVConfig) -> str:
+    """Draw the FreeCAD STL meshes (one per body, in the body's frame, millimetres) on the chassis and wheel bodies.
+
+    The simple chassis box and wheel cylinders stay as the collision shapes but move to group 3 (hidden in the viewer); the meshes are
+    visual only (no contact, no mass). spec body names: c<i> chassis, c<i>lw / c<i>rw wheels (the spec's lw is at -y, the model's t<i>_r).
+    A body without a file keeps its simple shape. Chassis i uses c<i>.stl, or c1.stl when that is the only one."""
+    import os
+    import re
+    d = _mesh_dir(cfg)
+    if not os.path.isdir(d):
+        print(f"[meshes] view_meshes is on but {d} does not exist: run Subdesigns/freecad_export_stl.fcmacro in FreeCAD")
+        return xml
+    assets, done = [], []
+
+    def pick(*names):
+        return next((os.path.join(d, n + ".stl") for n in names if os.path.isfile(os.path.join(d, n + ".stl"))), None)
+
+    def visual(name, path):
+        assets.append(f'\t\t<mesh name="{name}" file="{path.replace(chr(92), "/")}" scale="0.001 0.001 0.001"/>')
+        done.append(name)
+        return f'<geom type="mesh" mesh="{name}" contype="0" conaffinity="0" mass="0" group="2" rgba="0.72 0.74 0.78 1"/>'
+
+    for i in range(1, cfg.num_trailers + 1):
+        ch = pick(f"c{i}", "c1")
+        if ch:
+            tag = f'<body name="trailer_{i}"'
+            m = re.search(re.escape(tag) + r"[^>]*>", xml)
+            if m:
+                xml = xml[:m.end()] + "\n" + visual(f"cad_c{i}", ch) + xml[m.end():]
+                xml = xml.replace(f'<geom name="t{i}_chassis" type="box"', f'<geom name="t{i}_chassis" group="3" type="box"', 1)
+        for side, spec_side in (("l", "rw"), ("r", "lw")):          # model l is +y = the spec's right wheel
+            wp = pick(f"c{i}{spec_side}", f"c1{spec_side}")
+            if wp:
+                m = re.search(rf'<body name="t{i}_{side}"[^>]*>(\s*<joint[^>]*/>)?', xml)
+                if m:
+                    xml = xml[:m.end()] + "\n" + visual(f"cad_c{i}{side}w", wp) + xml[m.end():]
+    if assets:
+        xml = xml.replace("\t</asset>", "\n".join(assets) + "\n\t</asset>", 1)
+        xml = re.sub(r'(<geom type="cylinder" size="[^"]*" euler="90 0 0")', r'\1 group="3"', xml)
+    return xml
+
+
 def generate_mujoco_xml(cfg: AGVConfig) -> str:
+    xml = _generate_mujoco_xml(cfg)
+    return _with_cad_meshes(xml, cfg) if cfg.view_meshes else xml
+
+
+def _generate_mujoco_xml(cfg: AGVConfig) -> str:
     is_var = (cfg.chassis_type == "B")
     bars = cfg.bar_yaw_control
     if bars and not is_var:

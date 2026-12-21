@@ -1,4 +1,5 @@
-.DEFAULT_GOAL := menu
+HOME_DIR := $(or $(USERPROFILE),$(HOME))
+-include $(HOME_DIR)/bin/include/git.mk
 
 # Per-machine settings (FreeCAD path, menu script, PYTHON ...) live in one file outside the repo, managed by chezmoi:
 #   <home>/bin/include/AGV_rover.mk      (home = %USERPROFILE% on Windows, $HOME elsewhere)
@@ -7,17 +8,7 @@ HOME_DIR := $(or $(USERPROFILE),$(HOME))
 -include $(HOME_DIR)/bin/include/AGV_rover.mk
 
 FREECADCMD  ?= C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
-MENU_SCRIPT ?= $(HOME_DIR)/bin/make-menu.ps1
 
-.PHONY: menu
-menu:  ## pick a goal from a menu (make-menu script if present, otherwise print the goals)
-ifneq ($(wildcard $(MENU_SCRIPT)),)
-	pwsh -NoProfile -File "$(MENU_SCRIPT)"
-else ifneq ($(shell which make-menu 2>/dev/null),)
-	make-menu
-else
-	@python3 make_help.py Makefile || python make_help.py Makefile
-endif
 PYTHON     ?= uv run python
 CONTROLLER ?= A2 #? A1, A2
 TRACE      ?=                           #? , trace_calls.py

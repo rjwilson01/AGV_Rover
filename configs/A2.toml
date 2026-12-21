@@ -1,6 +1,6 @@
 [drawbar]
 controller_class = "A2Controller"
-chassis = "B"
+chassis = "A2"
 rear_bar_range_m = [1.00, 1.50]
 front_bar_range_m = [1.00, 1.50]
 # Limit on the commanded trailer-to-trailer yaw per hitch (rear bar yaw + front bar yaw + ball yaw).

@@ -8,13 +8,15 @@ The full description of each lives in `design.xml` (`control_algorithms`, `chass
 
 | Algorithm | Controller class, preset | Chassis | Short description (see design.xml for the full one) | Implemented |
 |---|---|---|---|---|
-| A1 | `A1Controller`, preset `A1` (was `FixedDrawbarController`) | A (`[drawbar] chassis = "A"`, was `mode = "fixed"`) | fixed-yaw, fixed-length drawbars, passive ball joint, skid steering | yes |
-| A2 | `A2Controller`, preset `A2` (was `VariableDrawbarController`) | B (`chassis = "B"`, was `mode = "variable"`) | controlled drawbar length and yaw, ball joint positioned by four cables | yes |
-| A3 | none yet | C | controlled length, yaw and pitch (brace bar), roll freedom, rigid joint, no cables | no |
+| A1 | `A1Controller`, preset `A1` (was `FixedDrawbarController`) | A1 (`[drawbar] chassis = "A1"`, was `"A"` / `mode = "fixed"`) | fixed-yaw, fixed-length drawbars, passive ball joint, skid steering | yes |
+| A2 | `A2Controller`, preset `A2` (was `VariableDrawbarController`) | A2 (`chassis = "A2"`, was `"B"` / `mode = "variable"`) | controlled drawbar length and yaw, ball joint positioned by four cables | yes |
+| A3 | none yet | A3 (was `"C"`) | controlled length, yaw and pitch (brace bar), roll freedom, rigid joint, no cables | no, no work done |
+| A4 | `A4Controller`, preset `A4` | A4 | A2's bars, tubes and cables on a hanging chassis: 500 mm wide 4080 frame, 16x8-7 wheels, axles on 100 mm ascenders above the frame | yes, geometry is PLACEHOLDER until drawn in FreeCAD |
 
-The reading "chassis A = algorithm A1, B = A2, C = A3" is mine (design.xml still lists it as to be confirmed); the code keeps the two letters
-apart in the config (`controller_class` and `chassis`), and a link in `configs/ui.toml` keeps the pair consistent in the Parameters window.
-The old names are still accepted by the loader.
+Chassis and algorithm share a name (user, 2026-12-22): chassis A4 is the one algorithm A4 is tuned for, because the tuning constants depend on the
+chassis physics. The chassis physics (size, wheels, masses, cable anchors) is in `configs/chassis/<id>.toml`, merged between `common.toml` and
+the controller file `configs/<id>.toml` (which names the chassis and holds the tuning). The old letters A, B, C are still accepted and mapped
+to A1, A2, A3. A link in `configs/ui.toml` keeps the algorithm and chassis consistent in the Parameters window.
 
 Set by the user on 2026-12-10. Names describe physical position in the train, not the role (leader or follower), so they stay the same after a lead swap and in reverse.
 

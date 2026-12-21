@@ -4,16 +4,19 @@ import math
 import tomllib
 
 
-# Names are algorithm numbers (A1, A2, A3) and chassis letters (A, B, C), see docs/nomenclature.md. The old descriptive names are
-# still accepted so existing command lines and scripts keep working; they print nothing and are mapped here.
+# Names are algorithm numbers (A1, A2, A3, A4) and chassis numbers with the same names (user, 2026-12-22): chassis A1 pairs with algorithm
+# A1 and so on, see docs/nomenclature.md. The old chassis letters (A = A1, B = A2, C = A3) and the old descriptive names are still
+# accepted so existing command lines and scripts keep working; they print nothing and are mapped here.
 LEGACY_PRESETS = {"FixedDrawbarController": "A1", "VariableDrawbarController": "A2"}
 LEGACY_CONTROLLERS = {"FixedDrawbarController": "A1Controller", "VariableDrawbarController": "A2Controller"}
-LEGACY_CHASSIS = {"fixed": "A", "variable": "B"}
+LEGACY_CHASSIS = {"fixed": "A1", "variable": "A2", "A": "A1", "B": "A2", "C": "A3"}
 CHASSIS_TYPES = {
-    "A": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
-    "B": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
+    "A1": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
+    "A2": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
+    "A4": "A2's bars, tubes and cables on a hanging chassis: large wheels, axles on ascenders above the frame (algorithm A4)",
 }
-CHASSIS_NOT_MODELLED = {"C": "brace bar, no cables (algorithm A3): not modelled yet"}
+CHASSIS_NOT_MODELLED = {"A3": "brace bar, no cables (algorithm A3): not modelled yet"}
+CHASSIS_WITH_BARS = ("A2", "A4")        # chassis that have telescoping bars, yaw tubes and cables
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -323,7 +326,7 @@ def read_raw_config(
     test_files=(),
     set_overrides=(),
 ) -> tuple[dict, list[dict]]:
-    """Merged raw config: common < controller < each test file in order < --set overrides.
+    """Merged raw config: common < chassis < controller < each test file in order < --set overrides.
 
     Returns (raw, test_infos) where test_infos is one {file, TestName, duration_s} per test file."""
     base_dir = Path(__file__).resolve().parent
@@ -348,7 +351,16 @@ def read_raw_config(
     with open(impl_path, "rb") as f:
         impl_raw = tomllib.load(f)
 
-    raw = _deep_merge(common_raw, impl_raw)
+    # Chassis layer: configs/chassis/<id>.toml holds what depends on the chassis physics (size, wheels, masses, cable anchors and the
+    # tuning constants matched to them). It sits between common and the controller file, which names the chassis.
+    raw = common_raw
+    chassis_name = impl_raw.get("drawbar", {}).get("chassis", impl_raw.get("drawbar", {}).get("mode"))
+    if chassis_name is not None:
+        chassis_path = base_dir / "configs" / "chassis" / f"{normalise_chassis(chassis_name)}.toml"
+        if chassis_path.exists():
+            with open(chassis_path, "rb") as f:
+                raw = _deep_merge(raw, tomllib.load(f))
+    raw = _deep_merge(raw, impl_raw)
 
     infos = []
     for name in test_files:
@@ -403,12 +415,18 @@ def load_config(
     return config_from_raw(raw, infos)
 
 
+def normalise_chassis(raw) -> str:
+    """'A', 'B', 'fixed', 'a4' ... -> 'A1', 'A2', 'A4' (anything else is upper-cased and left for the caller to reject)."""
+    key = str(raw)
+    return LEGACY_CHASSIS.get(key.lower(), LEGACY_CHASSIS.get(key.upper(), key.upper()))
+
+
 def _chassis_type(d: dict) -> str:
     """The chassis letter from [drawbar] chassis (or the old [drawbar] mode = fixed / variable)."""
     raw = d.get("chassis", d.get("mode"))
     if raw is None:
-        raise KeyError("[drawbar] chassis is missing (A or B)")
-    letter = LEGACY_CHASSIS.get(str(raw).lower(), str(raw).upper())
+        raise KeyError("[drawbar] chassis is missing (A1, A2 or A4)")
+    letter = normalise_chassis(raw)
     if letter in CHASSIS_NOT_MODELLED:
         raise ValueError(f"[drawbar] chassis = {letter!r}: {CHASSIS_NOT_MODELLED[letter]}")
     if letter not in CHASSIS_TYPES:

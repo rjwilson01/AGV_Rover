@@ -1,6 +1,6 @@
 [drawbar]
 controller_class = "A1Controller"
-chassis = "A"
+chassis = "A1"
 hitch_joint = "yaw_roll"        # yaw hinge at c1rdby, rigid bar, roll hinge at c2fdbo (design.xml A1-chassisroll); "ball" = old passive ball joint
 rear_bar_range_m = [0.80, 0.80]
 front_bar_range_m = [0.80, 0.80]

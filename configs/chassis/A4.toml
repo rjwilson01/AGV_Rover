@@ -12,15 +12,15 @@ wheel_half_width_m = 0.095         # ~190 mm section (180-200)
 wheel_y_offset_m = 0.385           # = half width 0.25 + wheel half width 0.095 + gap 0.040 (PLACEHOLDER gap: the axle bolts straight to the 4080)
 wheel_z_offset_m = 0.14            # axle ABOVE the chassis centre: 4080 half height 0.04 + ascender 0.10. The frame bottom is then only ~0.0225 m off the ground (0.2025 - 0.14 - 0.04): REVISIT
 wheel_mass_kg = 8.0                # PLACEHOLDER (A2's value; weigh the real tyre and rim)
-lead_dry_mass_kg = 110.0           # PLACEHOLDER
-trailer_dry_mass_kg = 100.0        # PLACEHOLDER
+lead_dry_mass_kg = 133.0           # = trailer + 10 (as before). See trailer_dry_mass_kg
+trailer_dry_mass_kg = 123.0        # 43 kg without batteries or wheels (2 motors x 4, extrusion 20, electronics 5, axle sprockets 10; user 2026-12-22) + 80 kg batteries; the wheels (wheel_mass_kg) are extra
 cable_edge_gap_m = 0.03            # anchor y = half width - gap = 0.22 m
 cable_up_above_top_m = 0.25        # upper bracket: chassis top + 250 mm (z = +0.29, 0.15 m above the axle). PLACEHOLDER
 cable_low_rel_axle_m = -0.10       # lower anchor on the frame top (z = +0.04), relative to the axle (0.14). PLACEHOLDER: no descender needed any more
 cable_preload_offset_m = 0.002
 
 [mass_layout]
-battery_mass_kg = 0.0              # TO SIZE: battery volume and mass not known yet (part of trailer_dry_mass_kg)
+battery_mass_kg = 80.0             # four 54 V packs per chassis at 20 kg each (user, 2026-12-22); part of trailer_dry_mass_kg. Volume still to come from FreeCAD
 battery_z_m = 0.0                  # battery inside the 80 mm frame gap, at the chassis centre
 water_rigid_z_m = 0.30             # PLACEHOLDER: sprayer tank above the axles (A2: 0.06 m above the chassis centre)
 slosh_pivot_z_m = 0.40             # PLACEHOLDER: slosh pendulum pivot (default would be chassis top + pendulum length = 0.22)

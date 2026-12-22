@@ -158,6 +158,7 @@ class AGVConfig:
     view_plate_height_m: float = 0.12          # rig: plate surface height at its pivot (room for the tilt below the wheels)
     view_plate_height_max_m: float = 2.0       # rig: top of the plate height sliders (a continuous slope needs spacing x tan(slope): about 1.4 m for A2 at 20 deg)
     view_plate_height_rate_mps: float = 0.10   # rig: how fast a plate height follows its set-point (m/s)
+    view_test_windows: bool = True              # runs (not --view): open the Forces and Levels windows (F2 / F6 hide or show)
     view_speed: float = 1.0                    # runs (not --view): speed against real time, 1 = real time, 0 = as fast as possible; the 3D view is then redrawn at ui_hz
     view_plate_rate_dps: float = 5.0           # rig: how fast a plate follows its set-point (deg/s)
     view_meshes: bool = False                  # --view: draw the CAD meshes (STL from FreeCAD, freecad_export_stl.fcmacro) instead of the simple chassis box and wheel cylinders
@@ -550,6 +551,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         view_plate_height_max_m=float(v.get("plate_height_max_m", 2.0)),
         view_plate_height_rate_mps=float(v.get("plate_height_rate_mps", 0.10)),
         view_speed=float(v.get("speed", 1.0)),
+        view_test_windows=bool(v.get("test_windows", True)),
         view_plate_friction=float(v.get("plate_friction", 0.02)),
         view_tether_k=float(v.get("tether_k", 5000.0)),
         view_tether_c=float(v.get("tether_c", 600.0)),

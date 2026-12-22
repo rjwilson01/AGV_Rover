@@ -222,10 +222,21 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
     last_status = -1.0
     paused = [False]
 
+    speed = [cfg.view_speed]                # live: = / + faster, - slower (x2 each press, 1/16 .. 64), 0 toggles as-fast-as-possible and real time
+
     def on_key(code):                       # the viewer's own Pause button is disabled for scripted (passive) runs, so Space does it here
         if code == 32:
             paused[0] = not paused[0]
             print("[Sim] PAUSED (Space to continue)" if paused[0] else "[Sim] running")
+        elif code in (61, 334):             # = (the + key) and keypad +
+            speed[0] = min((speed[0] or 1.0) * 2.0, 64.0)
+            print(f"[Sim] speed x{speed[0]:g}")
+        elif code in (45, 333):             # - and keypad -
+            speed[0] = max((speed[0] or 1.0) / 2.0, 1.0 / 16.0)
+            print(f"[Sim] speed x{speed[0]:g}")
+        elif code == 48:                    # 0
+            speed[0] = 1.0 if speed[0] == 0.0 else 0.0
+            print("[Sim] speed: as fast as possible" if speed[0] == 0.0 else "[Sim] speed: real time")
 
     with (mujoco.viewer.launch_passive(model, data, key_callback=on_key) if show_viewer else nullcontext(_NullViewer())) as viewer:
         if show_viewer:
@@ -377,7 +388,7 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
             mujoco.mj_step(model, data)
 
             # speed 1 = real time, redrawn every step (as before); any other speed redraws at ui_hz only, which is what makes it faster
-            if show_viewer and (cfg.view_speed == 1.0 or step_start - last_redraw >= (1.0 / cfg.view_ui_hz if cfg.view_ui_hz > 0 else 0.0)):
+            if show_viewer and (speed[0] == 1.0 or step_start - last_redraw >= (1.0 / cfg.view_ui_hz if cfg.view_ui_hz > 0 else 0.0)):
                 last_redraw = step_start
                 with viewer.lock():
                     render_path_overlay(viewer, cfg.waypoints, controller.last_lookahead)
@@ -422,9 +433,9 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
             if fc is not None:
                 fc.send(data)
-            if show_viewer and cfg.view_speed != 0.0:
+            if show_viewer and speed[0] != 0.0:
                 elapsed = time.time() - step_start
-                wanted = model.opt.timestep / cfg.view_speed
+                wanted = model.opt.timestep / speed[0]
                 if elapsed < wanted:
                     time.sleep(wanted - elapsed)
 

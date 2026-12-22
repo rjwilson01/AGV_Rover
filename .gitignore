@@ -1,5 +1,6 @@
 __pycache__/
 pj_auto_layout.pj4.xml
+stamps/
 
 # Old timestamped test logs; the real log is sim_log.csv
 ClaudeInstrutions.txt
@@ -24,9 +25,6 @@ OneDrive.lnk
 patches/
 trace_calls/
 dirlist.csv
-.compile.stamp
-.selfcheck.stamp
-.spec.stamp
 Subdesigns/parts.d
 
 OneDrive/

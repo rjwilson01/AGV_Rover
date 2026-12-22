@@ -1,26 +1,26 @@
 # Chassis A4 (algorithm A4): hanging chassis. 4080 extrusion frame, the axles bolted on ascenders 100 mm above the top of the 4080, so the
 # frame hangs BELOW the axles (wheel_z_offset_m > 0 = axle above the chassis centre). Everything electrical goes inside the 80 mm frame
 # gap; the plate goes under the frame; the mower attachment is underneath; the sprayer tank is above the axles.
-# Set by the user 2026-12-22: width 500 mm, tyre 16x8-7 (~405-410 mm OD, ~180-200 mm wide), ascenders 100 mm. EVERYTHING marked PLACEHOLDER
+# Set by the user 2026-12-22: width 500 mm, tyre 18x9.50-8 (18 in = 457 mm OD, 9.5 in = 241 mm wide), ascenders sized for 100 mm of ground clearance (49 mm). EVERYTHING marked PLACEHOLDER
 # is a guess to be replaced when the chassis is drawn in FreeCAD. The merged-config values are what the model uses.
 [geometry]
 chassis_half_len_m = 0.45          # PLACEHOLDER: length not decided (same as A2)
 chassis_half_width_m = 0.25        # 500 mm wide
 chassis_half_height_m = 0.04       # 4080 extrusion: 80 mm tall
-wheel_radius_m = 0.2025            # 16x8-7: ~405-410 mm OD, axle centre height ~203 mm
-wheel_half_width_m = 0.095         # ~190 mm section (180-200)
-wheel_y_offset_m = 0.385           # = half width 0.25 + wheel half width 0.095 + gap 0.040 (PLACEHOLDER gap: the axle bolts straight to the 4080)
-wheel_z_offset_m = 0.14            # axle ABOVE the chassis centre: 4080 half height 0.04 + ascender 0.10. The frame bottom is then only ~0.0225 m off the ground (0.2025 - 0.14 - 0.04): REVISIT
+wheel_radius_m = 0.2286            # 18x9.50-8 tyre: 18 in = 457 mm OD (nominal; measure it and set the loaded rolling radius)
+wheel_half_width_m = 0.12         # 9.50 in section = 241 mm
+wheel_y_offset_m = 0.41            # = half width 0.25 + wheel half width 0.12 + gap 0.040 (PLACEHOLDER gap: the axle bolts straight to the 4080)
+wheel_z_offset_m = 0.089           # axle ABOVE the chassis centre: 4080 half height 0.04 + ascender 0.049, which leaves 100 mm under the frame (0.2286 - 0.089 - 0.04 = 0.0996)
 wheel_mass_kg = 8.0                # PLACEHOLDER (A2's value; weigh the real tyre and rim)
 lead_dry_mass_kg = 133.0           # = trailer + 10 (as before). See trailer_dry_mass_kg
 trailer_dry_mass_kg = 123.0        # 43 kg without batteries or wheels (2 motors x 4, extrusion 20, electronics 5, axle sprockets 10; user 2026-12-22) + 80 kg batteries; the wheels (wheel_mass_kg) are extra
 cable_edge_gap_m = 0.03            # anchor y = half width - gap = 0.22 m
 cable_up_above_top_m = 0.25        # upper bracket: chassis top + 250 mm (z = +0.29, 0.15 m above the axle). PLACEHOLDER
-cable_low_rel_axle_m = -0.10       # lower anchor on the frame top (z = +0.04), relative to the axle (0.14). PLACEHOLDER: no descender needed any more
+cable_low_rel_axle_m = -0.05       # lower anchor on the frame top (z = +0.039), relative to the axle (0.089). PLACEHOLDER: no descender needed any more
 cable_preload_offset_m = 0.002
 
 [mass_layout]
 battery_mass_kg = 80.0             # four 54 V packs per chassis at 20 kg each (user, 2026-12-22); part of trailer_dry_mass_kg. Volume still to come from FreeCAD
 battery_z_m = 0.0                  # battery inside the 80 mm frame gap, at the chassis centre
-water_rigid_z_m = 0.30             # PLACEHOLDER: sprayer tank above the axles (A2: 0.06 m above the chassis centre)
-slosh_pivot_z_m = 0.40             # PLACEHOLDER: slosh pendulum pivot (default would be chassis top + pendulum length = 0.22)
+water_rigid_z_m = 0.10             # PLACEHOLDER: tank at axle height between and beside the wheels, so the CG hangs below the axle
+slosh_pivot_z_m = 0.27             # PLACEHOLDER: slosh mass hangs 0.18 m below this, at 0.09 m above the chassis centre

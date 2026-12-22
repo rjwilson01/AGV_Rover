@@ -194,6 +194,22 @@ def test_rig_plate_height_reaches_a_continuous_slope_at_the_height_rate():
     assert abs(z - (cfg.view_plate_height_m + 0.5)) < 1e-6, z
 
 
+def test_run_windows_read_the_same_forces_as_the_sandbox():
+    """testwindows.TestWindows feeds the Forces and Levels windows from a scripted run's model/data/controller (here with a mock Tk)."""
+    from unittest.mock import MagicMock
+    sb, cfg = _sandbox()
+    sb.step()
+    import testwindows
+    tw = testwindows.TestWindows(cfg, sb.model, sb.data, lambda: sb.controller, tk_module=MagicMock())
+    mine, theirs = tw.sb.force_snapshot(1), sb.force_snapshot(1)
+    assert mine is not None and mine == theirs, (mine, theirs)
+    tw.request_show("forces")                                   # F2 hides the shown window, once
+    assert tw.update(min_interval_s=0.0) and tw.forces.visible is False
+    tw.request_show("forces")
+    assert tw.update(min_interval_s=0.0) and tw.forces.visible is True
+    assert tw.sb.levels_measured_balls() == sb.levels_measured_balls()
+
+
 def test_stick_and_setpoints_show_the_same_command():
     from dataclasses import replace
     from config import load_config

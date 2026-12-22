@@ -342,8 +342,9 @@ class Sandbox:
                 ang[k] += float(np.clip(tgt - ang[k], -step, step))
             x0, y0, yaw0 = self._rig_anchor[i - 1]
             mid = int(model.body(f"plate_{i}").mocapid[0])
-            hz = self._plate_h[i - 1]                                             # height slews at 5 cm/s so the chassis is lifted, not thrown
-            hz += float(np.clip(float(ctl.get(f"plate{i}_height")) - hz, -0.05 * dt, 0.05 * dt))
+            hz = self._plate_h[i - 1]                                             # height slews at plate_height_rate (0.1 m/s) so the chassis is lifted, not thrown
+            rate = float(ctl.get("plate_height_rate")) * dt
+            hz += float(np.clip(float(ctl.get(f"plate{i}_height")) - hz, -rate, rate))
             self._plate_h[i - 1] = hz
             data.mocap_pos[mid] = [x0, y0, hz]
             data.mocap_quat[mid] = self._quat(np.deg2rad(ang[0]), np.deg2rad(ang[1]), yaw0)

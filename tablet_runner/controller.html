@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AGV Tablet Controller</title>
+  <script src="/nipplejs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #141414; color: #eee; font-family: system-ui, sans-serif;
+      overflow: hidden; position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+    }
+    .bar {
+      display: flex; gap: 6px; padding: 4px 8px; background: #1e1e1e;
+      border-bottom: 1px solid #333; flex-wrap: wrap; align-items: center;
+      flex-shrink: 0;
+    }
+    button, a.btn {
+      padding: 6px 10px; border: none; border-radius: 7px; font-size: 13px;
+      font-weight: 600; cursor: pointer; background: #2f3542; color: #fff;
+      text-decoration: none;
+    }
+    button:active { opacity: 0.75; }
+    button.warn { background: #b33939; }
+    button.primary { background: #218c74; }
+    label.chk {
+      display: flex; align-items: center; gap: 5px; padding: 4px 8px;
+      background: #262626; border-radius: 8px; font-size: 13px;
+    }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #2ed573; }
+    #status { margin-left: auto; font-size: 12px; color: #888; }
+    #pads { flex: 1; display: flex; width: 100%; overflow: hidden; }
+    .zone {
+      flex: 1; position: relative; border-right: 1px dashed #2c2c2c;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .zone .title { color: #666; font-size: 15px; font-weight: 600; pointer-events: none; }
+    .zone .readout { color: #4cd137; font-family: monospace; font-size: 14px; margin-top: 6px; pointer-events: none; }
+
+    /* Vertical Height Sliders */
+    #heights {
+      display: flex; gap: 12px; padding: 12px 14px; background: #191919;
+      border-left: 1px solid #2e2e2e; align-items: stretch; flex-shrink: 0;
+    }
+    .h-col {
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      width: 58px;
+    }
+    .h-label { font-size: 12px; font-weight: 700; color: #aaa; }
+    .h-val { font-family: monospace; font-size: 13px; color: #1e90ff; }
+    .h-track {
+      position: relative; flex: 1; width: 38px; margin: 8px 0;
+      background: #2a2a2a; border: 1px solid #444; border-radius: 10px;
+    }
+    .h-fill {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(30, 144, 255, 0.35); border-radius: 0 0 9px 9px;
+      pointer-events: none;
+    }
+    .h-thumb {
+      position: absolute; left: -4px; right: -4px; height: 22px;
+      background: #1e90ff; border: 2px solid #fff; border-radius: 6px;
+      transform: translateY(50%); pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a class="btn" href="/">← Make</a>
+    <button class="primary" onclick="sendAction('swap_lead')">Swap Lead (L)</button>
+    <button class="warn" onclick="stopLeft()">Stop (Centre)</button>
+    <button onclick="levelRight()">Level Plates</button>
+    <button class="warn" onclick="sendAction('reload_xml')">Reload XML</button>
+    <span id="status">Ready</span>
+  </div>
+
+  <div class="bar">
+    <label class="chk"><input type="checkbox" id="t_latch" onchange="onLatchChange()"> Latch</label>
+    <label class="chk"><input type="checkbox" id="t_record"> Record Telemetry</label>
+    <label class="chk"><input type="checkbox" id="t_paused"> Pause</label>
+    <label class="chk"><input type="checkbox" id="t_wheel_law" checked> Wheel Law</label>
+    <label class="chk"><input type="checkbox" id="t_bar_len_law" checked> Bar-Len Law</label>
+    <label class="chk"><input type="checkbox" id="t_bar_yaw_law" checked> Tube-Yaw Law</label>
+    <label class="chk"><input type="checkbox" id="t_ball_hold_ir"> Ball Hold IR</label>
+    <button onclick="cycleTarget()" id="btn_target">Right Stick: Plate 1</button>
+  </div>
+
+  <div id="pads">
+    <div id="zone_left" class="zone">
+      <div class="title">DRIVE / STEER (Left)</div>
+      <div class="readout" id="read_left">x: 0.00  y: 0.00</div>
+    </div>
+
+    <div id="zone_right" class="zone">
+      <div class="title" id="right_title">PLATE 1 PITCH / ROLL (Right)</div>
+      <div class="readout" id="read_right">x: 0.00  y: 0.00</div>
+    </div>
+
+    <div id="heights">
+      <div class="h-col">
+        <div class="h-label">P1 H (m)</div>
+        <div class="h-track" id="track_0">
+          <div class="h-fill" id="fill_0"></div>
+          <div class="h-thumb" id="thumb_0"></div>
+        </div>
+        <div class="h-val" id="hval_0">0.120</div>
+      </div>
+      <div class="h-col">
+        <div class="h-label">P2 H (m)</div>
+        <div class="h-track" id="track_1">
+          <div class="h-fill" id="fill_1"></div>
+          <div class="h-thumb" id="thumb_1"></div>
+        </div>
+        <div class="h-val" id="hval_1">0.120</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+    const H_MIN = 0.0, H_MAX = 0.30, H_STEP = 0.005, H_DEFAULT = 0.120;
+
+    const targets = [
+      { act: 'target_plate1', label: 'Right Stick: Plate 1', title: 'PLATE 1 PITCH / ROLL (Right)' },
+      { act: 'target_plate2', label: 'Right Stick: Plate 2', title: 'PLATE 2 PITCH / ROLL (Right)' },
+      { act: 'target_hitch1', label: 'Right Stick: Hitch 1', title: 'HITCH 1 PITCH / ROLL (Right)' },
+    ];
+    let targetIdx = 0;
+
+    const state = {
+      left: { x: 0, y: 0 },
+      right: { x: 0, y: 0 },
+      heights: [H_DEFAULT, H_DEFAULT],
+      toggles: {
+        latch: false, record: false, paused: false,
+        wheel_law: true, bar_len_law: true, bar_yaw_law: true, ball_hold_ir: false
+      },
+      action: null
+    };
+
+    const statusEl = document.getElementById('status');
+    let inflight = false, dirty = false;
+
+    function updateReadouts() {
+      const latchTag = state.toggles.latch && (state.left.x !== 0 || state.left.y !== 0) ? ' [LATCHED]' : '';
+      document.getElementById('read_left').textContent =
+        `x: ${state.left.x.toFixed(2)}  y: ${state.left.y.toFixed(2)}${latchTag}`;
+      document.getElementById('read_right').textContent =
+        `x: ${state.right.x.toFixed(2)}  y: ${state.right.y.toFixed(2)} [HELD]`;
+    }
+
+    function renderHeightSlider(idx) {
+      const val = state.heights[idx];
+      const pct = ((val - H_MIN) / (H_MAX - H_MIN)) * 100;
+      document.getElementById(`fill_${idx}`).style.height = `${pct}%`;
+      document.getElementById(`thumb_${idx}`).style.bottom = `${pct}%`;
+      document.getElementById(`hval_${idx}`).textContent = val.toFixed(3);
+    }
+
+    function bindHeightSlider(idx) {
+      const track = document.getElementById(`track_${idx}`);
+      const updateFromClientY = (clientY) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = 1.0 - Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+        const raw = H_MIN + ratio * (H_MAX - H_MIN);
+        const snapped = Math.round(raw / H_STEP) * H_STEP;
+        state.heights[idx] = +Math.min(H_MAX, Math.max(H_MIN, snapped)).toFixed(3);
+        renderHeightSlider(idx);
+        flushState();
+      };
+
+      track.addEventListener('pointerdown', (e) => {
+        track.setPointerCapture(e.pointerId);
+        updateFromClientY(e.clientY);
+      });
+      track.addEventListener('pointermove', (e) => {
+        if (track.hasPointerCapture(e.pointerId)) updateFromClientY(e.clientY);
+      });
+    }
+
+    async function flushState() {
+      if (inflight) { dirty = true; return; }
+      inflight = true;
+      dirty = false;
+      const payload = JSON.stringify(state);
+      state.action = null;
+      try {
+        const res = await fetch('/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload
+        });
+        statusEl.textContent = res.ok ? 'Connected' : `HTTP ${res.status}`;
+        statusEl.style.color = res.ok ? '#4cd137' : '#e84118';
+      } catch {
+        statusEl.textContent = 'Offline';
+        statusEl.style.color = '#e84118';
+      } finally {
+        inflight = false;
+        if (dirty) flushState();
+      }
+    }
+
+    function sendAction(act) {
+      state.action = act;
+      flushState();
+    }
+
+    function stopLeft() {
+      state.left = { x: 0, y: 0 };
+      updateReadouts();
+      sendAction('stop');
+    }
+
+    function levelRight() {
+      state.right = { x: 0, y: 0 };
+      state.heights = [H_DEFAULT, H_DEFAULT];
+      renderHeightSlider(0);
+      renderHeightSlider(1);
+      updateReadouts();
+      sendAction('level_all');
+    }
+
+    function onLatchChange() {
+      state.toggles.latch = document.getElementById('t_latch').checked;
+      if (!state.toggles.latch) {
+        state.left = { x: 0, y: 0 };
+      }
+      updateReadouts();
+      flushState();
+    }
+
+    function cycleTarget() {
+      targetIdx = (targetIdx + 1) % targets.length;
+      const t = targets[targetIdx];
+      document.getElementById('btn_target').textContent = t.label;
+      document.getElementById('right_title').textContent = t.title;
+      sendAction(t.act);
+    }
+
+    function bindStick(zoneId, key, color, shouldHoldOnRelease) {
+      const manager = nipplejs.create({
+        zone: document.getElementById(zoneId),
+        mode: 'dynamic',
+        color,
+        size: 130
+      });
+      manager.on('move', (_, data) => {
+        if (data.vector) {
+          state[key] = { x: +data.vector.x.toFixed(3), y: +data.vector.y.toFixed(3) };
+          updateReadouts();
+          flushState();
+        }
+      });
+      manager.on('end', () => {
+        if (!shouldHoldOnRelease()) {
+          state[key] = { x: 0, y: 0 };
+        }
+        updateReadouts();
+        flushState();
+      });
+    }
+
+    bindStick('zone_left', 'left', '#2ed573', () => state.toggles.latch);
+    bindStick('zone_right', 'right', '#1e90ff', () => true);
+    bindHeightSlider(0);
+    bindHeightSlider(1);
+    renderHeightSlider(0);
+    renderHeightSlider(1);
+
+    Object.keys(state.toggles).forEach(k => {
+      if (k === 'latch') return;
+      document.getElementById(`t_${k}`).addEventListener('change', (e) => {
+        state.toggles[k] = e.target.checked;
+        flushState();
+      });
+    });
+
+    setInterval(() => {
+      if (state.left.x !== 0 || state.left.y !== 0 || state.right.x !== 0 || state.right.y !== 0) {
+        flushState();
+      }
+    }, 100);
+
+    updateReadouts();
+    flushState();
+  </script>
+</body>
+</html>

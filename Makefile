@@ -53,11 +53,11 @@ PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
 .PHONY: files
 files: train parts bom meshes cad
 
-compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
+compile: stamps/.compile.stamp  ## byte-compile every .py file to catch syntax errors (only if a .py changed)
 
-.compile.stamp: $(PY_FILES)
+stamps/.compile.stamp: $(PY_FILES)
 	$(PYTHON) -m compileall -q $(PY_FILES)
-	$(PYTHON) -c "open('.compile.stamp', 'w').close()"
+	$(PYTHON) -c "open('$@', 'w').close()"
 
 .venv: pyproject.toml uv.lock
 	uv sync
@@ -66,12 +66,12 @@ compile: .compile.stamp  ## byte-compile every .py file to catch syntax errors (
 # the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_sign_check, to force it.
 SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
 
-selfcheck: .selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
+selfcheck: stamps/.selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
 
 # own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it.  .compile.stamp, not the phony compile: a phony would make this always stale
-.selfcheck.stamp: .compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
+stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
 	$(SELFCHECK_CMD)
-	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
+	$(PYTHON) -c "open('$@', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 10000
@@ -94,6 +94,7 @@ run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 .PHONY: run_sign_check
 run_sign_check: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)
 	$(SELFCHECK_CMD)
+
 
 .PHONY: dims
 dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)
@@ -122,11 +123,11 @@ $(MJDIR)/parts.d: $(MJDIR)/train_spec.py $(MJDIR)/make_deps.py
 -include $(MJDIR)/parts.d
 
 # regenerate PARTS.md and run the spec tests before any part is built (order-only: a fresh stamp does not rebuild parts by itself)
-SPEC_STAMP := .spec.stamp
+SPEC_STAMP := stamps/.spec.stamp
 $(SPEC_STAMP): $(MJDIR)/train_spec.py $(MJDIR)/test_spec.py $(MJDIR)/gen_mjcf.py $(MJDIR)/masses.py $(MJDIR)/bom.py
 	$(PYTHON) $(MJDIR)/train_spec.py --parts 
 	$(PYTHON) $(MJDIR)/test_spec.py
-	$(PYTHON) -c "open('$(SPEC_STAMP)', 'w').close()"
+	$(PYTHON) -c "open('$@', 'w').close()"
 
 $(PARTS_DIR)/%.FCStd: export AGV_PART = $(firstword $(subst _, ,$*))
 $(PARTS_DIR)/%.FCStd: | $(SPEC_STAMP)
@@ -153,6 +154,10 @@ $(BOM_FC): $(TRAIN_FC) $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/freecad_expor
 
 $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/train_spec.py
 	$(PYTHON) $(MJDIR)/bom.py
+
+$(eval $(call AUTO_COMMIT_RULE,$(MJDIR)/BOM.csv))
+$(eval $(call AUTO_COMMIT_RULE,sim_test_log.csv))
+
 
 train: $(TRAIN_FC)  ## build or update the FreeCAD train document from the part files
 bom: $(BOM_FC) $(MJDIR)/BOM.csv  ## BOM and manufacture lists: from FreeCAD (OneDrive mirror) and from the spec (Subdesigns)

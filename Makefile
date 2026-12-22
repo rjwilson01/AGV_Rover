@@ -73,13 +73,6 @@ selfcheck: .selfcheck.stamp dims ## run the sign-convention self-check (only if 
 	$(SELFCHECK_CMD)
 	$(PYTHON) -c "open('.selfcheck.stamp', 'w').close()"
 
-.PHONY: rest
-rest: 
-	dir bin
-	$(PYTHON) bin/Set-WindowLayout.py restore agv-mujoco 10000
-
-
-
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 10000
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 15000

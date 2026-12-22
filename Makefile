@@ -124,7 +124,7 @@ $(MJDIR)/parts.d: $(MJDIR)/train_spec.py $(MJDIR)/make_deps.py
 # regenerate PARTS.md and run the spec tests before any part is built (order-only: a fresh stamp does not rebuild parts by itself)
 SPEC_STAMP := .spec.stamp
 $(SPEC_STAMP): $(MJDIR)/train_spec.py $(MJDIR)/test_spec.py $(MJDIR)/gen_mjcf.py $(MJDIR)/masses.py $(MJDIR)/bom.py
-	$(PYTHON) $(MJDIR)/train_spec.py --parts
+	$(PYTHON) $(MJDIR)/train_spec.py --parts 
 	$(PYTHON) $(MJDIR)/test_spec.py
 	$(PYTHON) -c "open('$(SPEC_STAMP)', 'w').close()"
 

@@ -219,7 +219,7 @@ class ControlWindow:
             elif tgt == "hitch1":
                 self._set_param("h1_roll", -rx * 30.0)
                 self._set_param("h1_pitch", ry * 30.0)
-        # 5. Plate height sliders -> plate1_height, plate2_height (0.000 .. 0.300 m)
+        # 5. Plate height sliders -> plate1_height, plate2_height (0 .. [viewer] plate_height_max_m)
         if self.remote.heights:
             for idx, h_val in enumerate(self.remote.heights, start=1):
                 key = f"plate{idx}_height"
@@ -848,7 +848,7 @@ class PlatesWindow(_SubWindow):
             knob = pad.create_oval(0, 0, 0, 0, fill="#c0392b", outline="#7b241c")
             for ev in ("<Button-1>", "<B1-Motion>"):
                 pad.bind(ev, lambda e, i=i: self._pad(i, e))
-            h = tk.Scale(f, from_=0.30, to=0.0, resolution=0.005, length=self.PAD, label="height m", orient="vertical",
+            h = tk.Scale(f, from_=float(self.sb.cfg.view_plate_height_max_m), to=0.0, resolution=0.01, length=self.PAD, label="height m", orient="vertical",
                          command=lambda v, i=i: self._set_h(i, v))
             h.grid(row=0, column=1, padx=4)
             h.set(self.ctl.get(f"plate{i}_height"))

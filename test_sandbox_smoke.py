@@ -180,6 +180,20 @@ def test_rig_plates_follow_their_setpoints_and_the_tether_acts_at_the_chassis_ce
     assert abs(f[4] - (-10.0)) < 1e-6, f                                                  # F at the chassis centre, CoM 0.02 m below it: torque = arm x F
 
 
+def test_rig_plate_height_reaches_a_continuous_slope_at_the_height_rate():
+    sb, cfg = _sandbox(view_plates=True)
+    h = next(p for p in sb.ctl.params if p.key == "plate1_height")
+    assert h.hi >= 1.4, "the slider must reach spacing x tan(20 deg)"
+    h.value = 1.4
+    sb.ctl.params[[p.key for p in sb.ctl.params].index("plate_height_rate")].value = 0.5
+    sb.step()
+    for _ in range(10):
+        sb.data.time += 0.1
+        sb.step()                                                                          # 10 x 0.1 s at 0.5 m/s = 0.5 m more
+    z = sb.data.mocap_pos[0][2]
+    assert abs(z - (cfg.view_plate_height_m + 0.5)) < 1e-6, z
+
+
 def test_stick_and_setpoints_show_the_same_command():
     from dataclasses import replace
     from config import load_config

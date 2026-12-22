@@ -154,6 +154,10 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
 
         reload_requested = False
         with mujoco.viewer.launch_passive(model, data, key_callback=on_key) as viewer:
+            # initial camera: far enough out for the whole train (and its plates), looking at its middle; [viewer] camera_distance_m is the minimum
+            train_len = (cfg.num_trailers - 1) * (cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]) + 2.0 * cfg.chassis_half_len_m
+            viewer.cam.distance = max(float(cfg.camera_distance_m), 0.9 * train_len + 4.0)
+            viewer.cam.lookat[:] = [-0.5 * (train_len - 2.0 * cfg.chassis_half_len_m), 0.0, 0.3]
             rtf_wall, rtf_sim = time.time(), float(data.time)
             dt_sim = float(model.opt.timestep)
             ovh, tstep = 0.0, dt_sim                                 # smoothed: wall time per frame outside the physics, wall time per mj_step

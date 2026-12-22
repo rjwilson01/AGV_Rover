@@ -56,6 +56,8 @@ def main():
             argv[i:i + 2] = [f"--tests={argv[i + 1]}"]
             break
     args = parser.parse_args(argv)
+    if args.speed is not None:
+        args.set.append(f"viewer.steps_per_frame={max(int(args.speed), 0)}" if args.view else f"viewer.speed={args.speed}")
     if args.ir_camera:
         args.set.append("controller.use_ir_camera_feedback=true")  # appended last, so it beats test files and earlier --set
 
@@ -216,6 +218,7 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
     post_stop_time = 0.0
 
     finished = False
+    last_redraw = 0.0
     last_status = -1.0
     paused = [False]
 
@@ -373,7 +376,9 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
             mujoco.mj_step(model, data)
 
-            if show_viewer:
+            # speed 1 = real time, redrawn every step (as before); any other speed redraws at ui_hz only, which is what makes it faster
+            if show_viewer and (cfg.view_speed == 1.0 or step_start - last_redraw >= (1.0 / cfg.view_ui_hz if cfg.view_ui_hz > 0 else 0.0)):
+                last_redraw = step_start
                 with viewer.lock():
                     render_path_overlay(viewer, cfg.waypoints, controller.last_lookahead)
                     if bars and cfg.show_bar_overlay:
@@ -417,10 +422,11 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
             if fc is not None:
                 fc.send(data)
-            if show_viewer:
+            if show_viewer and cfg.view_speed != 0.0:
                 elapsed = time.time() - step_start
-                if elapsed < model.opt.timestep:
-                    time.sleep(model.opt.timestep - elapsed)
+                wanted = model.opt.timestep / cfg.view_speed
+                if elapsed < wanted:
+                    time.sleep(wanted - elapsed)
 
     return finished
 

@@ -503,8 +503,9 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         lead_dry_mass_kg=float(g["lead_dry_mass_kg"]),
         trailer_dry_mass_kg=float(g["trailer_dry_mass_kg"]),
         cable_anchor_y_m=float(g["chassis_half_width_m"]) - float(g["cable_edge_gap_m"]),
-        cable_anchor_z_m=float(g["chassis_half_height_m"]) + float(g["cable_up_above_top_m"]),
-        cable_anchor_z_low_m=-(float(g["wheel_z_offset_m"]) + float(g["cable_low_rel_axle_m"])),
+        # derived from the chassis layer, unless a test file sets the anchor heights directly (cable_anchor_z_m = upper, cable_anchor_z_low_m = depth of the lower one)
+        cable_anchor_z_m=float(g["cable_anchor_z_m"]) if "cable_anchor_z_m" in g else float(g["chassis_half_height_m"]) + float(g["cable_up_above_top_m"]),
+        cable_anchor_z_low_m=float(g["cable_anchor_z_low_m"]) if "cable_anchor_z_low_m" in g else -(float(g["wheel_z_offset_m"]) + float(g["cable_low_rel_axle_m"])),
         cable_preload_offset_m=float(g["cable_preload_offset_m"]),
         ball_joint_limit_deg=float(g["ball_joint_limit_deg"]),
         ball_joint_damping=float(g["ball_joint_damping"]),

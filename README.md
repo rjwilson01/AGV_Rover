@@ -26,16 +26,16 @@ On your machine the usual form is the PowerShell wrapper (pulls, tags the build,
 command as the commit message and pushes):
 
 ```
-runtest A2 --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors
+runtest A2 --tests 30-t_wide_uturn,t_ideal_sensors
 ```
 
 | Mode | Command | Writes |
 |---|---|---|
 | Normal run (viewer, runs until closed) | `uv run main.py A2` | `sim_log.csv` (if `save_csv_log`) |
 | Timed test sequence | `uv run main.py A2 --tests 30-t_real_layout,t_w35_p03` | `sim_test_log.csv` |
-| **Manual model review** (physics on, controller off, keyboard set-points) | `uv run main.py A2 --view --tests 1-t_real_layout,t_w35_p03` | nothing (`--dump-xml FILE` writes the MJCF) |
-| **Impulse / step response** (open-loop lead) | `uv run main.py A2 --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0` | `sim_test_log.csv` |
-| **Sign-convention self-check** | `uv run main.py A2 --selfcheck --tests 1-t_real_layout,t_w35_p03` | `sim_test_log.csv` (verdicts as `# PASS/FAIL` lines) |
+| **Manual model review** (physics on, controller off, keyboard set-points) | `uv run main.py A2 --view --tests 1-` | nothing (`--dump-xml FILE` writes the MJCF) |
+| **Impulse / step response** (open-loop lead) | `uv run main.py A2 --tests 15-t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0` | `sim_test_log.csv` |
+| **Sign-convention self-check** | `uv run main.py A2 --selfcheck --tests 1-` | `sim_test_log.csv` (verdicts as `# PASS/FAIL` lines) |
 | Headless | add `--no-viewer` | as above |
 | PlotJuggler | add `--plotjuggler` (off by default; UDP streaming is always on) | `plotjuggler.log` |
 
@@ -101,7 +101,7 @@ See `docs/ALGORITHMS.md` and `docs/architecture.drawio` for what each stage does
 | `--base free` | normal free vehicle |
 | `--no-friction` | floor friction 0 **and** `condim=1` on every geom. MuJoCo uses the larger friction of the two geoms in contact, so zeroing the floor alone would not be enough |
 
-Example: `uv run main.py A2 --view --no-friction --tests 1-t_real_layout,t_w35_p03`
+Example: `uv run main.py A2 --view --no-friction --tests 1-`
 
 ### Impulse / step response (`--drive`)
 Replaces the lead's path following with an open-loop profile; the follower algorithm runs unchanged. Spec:
@@ -132,7 +132,7 @@ leader is **negative in a left turn**; in a left turn the **right** wheel is fas
 ### Test sequence grammar (`--tests`)
 `<seconds>(-|+)<file>[,<file>...]` groups, comma-joined. `-` resets to defaults before loading the files, `+` keeps the files
 from the previous group. Duration = the number, else the file's `[test] duration_s`, else 30 s. Each group runs a fresh model.
-Example: `20-t_real_layout,t_w35_p03,20+t_wide_uturn`.
+Example: `20-20+t_wide_uturn`.
 
 ## 3. How the control works
 

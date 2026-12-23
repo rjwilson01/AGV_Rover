@@ -219,6 +219,7 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
     finished = False
     last_redraw = 0.0
+    rate_t0 = [time.time(), 0.0]
     last_status = -1.0
     paused = [False]
 
@@ -238,7 +239,7 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
         elif code in (45, 333):             # - and keypad -
             speed[0] = max((speed[0] or 1.0) / 2.0, 1.0 / 16.0)
             print(f"[Sim] speed x{speed[0]:g}")
-        elif code == 48:                    # 0
+        elif code == 320:                   # keypad 0 only: the main-row 0 is MuJoCo's own geom-group toggle
             speed[0] = 1.0 if speed[0] == 0.0 else 0.0
             print("[Sim] speed: as fast as possible" if speed[0] == 0.0 else "[Sim] speed: real time")
 
@@ -446,6 +447,10 @@ def run_sim(cfg, telemetry, duration_s=None, show_viewer=True, status_label="", 
 
             if fc is not None:
                 fc.send(data)
+            if show_viewer and speed[0] != 1.0 and data.time - rate_t0[1] >= 2.0:
+                wall = time.time() - rate_t0[0]
+                print(f"[Sim] achieved speed x{(data.time - rate_t0[1]) / max(wall, 1e-9):.2f} real time (wanted {'max' if speed[0] == 0.0 else format(speed[0], 'g')})")
+                rate_t0[:] = [time.time(), float(data.time)]
             if show_viewer and speed[0] != 0.0:
                 elapsed = time.time() - step_start
                 wanted = model.opt.timestep / speed[0]

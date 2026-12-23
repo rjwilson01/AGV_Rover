@@ -13,7 +13,7 @@ PYTHON     ?= uv run python
 CONTROLLER ?= A4 #? A1, A2, A4
 TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
-FCAD       ?= --freecad                 #? --freecad,
+FCAD       ?= 			                #? --freecad,
 SPEED      ?=                           #? , --speed 5 , --speed 0 (0 = as fast as possible; with view: physics steps per frame)
 # Might only apply to view
 LEADFIX    ?= free                 #?  free, fixed
@@ -192,9 +192,6 @@ patch:
 abandon_csv:
 	git checkout HEAD -- sim_view_log.csv
 	git checkout HEAD -- sim_test_log.csv
-#	git checkout HEAD -- sim_log.csv
-	git restore sim_log.csv
-	git restore sim_test_log.csv
 
 # --- FreeCAD part models built from the per-part macros ------------------------------------------------------------------
 # Each Subdesigns/<part>/<part>.fcmacro saves OneDrive/Subdesigns/<part>/<part>.FCStd (same folder and name as the macro, so make can

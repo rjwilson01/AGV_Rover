@@ -314,6 +314,7 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `plate_height_m` | 0.12 |  |  | rig: plate surface height at its pivot (the chassis start this much higher) |
 | `plate_height_max_m` | 2.0 |  |  | rig: top of the plate height sliders (spacing x tan(slope) for a continuous slope: about 1.4 m for A2 at 20 deg) |
 | `plate_height_rate_mps` | 0.10 |  |  | rig: how fast a plate height follows its set-point (m/s) |
+| `test_windows` | true |  |  | runs (--tests, normal): open the Forces and Levels windows (F2 / F6 hide or show them) |
 | `speed` | 1.0 |  |  | runs (--tests, normal; not --view): speed against real time, 1 = real time, 0 = as fast as possible (3D view redrawn at ui_hz). Set with --speed |
 | `plate_rate_dps` | 5.0 |  |  | rig: how fast a plate follows its roll/pitch set-point (deg/s) |
 | `plate_friction` | 0.02 |  |  | rig: sliding friction of the plates (their contact priority beats the wheels' mu) |

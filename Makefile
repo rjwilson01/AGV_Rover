@@ -64,7 +64,7 @@ stamps/.compile.stamp: $(PY_FILES)
 	uv sync
 
 # The real check is main.py --selfcheck (short open-loop manoeuvres in MuJoCo, exit status 1 on any FAIL, which stops the make: no stamp is written, so
-# the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_sign_check, to force it.
+# the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_self_test, to force it.
 SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-
 
 selfcheck: stamps/.selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
@@ -75,8 +75,6 @@ stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.
 	$(PYTHON) -c "open('$@', 'w').close()"
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
-	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 10000
-	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 15000
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) --base $(LEADFIX)
 
@@ -92,10 +90,12 @@ run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox
 run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 15-t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0 $(SPEED)
 
-.PHONY: run_sign_check
-run_sign_check: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)
+.PHONY: run_selfcheck
+run_selfcheck: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)
 	$(SELFCHECK_CMD)
-
+	git add sim_test_log.csv
+	git commit -m "Auto updated test log"
+	git push github
 
 .PHONY: dims
 dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)
@@ -159,6 +159,8 @@ $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/tr
 $(eval $(call AUTO_COMMIT_RULE,$(MJDIR)/BOM.csv))
 $(eval $(call AUTO_COMMIT_RULE,sim_test_log.csv))
 
+ 
+  
 
 train: $(TRAIN_FC)  ## build or update the FreeCAD train document from the part files
 bom: $(BOM_FC) $(MJDIR)/BOM.csv  ## BOM and manufacture lists: from FreeCAD (OneDrive mirror) and from the spec (Subdesigns)

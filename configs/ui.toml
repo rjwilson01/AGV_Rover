@@ -43,18 +43,18 @@ from = "paths"                       # the names of the tables under [paths]
 options = ["RK4", "Euler", "implicit", "implicitfast"]
 
 [choice."drawbar.controller_class"]
-options = ["A1Controller", "A2Controller", "A4Controller"]
+options = ["A1Controller", "A2Controller", "A3Controller", "A4Controller"]
 
 [choice."drawbar.chassis"]
-options = ["A1", "A2", "A4"]
+options = ["A1", "A2", "A3", "A4"]
 
 # ---- parameters that must move together ------------------------------------------------------------------------------
 # Picking a value in any member sets the others from the matching row. The algorithm (controller class) and the chassis type are
-# one choice: A2 and A4 command telescoping bars and yaw tubes that chassis A1 does not have (and the reverse). A3 (brace bar) is not built yet.
+# one choice: A2 and A4 command telescoping bars and yaw tubes that chassis A1 does not have (and the reverse).
 [[link]]
 name = "Algorithm and chassis"
 members = ["drawbar.controller_class", "drawbar.chassis"]
-rows = [["A1Controller", "A1"], ["A2Controller", "A2"], ["A4Controller", "A4"]]
+rows = [["A1Controller", "A1"], ["A2Controller", "A2"], ["A3Controller", "A3"], ["A4Controller", "A4"]]
 
 # ---- one-way rules ------------------------------------------------------------------------------------------------------
 # When every `when` holds, the `then` values are set too (so a combination the code rejects cannot be built from this window).

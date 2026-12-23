@@ -4,7 +4,7 @@ import argparse
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Snake AGV simulation")
-    parser.add_argument("preset", nargs="?", default=None, help="preset = algorithm and its chassis: A1 (fixed drawbars), A2 (variable drawbars with cables) or A4 (A2 on the hanging chassis)")
+    parser.add_argument("preset", nargs="?", default=None, help="preset = algorithm and its chassis: A1 (fixed drawbars), A2 (variable drawbars with cables), A3 (brace bar, no cables) or A4 (A2 on the hanging chassis)")
     parser.add_argument(
         "--tests", default=None, metavar="SPEC",
         help="test sequence, e.g. 200-a,b,c,100-d,e,100+f,g  (seconds, then - = reset to defaults / + = keep "

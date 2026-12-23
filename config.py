@@ -13,10 +13,12 @@ LEGACY_CHASSIS = {"fixed": "A1", "variable": "A2", "A": "A1", "B": "A2", "C": "A
 CHASSIS_TYPES = {
     "A1": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
     "A2": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
+    "A3": "telescoping drawbars with yaw tubes, a pitch brace and a roll-free front bar, rigid tip, no cables (algorithm A3)",
     "A4": "A2's bars, tubes and cables on a hanging chassis: large wheels, axles on ascenders above the frame (algorithm A4)",
 }
-CHASSIS_NOT_MODELLED = {"A3": "brace bar, no cables (algorithm A3): not modelled yet"}
-CHASSIS_WITH_BARS = ("A2", "A4")        # chassis that have telescoping bars, yaw tubes and cables
+CHASSIS_NOT_MODELLED: dict[str, str] = {}
+CHASSIS_WITH_BARS = ("A2", "A3", "A4")  # chassis that have telescoping bars and yaw tubes (A2, A4: with cables; A3: brace bar, no cables)
+CHASSIS_NO_CABLES = ("A3",)             # the hitch is held by the bars alone: pitch by the brace, roll free, rigid tip, no cables
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -119,6 +121,12 @@ class AGVConfig:
     bar_yaw_max_torque_nm: float = 200.0
     bar_yaw_damping: float = 2.0                # passive hinge damping
     bar_yaw_hinge_margin_deg: float = 5.0       # hinge stop sits this far beyond the commanded range
+    brace_pitch_kp: float = 8000.0              # A3: pitch brace position actuator gain (N*m per rad at the pitch hinge)
+    brace_pitch_kv: float = 400.0               # A3: brace damping (N*m per rad/s)
+    brace_pitch_max_torque_nm: float = 1500.0   # A3: brace torque limit at the pitch hinge
+    brace_pitch_range_deg: float = 20.0         # A3: pitch hinge travel either side of level
+    bar_roll_range_deg: float = 30.0            # A3: roll freedom of the follower's front bar, either side of level
+    bar_roll_damping: float = 2.0               # A3: passive damping on the roll freedom
 
     # Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, not the commanded yaw
     wheel_speed_from_ir: bool = False
@@ -442,7 +450,7 @@ def _chassis_type(d: dict) -> str:
     """The chassis letter from [drawbar] chassis (or the old [drawbar] mode = fixed / variable)."""
     raw = d.get("chassis", d.get("mode"))
     if raw is None:
-        raise KeyError("[drawbar] chassis is missing (A1, A2 or A4)")
+        raise KeyError("[drawbar] chassis is missing (A1, A2, A3 or A4)")
     letter = normalise_chassis(raw)
     if letter in CHASSIS_NOT_MODELLED:
         raise ValueError(f"[drawbar] chassis = {letter!r}: {CHASSIS_NOT_MODELLED[letter]}")
@@ -629,6 +637,12 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         bar_yaw_max_torque_nm=float(bars.get("yaw_max_torque_nm", 200.0)),
         bar_yaw_damping=float(bars.get("yaw_damping", 2.0)),
         bar_yaw_hinge_margin_deg=float(bars.get("yaw_hinge_margin_deg", 5.0)),
+        brace_pitch_kp=float(bars.get("brace_pitch_kp", 8000.0)),
+        brace_pitch_kv=float(bars.get("brace_pitch_kv", 400.0)),
+        brace_pitch_max_torque_nm=float(bars.get("brace_pitch_max_torque_nm", 1500.0)),
+        brace_pitch_range_deg=float(bars.get("brace_pitch_range_deg", 20.0)),
+        bar_roll_range_deg=float(bars.get("roll_range_deg", 30.0)),
+        bar_roll_damping=float(bars.get("roll_damping", 2.0)),
         joint_yaw_sign=float(raw["controller"].get("joint_yaw_sign", 1.0)),
         gnss_enabled=bool(raw.get("gnss", {}).get("enabled", True)),
         gnss_rate_hz=float(raw.get("gnss", {}).get("rate_hz", 10.0)),

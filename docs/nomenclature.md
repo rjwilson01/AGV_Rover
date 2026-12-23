@@ -10,7 +10,7 @@ The full description of each lives in `design.xml` (`control_algorithms`, `chass
 |---|---|---|---|---|
 | A1 | `A1Controller`, preset `A1` (was `FixedDrawbarController`) | A1 (`[drawbar] chassis = "A1"`, was `"A"` / `mode = "fixed"`) | fixed-yaw, fixed-length drawbars, passive ball joint, skid steering | yes |
 | A2 | `A2Controller`, preset `A2` (was `VariableDrawbarController`) | A2 (`chassis = "A2"`, was `"B"` / `mode = "variable"`) | controlled drawbar length and yaw, ball joint positioned by four cables | yes |
-| A3 | none yet | A3 (was `"C"`) | controlled length, yaw and pitch (brace bar), roll freedom, rigid joint, no cables | no, no work done |
+| A3 | `A3Controller`, preset `A3` | A3 (was `"C"`) | controlled length, yaw and pitch (brace bar), roll freedom, rigid joint, no cables | first pass 2026-12-24: model and A2's yaw/length laws with the brace held level; untested in MuJoCo, chassis = A2 physics (placeholder) |
 | A4 | `A4Controller`, preset `A4` | A4 | A2's bars, tubes and cables on a hanging chassis: 500 mm wide 4080 frame, 16x8-7 wheels, axles on 100 mm ascenders above the frame | yes, geometry is PLACEHOLDER until drawn in FreeCAD |
 
 Chassis and algorithm share a name (user, 2026-12-22): chassis A4 is the one algorithm A4 is tuned for, because the tuning constants depend on the

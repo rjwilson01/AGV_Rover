@@ -65,7 +65,7 @@ stamps/.compile.stamp: $(PY_FILES)
 
 # The real check is main.py --selfcheck (short open-loop manoeuvres in MuJoCo, exit status 1 on any FAIL, which stops the make: no stamp is written, so
 # the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_sign_check, to force it.
-SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-t_real_layout,t_w35_p03
+SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-
 
 selfcheck: stamps/.selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
 
@@ -84,13 +84,13 @@ view: compile selfcheck $(FC_DEP)  ## open the manual sandbox
 cycle: abandon_csv patch git
 
 run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 30-t_real_layout,t_w35_p03,t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD) $(SPEED)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 30-t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD) $(SPEED)
 
 run_normal: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) $(PJ) $(FCAD) $(SPEED)
 
 run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 15-t_real_layout,t_w35_p03,t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0 $(SPEED)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 15-t_two_trailers,t_ideal_sensors --drive 0:3:1.0:0,3:3.5:1.0:0.25,3.5:15:1.0:0 $(SPEED)
 
 .PHONY: run_sign_check
 run_sign_check: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)

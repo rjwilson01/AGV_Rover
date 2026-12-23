@@ -47,8 +47,8 @@ tube_outward_m = 0.29                 # TOx: tube length outward of the pivot. P
 pin_spacing_m = 0.158                 # coupling part: pitch pin to yaw pin (Balljoint part.fcmacro). 0 = the old single ball joint. Bar lengths are measured to the YAW pin
 coupling_yaw_range_deg = 85.0         # yaw pin travel either side of straight
 coupling_swivel_range_deg = 45.0      # roll swivel travel either side of straight
-yaw_kp = 400.0                        # tube yaw position actuator gain (N*m per rad)
-yaw_kv = 20.0                         # tube yaw actuator damping (N*m per rad/s)
+yaw_kp = 1500.0                       # tube yaw position actuator gain (N*m per rad). A4 selfcheck 2026-12-23: 400 let the cables push the tubes 8 deg past command into the stop; 1500 passes all checks, 4000 fails the hinge tests
+yaw_kv = 40.0                         # tube yaw actuator damping (N*m per rad/s), scaled with yaw_kp
 yaw_max_torque_nm = 200.0
 yaw_damping = 2.0                     # passive hinge damping
 yaw_hinge_margin_deg = 5.0            # hinge stop sits this far beyond the commanded range

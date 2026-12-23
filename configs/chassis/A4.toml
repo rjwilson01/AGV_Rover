@@ -24,3 +24,10 @@ battery_mass_kg = 80.0             # four 54 V packs per chassis at 20 kg each (
 battery_z_m = 0.0                  # battery inside the 80 mm frame gap, at the chassis centre
 water_rigid_z_m = 0.10             # PLACEHOLDER: tank at axle height between and beside the wheels, so the CG hangs below the axle
 slosh_pivot_z_m = 0.27             # PLACEHOLDER: slosh mass hangs 0.18 m below this, at 0.09 m above the chassis centre
+
+[actuators]
+# Wheel velocity servos. Ground thrust per m/s of speed error is kv / r^2, so the bigger tyre needs kv scaled by (0.2286 / 0.15)^2 = 2.32
+# to keep the grip stiffness the A1/A2 values (45 / 35) were tuned for. Without it the lead turned at under half A2's rate in the selfcheck.
+# Revisit with the real gearing (kv is the motor damping seen at the wheel).
+lead_wheel_kv = 104.4
+trailer_wheel_kv = 81.2

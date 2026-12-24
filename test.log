@@ -1,0 +1,37 @@
+
+C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover>git pull 
+Updating a90c7d8..9b4f359
+Fast-forward
+ configs/A4.toml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover>uv run main.py A4 --selfcheck --tests 1- 
+PASS | hinge: +yaw command gives + IR relative yaw | peak IR yaw +3.3 deg after a +23 deg total command (both tubes 0.2 rad)
+PASS | hinge: +yaw swings the follower to the RIGHT (-y) | peak follower lateral offset in the lead frame -0.056 m
+PASS | hinge: -yaw command gives - IR relative yaw | peak IR yaw -3.3 deg after a -23 deg total command (both tubes 0.2 rad)
+PASS | hinge: -yaw swings the follower to the LEFT (+y) | peak follower lateral offset in the lead frame +0.056 m
+[planner] WARNING: corner 1 at (10.0, 0.0): turn 90 deg fits radius 1.10 m but the chain needs >= 1.93 m; space the waypoints further apart
+[planner] WARNING: corner 2 at (10.0, 2.2): turn 90 deg fits radius 1.10 m but the chain needs >= 1.93 m; space the waypoints further apart
+[planner] WARNING: corner 3 at (0.0, 2.2): turn 90 deg fits radius 1.10 m but the chain needs >= 1.93 m; space the waypoints further apart
+[planner] WARNING: corner 4 at (0.0, 4.4): turn 90 deg fits radius 1.10 m but the chain needs >= 1.93 m; space the waypoints further apart
+PASS | chain: kappa +0.15 turns the lead LEFT | heading change +23.0 deg in 5 s (ideal about +39)
+PASS | chain: kappa +0.15 gives IR yaw NEGATIVE (follower yaw is negative in a left turn) | IR yaw at the end -19.5 deg (hinge command -18.4 deg)
+PASS | chain: kappa -0.15 turns the lead RIGHT | heading change -24.2 deg in 5 s (ideal about -39)
+PASS | chain: kappa -0.15 gives IR yaw POSITIVE (follower yaw is negative in a left turn) | IR yaw at the end +17.0 deg (hinge command +18.4 deg)
+PASS | consistency: controller hinge command for a left turn is NEGATIVE (follower yaw is negative in a left turn) | yaw_gain -1.00 x joint_yaw_sign +1 -> command -18.4 deg for kappa +0.15
+PASS | geometry: hitch yaw before collision covers the chain turn (kappa 0.15, longest bars) | needs 18.4 deg total tube yaw; first collision longest bars none (none up to 180 deg), shortest bars 66.4 deg (chassis outlines meet); tube range allows 50.0 deg; tightest circle 2.32 m longest bars, 1.27 m shortest
+RESULT | ALL CHECKS PASSED | build_tag see header
+Saved C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover\sim_test_log.csv
+
+C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover>make stamps/git/.sim_test_log.csv.stamp 
+uv run python "-c" "import os; os.makedirs(r'stamps/git', exist_ok=True)"
+git add sim_test_log.csv
+git diff --cached --quiet || (git commit "-m" "Auto updates" && git push)
+[main 80e327d] Auto updates
+ 1 file changed, 285 insertions(+), 285 deletions(-)
+uv run python "-c" "open(r'stamps/git/.sim_test_log.csv.stamp', 'w').close()"
+
+C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover>REM uv run main.py A4 --selfcheck --tests 1- --set bars.yaw_kp=4000 --set bars.yaw_kv=80 
+
+C:\Users\rjwil\LocalDocuments\GitProjects\AGV_Rover>REM make stamps/git/.sim_test_log.csv.stamp 
+3

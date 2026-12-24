@@ -213,3 +213,8 @@ endif
 
 OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
 	"$(FREECADCMD)" "$<"
+
+.PHONY: Runtesterscript
+Runtesterscript:
+	runtestscripts.cmd
+

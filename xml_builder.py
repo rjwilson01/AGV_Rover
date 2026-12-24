@@ -1,5 +1,5 @@
 from bar_geometry import bar_packaging_warnings, pivot_x_m, validate_bar_config, warn_once
-from config import AGVConfig, CHASSIS_WITH_BARS
+from config import AGVConfig, CHASSIS_WITH_BARS, CHASSIS_NO_CABLES
 
 SITE_CORNERS = (
     ("tl",  1,  1),
@@ -258,7 +258,8 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     s_f_min, s_f_max = f_min - p, f_max - p      # pivot-to-ball reach of the front bar
     has_rear_slider = r_max > r_min
     has_front_slider = f_max > f_min
-    d = cfg.coupling_pin_spacing_m      # > 0: ball replaced by the pitch pin / swivel / yaw pin coupling part
+    brace = cfg.chassis_type in CHASSIS_NO_CABLES      # A3: pitch hinge on the rear tube, roll hinge on the front tube, rigid tip
+    d = 0.0 if brace else cfg.coupling_pin_spacing_m      # > 0: ball replaced by the pitch pin / swivel / yaw pin coupling part
     margin = cfg.bar_yaw_hinge_margin_deg
     rear_lo, rear_hi = cfg.rear_bar_yaw_range_deg[0] - margin, cfg.rear_bar_yaw_range_deg[1] + margin
     front_lo, front_hi = cfg.front_bar_yaw_range_deg[0] - margin, cfg.front_bar_yaw_range_deg[1] + margin
@@ -271,7 +272,9 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
     else:
         j_idx = idx - 1
         rod_len_f = max(0.05, s_f_min - 0.02)
-        if d > 0:
+        if brace:
+            add(0, f'<body name="t{idx}_front_socket" pos="0 0 0">')      # rigid tip: no joint between the two bars
+        elif d > 0:
             # Coupling part: pitch pin (horizontal), roll swivel, yaw pin (vertical) d further along. Rb = Ry(a) Rx(phi) Rz(b).
             sw, yw = cfg.coupling_swivel_range_deg, cfg.coupling_yaw_pin_range_deg
             add(0, f'<body name="t{idx}_pitch_pin" pos="{d:.4f} 0 0">')
@@ -292,7 +295,7 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
             add(0, f'<body name="t{idx}_front_socket" pos="0 0 0">')
             add(1, f'<joint name="ball_joint_{j_idx}" type="ball" pos="0 0 0" '
                    f'damping="{cfg.ball_joint_damping}" limited="true" range="0 {cfg.ball_joint_limit_deg}"/>')
-        add(1, f'<geom name="hitch_{j_idx}_ball" type="sphere" pos="0 0 0" size="0.036" material="cable_mat"/>')
+        add(1, f'<geom name="hitch_{j_idx}_ball" type="sphere" pos="0 0 0" size="0.036" material="{"drawbar" if brace else "cable_mat"}"/>')
         # Front bar (rod) is fixed to the ball socket and slides inside the front tube
         add(1, f'<geom name="t{idx}_drawbar_front_rod" type="capsule" fromto="0 0 0 -{rod_len_f:.3f} 0 0" '
                f'size="0.022" mass="2.0" material="drawbar" contype="0" conaffinity="0"/>')
@@ -301,6 +304,9 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         if has_front_slider:
             add(2, f'<joint name="slide_front_{idx}" type="slide" axis="1 0 0" '
                    f'limited="true" range="0 {f_max - f_min:.4f}" damping="{cfg.bar_slide_damping:g}"/>')
+        if brace:        # the follower's front bar rolls about its own axis (c2fdbo): free, damped
+            add(2, f'<joint name="roll_front_{idx}" type="hinge" axis="1 0 0" damping="{cfg.bar_roll_damping:g}" '
+                   f'limited="true" range="-{cfg.bar_roll_range_deg:g} {cfg.bar_roll_range_deg:g}"/>')
         add(2, f'<geom name="t{idx}_drawbar_front_tube" type="capsule" fromto="0 0 0 {max(0.05, s_f_min - 0.02):.3f} 0 0" '
                f'size="0.032" mass="3.0" material="drawbar" contype="0" conaffinity="0"/>')
         # The trailer pivots about the tube origin (its front pivot, p ahead of the trailer centre)
@@ -343,6 +349,9 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         add(lv, f'<body name="t{idx}_rear_tube" pos="{-p:.3f} 0 0">')
         add(lv + 1, f'<joint name="yaw_rear_{idx}" type="hinge" axis="0 0 1" '
                     f'damping="{damp}" limited="true" range="{rear_lo:.2f} {rear_hi:.2f}"/>')
+        if brace:        # pitch hinge c1rdbp at the bar's root, after the yaw hinge; the brace servo holds it (act_pitch_rear_)
+            add(lv + 1, f'<joint name="pitch_rear_{idx}" type="hinge" axis="0 1 0" damping="{cfg.bar_yaw_damping}" '
+                        f'limited="true" range="-{cfg.brace_pitch_range_deg:g} {cfg.brace_pitch_range_deg:g}"/>')
         add(lv + 1, f'<geom name="t{idx}_drawbar_rear_tube" type="capsule" fromto="0 0 0 -{max(0.05, s_r_min - 0.02):.3f} 0 0" '
                     f'size="0.032" mass="3.0" material="drawbar" contype="0" conaffinity="0"/>')
         # Rear bar (rod) slides inside the rear tube; its tip carries the next trailer's ball joint
@@ -428,14 +437,14 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
     is_var = (cfg.chassis_type in CHASSIS_WITH_BARS)
     bars = cfg.bar_yaw_control
     if bars and not is_var:
-        raise ValueError("[bars] yaw_control = true requires [drawbar] chassis = \"A2\" or \"A4\"")
+        raise ValueError("[bars] yaw_control = true requires [drawbar] chassis = \"A2\", \"A3\" or \"A4\"")
     if bars:
         validate_bar_config(cfg)
         for w in bar_packaging_warnings(cfg):
             warn_once("bars", w)
     trailers_xml = _build_trailer_body_bars(1, cfg) if bars else _build_trailer_body(1, cfg)
     tendons, wheel_acts, capstan_acts, slide_acts = [], [], [], []
-    no_cables = (cfg.chassis_type == "A1" and cfg.hitch_joint == "yaw_roll")      # A1: no cables, the bar and hinges hold the train
+    no_cables = (cfg.chassis_type == "A1" and cfg.hitch_joint == "yaw_roll") or cfg.chassis_type in CHASSIS_NO_CABLES      # A1: no cables, the bar and hinges hold the train
     r_min, r_max = cfg.rear_bar_range_m
     f_min, f_max = cfg.front_bar_range_m
 
@@ -479,6 +488,12 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
                     f'kp="{cfg.bar_yaw_kp}" kv="{cfg.bar_yaw_kv}" '
                     f'forcerange="-{cfg.bar_yaw_max_torque_nm} {cfg.bar_yaw_max_torque_nm}"/>'
                 )
+
+        if cfg.chassis_type in CHASSIS_NO_CABLES:
+            slide_acts.append(
+                f'\t\t<position name="act_pitch_rear_{i}" joint="pitch_rear_{i}" kp="{cfg.brace_pitch_kp:g}" kv="{cfg.brace_pitch_kv:g}" '
+                f'forcerange="-{cfg.brace_pitch_max_torque_nm:g} {cfg.brace_pitch_max_torque_nm:g}"/>'
+            )
 
         if is_var and (r_max > r_min):
             slide_acts.append(

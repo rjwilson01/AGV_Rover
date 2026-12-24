@@ -1,0 +1,65 @@
+[drawbar]
+controller_class = "A3Controller"
+chassis = "A3"
+# rear_bar_range_m / front_bar_range_m are not used: [bars] tube_outward_m derives them (config.derived_bar_range_m).
+# Limit on the commanded trailer-to-trailer yaw per hitch (rear bar yaw + front bar yaw + ball yaw).
+# The per-bar tube limits are in [bars] below; ball_joint_limit_deg is the physical stop on the ball.
+yaw_angle_range_deg = [-40.0, 50.0]
+telescoping_kp = 18000.0
+telescoping_kv = 900.0
+telescoping_max_force_n = 8000.0
+
+[geometry]
+ball_joint_limit_deg = 55.0
+
+[controller]
+# History: joint_yaw_sign = -1 was only compensating for the IR wheel mapping steering the lead the wrong way
+# (measured yaw rate was -1x commanded, so the lead steered away from its path). With that mapping fixed the
+# physical convention applies: yaw_gain < 0 already makes the follower yaw negative in a left turn.
+joint_yaw_sign = 1.0           # follower yaw relative to its leader is negative in a left turn
+levels_pose_correction = true       # L3: also null the measured-vs-desired pose error (needs measured poses: --view sandbox only so far; always on while the Levels window is in manual mode)
+levels_trail = "measured"           # the followers' path: "measured" = where the lead really went (breadcrumbs), "commanded" = its commanded-curvature history
+levels_kx = 1.0                     # L3 along-track gain (1/s)
+levels_ky = 1.0                     # L3 cross-track gain (1/m^2)
+levels_kth = 1.0                    # L3 heading gain (1/s)
+control_levels = true           # layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law
+wheel_speed_from_ir = true     # follower wheel speeds from the measured (IR) joint yaw and hitch kinematics
+active_path = "u_turn_orchard"
+v_center_mps = 1.05
+lookahead_dist_m = 1.60
+max_curvature = 0.55
+yaw_gain = -1.00
+actuator_lead_offset_m = 0.35
+
+[bars]
+# A3 (brace bar): rigid tip between the two bars (no ball or coupling part), a pitch hinge at the root of the rear bar held by a brace servo
+# (brace_pitch_*), a roll hinge on the follower's front bar (roll_*), yaw tubes and telescoping bars as on A2. No cables.
+brace_pitch_kp = 8000.0               # N*m per rad at the pitch hinge (PLACEHOLDER: set from the brace geometry and the tongue load)
+brace_pitch_kv = 400.0
+brace_pitch_max_torque_nm = 1500.0
+brace_pitch_range_deg = 20.0
+roll_range_deg = 30.0                 # roll freedom of the follower's front bar (PLACEHOLDER)
+roll_damping = 2.0
+# Each drawbar sits in a tube that pivots (yaw) near the trailer edge. The simulation commands the tube
+# yaw angle directly (the real build drives it with pull/pull cables); the bar length is the separate
+# slider actuator. The ball joint between the two bar tips is passive, and the 4 trailer-to-trailer
+# cables are kept as on chassis A. Values below are PLACEHOLDERS - replace with the real build.
+yaw_control = true
+rear_yaw_range_deg = [-25.0, 25.0]    # commanded yaw range of each rear tube (rear bar of trailer n)
+front_yaw_range_deg = [-25.0, 25.0]   # commanded yaw range of each front tube (front bar of trailer n+1)
+pivot_inset_m = 0.05                  # tube pivot sits this far inside the chassis end
+tube_outward_m = 0.60                 # TOx: tube length outward of the pivot. Bar reach from the pivot: TOx .. 2*TOx + Cx - pivot_inset - min_engagement (bars 1.00 .. 1.90 m from the chassis centre; was a fixed 1.00 .. 1.50)
+pin_spacing_m = 0.0                   # coupling part: pitch pin to yaw pin (Balljoint part.fcmacro). 0 = the old single ball joint. Bar lengths are measured to the YAW pin
+coupling_yaw_range_deg = 85.0         # yaw pin travel either side of straight
+coupling_swivel_range_deg = 45.0      # roll swivel travel either side of straight
+yaw_kp = 400.0                        # tube yaw position actuator gain (N*m per rad)
+yaw_kv = 20.0                         # tube yaw actuator damping (N*m per rad/s)
+yaw_max_torque_nm = 200.0
+yaw_damping = 2.0                     # passive hinge damping
+yaw_hinge_margin_deg = 5.0            # hinge stop sits this far beyond the commanded range
+
+[actuators]
+# Scales the hitch cables' force, stiffness and damping: 1 = as built, 0 = no cables. It must be in THIS table: until 2026-12-21 it sat under
+# [controller] with the value 0.25 and was silently ignored, so the 2026-12-19 cable test ran with full cables.
+# With 0 the two-wheeled chassis have nothing holding their pitch and roll (the ball joint is free and the CG is 0.18 m above the axle), so they tip.
+cable_strength = 0.0     # A3 has no cables (the XML builder also makes the tendons force-free)

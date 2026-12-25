@@ -4,3 +4,44 @@ uv run main.py A4 --selfcheck --tests 1-
 make stamps/git/.sim_test_log.csv.stamp
 REM uv run main.py A4 --selfcheck --tests 1- --set bars.yaw_kp=4000 --set bars.yaw_kv=80
 REM make stamps/git/.sim_test_log.csv.stamp
+
+REM ===== 2026-12-26: pull, then re-check A2 / A4 and try A3 for the first time =====
+git pull
+
+REM A2 selfcheck: hinge signs, chain turns left and right, hitch geometry. A2 now runs on its real 0.15 m wheels (the 0.35 m overlays are gone), so confirm it still passes
+uv run main.py A2 --selfcheck --tests 1-
+make stamps/git/.sim_test_log.csv.stamp
+
+REM A4 selfcheck: must still pass with yaw_kp 1500 / yaw_kv 40 (left +23, right -24 deg expected). Regression only
+uv run main.py A4 --selfcheck --tests 1-
+make stamps/git/.sim_test_log.csv.stamp
+
+REM A3 selfcheck, FIRST RUN (brace bar: no cables, rigid tip, pitch servo, roll-free front bar). Never run in MuJoCo. Watch: does the train stay upright (pitch held by the brace), do both chain turns pass, do the hinge tests give the right IR yaw sign
+uv run main.py A3 --selfcheck --tests 1-
+make stamps/git/.sim_test_log.csv.stamp
+
+REM A3 selfcheck with a stiffer brace: if the chassis tips or rocks in the run above, this shows whether brace stiffness is the lever (default 8000 N*m/rad)
+uv run main.py A3 --selfcheck --tests 1- --set bars.brace_pitch_kp=20000 --set bars.brace_pitch_kv=1000
+make stamps/git/.sim_test_log.csv.stamp
+
+REM A3 selfcheck with stiffer tube yaw servos: A4 needed this to hold the tube angle against the load; same trial for A3 if the right-turn heading is short
+uv run main.py A3 --selfcheck --tests 1- --set bars.yaw_kp=1500 --set bars.yaw_kv=40
+make stamps/git/.sim_test_log.csv.stamp
+
+REM A3 timed test: the scripted turns and U-turn on A3, with the Forces (F2) and Levels (F6) windows. Look for pitch or roll of the chassis, the pitch brace torque and the tubes hitting their stops
+make run_timed_test CONTROLLER=A3
+
+REM A2 timed test on its own physics (no overlays): the baseline to compare the A3 run with
+make run_timed_test CONTROLLER=A2
+
+REM Headless unit tests added this week: direct actuator mappings, bar range, and the Actuators window build (no MuJoCo needed)
+uv run python test_direct.py
+uv run python test_bar_range.py
+
+REM View run on A2: open the control window and tick Actuators. Check Direct on chassis 1 wheels (joystick drives it), the combined bar length and yaw, and the cable combine modes (top/bottom/yaw and port/starboard/pitch; pitch must move top and bottom cables in opposite directions). Left/right wheel sign needs confirming
+make view CONTROLLER=A2
+
+REM Same view run on A3: the Actuators column shows the pitch brace slider instead of cables. Move it and check the follower chassis pitches
+make view CONTROLLER=A3
+
+REM Parameters window: click a group heading to fold it, Collapse all / Expand all, and check the filter still shows matches inside a folded group (use the view run above)

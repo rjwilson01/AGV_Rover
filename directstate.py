@@ -98,6 +98,58 @@ class DirectState:
                     if k not in ("has_hitch", "has_bars", "has_cables", "has_brace", "index"):
                         setattr(new, k, v)
 
+    def set_remote(self, index: int, msg: dict) -> None:
+        """Apply one chassis's fields from the tablet page. Every value is clipped here (the page does not know the config ranges):
+        lengths and yaws arrive as fractions (len_frac_*: 0 = shortest, 1 = longest; *_yaw_frac and brace_frac: -1..1 of the travel)."""
+        if not 1 <= index <= len(self.panels) or not isinstance(msg, dict):
+            return
+        p, cfg = self.panels[index - 1], self.cfg
+
+        def num(k, lo, hi, default=0.0):
+            try:
+                return float(np.clip(float(msg[k]), lo, hi))
+            except (KeyError, TypeError, ValueError):
+                return default
+
+        for k in ("wheels_on", "wheels_combined", "hitch_on", "len_combined", "yaw_combined", "cables_combined"):
+            if k in msg:
+                setattr(p, k, bool(msg[k]))
+        if "wheel_l" in msg:
+            p.wheel_l = num("wheel_l", -1.5, 1.5)
+        if "wheel_r" in msg:
+            p.wheel_r = num("wheel_r", -1.5, 1.5)
+        if isinstance(msg.get("joy"), (list, tuple)) and len(msg["joy"]) == 2:
+            p.joy[:] = [float(np.clip(float(v), -1.0, 1.0)) for v in msg["joy"]]
+        if "cable_mode" in msg:
+            mode = CABLE_MODES[1 if int(num("cable_mode", 0, 1)) == 1 else 0]
+            if mode != p.cable_mode:
+                p.set_cable_mode(mode)
+        if isinstance(msg.get("combo_mm"), (list, tuple)) and len(msg["combo_mm"]) == 3:
+            p.combo_mm[:] = [float(np.clip(float(v), -150.0, 150.0)) for v in msg["combo_mm"]]
+        if isinstance(msg.get("cable_mm"), dict):
+            for c in ("tl", "tr", "bl", "br"):
+                if c in msg["cable_mm"]:
+                    p.cable_mm[c] = float(np.clip(float(msg["cable_mm"][c]), -150.0, 150.0))
+        if "len_frac_rear" in msg:
+            lo, hi = cfg.rear_bar_range_m
+            p.len_rear = lo + num("len_frac_rear", 0.0, 1.0) * (hi - lo)
+        if "len_frac_front" in msg:
+            lo, hi = cfg.front_bar_range_m
+            p.len_front = lo + num("len_frac_front", 0.0, 1.0) * (hi - lo)
+        rl, rh = cfg.rear_bar_yaw_range_deg
+        fl, fh = cfg.front_bar_yaw_range_deg
+
+        def span(frac, lo, hi):
+            return frac * (hi if frac >= 0.0 else -lo)
+        if "yaw_total_frac" in msg:
+            p.yaw_total = span(num("yaw_total_frac", -1.0, 1.0), rl + fl, rh + fh)
+        if "yaw_rear_frac" in msg:
+            p.yaw_rear = span(num("yaw_rear_frac", -1.0, 1.0), rl, rh)
+        if "yaw_front_frac" in msg:
+            p.yaw_front = span(num("yaw_front_frac", -1.0, 1.0), fl, fh)
+        if "brace_frac" in msg:
+            p.brace_deg = num("brace_frac", -1.0, 1.0) * cfg.brace_pitch_range_deg
+
     def any_on(self) -> bool:
         return any(p.wheels_on or p.hitch_on for p in self.panels)
 

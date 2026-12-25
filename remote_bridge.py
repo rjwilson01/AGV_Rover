@@ -18,6 +18,7 @@ class TabletRemoteBridge:
         self.heights: list[float] | None = None
         self.toggles: dict[str, bool] = {}
         self.pending_actions: list[str] = []
+        self.direct: dict | None = None          # latest 'direct' (Actuators page) message, consumed once by the control window
 
     def poll(self) -> bool:
         """Drain queued UDP packets. Returns True if at least one packet arrived."""
@@ -37,6 +38,8 @@ class TabletRemoteBridge:
                     self.heights = [float(v) for v in msg["heights"]]
                 if "toggles" in msg:
                     self.toggles.update({k: bool(v) for k, v in msg["toggles"].items()})
+                if isinstance(msg.get("direct"), dict):
+                    self.direct = msg["direct"]
                 if msg.get("action"):
                     self.pending_actions.append(str(msg["action"]))
             except BlockingIOError:

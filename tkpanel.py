@@ -70,10 +70,10 @@ class ControlWindow:
         wf.pack(fill="x", padx=6, pady=2)
         self.sub = {}
         self.sub_vars = {}
-        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = None
+        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = self.actwin = None
         has_levels = bool(sandbox is not None and hasattr(sandbox.controller, "measured_world") and getattr(sandbox.cfg, "control_levels", False))
-        self._want = dict(zip(("forces", "config", "params", "levels", "plates"), tuple(show) + (has_levels, True)))
-        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates")):
+        self._want = dict(zip(("forces", "config", "params", "levels", "plates", "actuators"), tuple(show) + (has_levels, True, False)))
+        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates"), ("actuators", "Actuators")):
             var = tk.BooleanVar(value=bool(self._want[key]))
             self.sub_vars[key] = var
             tk.Checkbutton(wf, text=label, variable=var, command=lambda k=key: self._toggle_sub(k)).pack(side="left")
@@ -322,7 +322,11 @@ class ControlWindow:
         if sandbox is not None and hasattr(sandbox.controller, "measured_world"):
             self.levelswin = LevelsWindow(self.root, sandbox, ctl, tk)
         self.plateswin = PlatesWindow(self.root, ctl, self.session, tk, self._changed, self.request_reload, sandbox)
-        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin}
+        if sandbox is not None:
+            from actuatorwin import ActuatorWindow
+            self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk)
+        self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin,
+                    "actuators": self.actwin}
         for key, w in self.sub.items():
             if w is not None:
                 w.set_visible(bool(self._want[key]))
@@ -439,6 +443,8 @@ class ControlWindow:
             self.levelswin.rebind(sandbox, ctl)
         if self.plateswin is not None:
             self.plateswin.rebind(ctl, sandbox)
+        if self.actwin is not None:
+            self.actwin.rebind(ctl, sandbox)
         for w in (self.configwin, self.paramwin):
             if w is not None:
                 w.refresh(force=True)

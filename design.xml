@@ -691,6 +691,7 @@
     <type id="B" status="design">With cables and no brace bar (the A2 style).</type>
     <type id="C" status="design">With a brace bar and no cables (the A3 style). Renamed A3 on 2026-12-22; no work done on it.</type>
     <type id="A4" status="design" src="user, 2026-12-22">Hanging chassis for algorithm A4 (A2's bars, tubes and cables): 500 mm wide 4080 frame, 16x8-7 go-kart tyres (~405-410 mm OD, ~180-200 mm wide), axles bolted to ascenders 100 mm above the top of the 4080 so the frame hangs below the axles. Electronics inside the 80 mm frame gap, plate under the frame, mower attachment underneath, sprayer tank above the axles. Battery size and the drop are to be settled in FreeCAD.</type>
+    <type id="A3" status="modelled-untested" src="user, 2026-12-24">Brace-bar chassis for algorithm A3, first pass: A2 chassis physics as a placeholder (configs/chassis/A3.toml), no cables (the tendons are force-free), rigid tip between the two bars, a pitch hinge on the rear tube held by a brace position servo (configs/A3.toml [bars] brace_pitch_*), a roll hinge on the follower's front bar. The brace is a pitch servo, not the real mast, ring and linear brace (user's answer to the brace-model question was unclear; this was the default taken). A3Controller reuses A2's yaw and length laws with the brace held level. Not run in MuJoCo yet; the A3 build is parked while the user returns to A2 for the view runs (Makefile CONTROLLER = A2, 2026-12-26).</type>
     <maps_to_algo status="design" src="user, 2026-12-22">Chassis and algorithm share a name: chassis A1/A2/A3/A4 go with algorithm A1/A2/A3/A4 (the old letters A, B, C are A1, A2, A3).</maps_to_algo>
     <train_macros status="design" src="user, 2026-12-11">The FreeCAD train macros link a chassis with or without front and rear drawbars. Linkable units are rigid (see Subdesigns/README.md); articulation is between units.</train_macros>
   </chassis_types>
@@ -748,6 +749,8 @@
     <reverse_wheel_sign_fixed status="design" src="handoff_2026-11-22">true</reverse_wheel_sign_fixed>
     <!-- The planner assumes two equal bars and a point hitch; it needs the three-part drawbar version
          (planner_hitch_model = "three_part" exists but is flag-gated; see the README changelog). -->
+  <!-- Actuators window (user, 2026-12-26): one Tk column per chassis in the --view sandbox -->
+  <actuators_window status="built-untested" src="user, 2026-12-26">One column per chassis with its wheels and the hitch behind it; the last chassis has wheels only. Each column's wheels and hitch have a Direct switch that overrides the controller's laws. Combine boxes: two wheels become one joystick; rear + front bar length (dbl) become one; rear + front tube yaw (dby) become one total yaw shared equally; four cables become three, in mode top / bottom / yaw (yaw = + on the port pair, - on the starboard pair) or port / starboard / pitch (pitch = + on the upper pair, - on the lower pair, so the pair midpoint stays at zero). Cable sliders are mm from the geometric neutral length for the commanded tube yaws and bar lengths. Code: directstate.py (state and mapping), actuatorwin.py (Tk), test_direct.py. tablet_runner/controller.html only has the law switches and was not changed.</actuators_window>
   </sim>
 
 </design>

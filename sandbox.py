@@ -224,6 +224,7 @@ class Sandbox:
                     data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (
                         calc_cable_len(-y_cmd, -p_ball, r_ball, ys, zs, cfg, rear_bar_m=r_cmd, front_bar_m=f_cmd)
                         - cfg.cable_preload_offset_m)
+        ctl.direct.apply(self, ctl.get("joy_speed_max"))          # Actuators window: hand-driven wheels / hitches override the laws
         if self.rig:
             self._rig_step()
         self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir, bar_lengths=list(bar_lengths))

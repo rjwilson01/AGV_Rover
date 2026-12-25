@@ -147,6 +147,8 @@ class ManualControls:
             Param("level_pitch", "level: pitch each chassis is held at (nose up +)", "deg", 0.0, 0.0, -20.0, 20.0, 1.0),
             Param("level_max", "level: largest wheel speed the law may add", "rad/s", 3.0, 3.0, 0.5, 10.0, 0.5),
         ]
+        from directstate import DirectState
+        self.direct = DirectState(cfg)       # Actuators window: every wheel, bar and cable driven by hand (see directstate.py)
         self.readout = ""        # filled by the sandbox each frame: commanded vs measured values
 
     def copy_state_from(self, old: "ManualControls") -> None:
@@ -163,6 +165,7 @@ class ManualControls:
         if old.level_poses is not None and len(old.level_poses) == self.cfg.num_trailers:
             self.level_manual, self.level_poses = old.level_manual, list(old.level_poses)
         self.pause_on_compression = old.pause_on_compression
+        self.direct.copy_state_from(old.direct)
         self.sel = min(old.sel, len(self.params) - 1)
 
     # -- values ---------------------------------------------------------------------------------------------------
@@ -170,6 +173,7 @@ class ManualControls:
         return next(p.value for p in self.params if p.key == key)
 
     def reset_all(self) -> None:
+        self.direct.reset()
         for p in self.params:
             p.value = p.default
         self.centre_joystick()

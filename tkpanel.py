@@ -1041,6 +1041,8 @@ class ParamWindow(_SubWindow):
         e = tk.Entry(top, textvariable=self.filter, width=24)
         e.pack(side="left")
         self.filter.trace_add("write", lambda *a: self._apply_filter())
+        tk.Button(top, text="Collapse all", command=lambda: self.collapse_all(True)).pack(side="left", padx=(10, 0))
+        tk.Button(top, text="Expand all", command=lambda: self.collapse_all(False)).pack(side="left")
         tk.Button(top, text="Reload XML", command=on_reload).pack(side="right")
         self.banner = tk.Label(top, text="", fg="#b00000", anchor="e")
         self.banner.pack(side="right", padx=8)
@@ -1059,7 +1061,8 @@ class ParamWindow(_SubWindow):
         self.status = tk.Label(self.win, anchor="w", justify="left", wraplength=1300)
         self.status.pack(fill="x", padx=6)
         self.rows = {}            # key -> dict(var, ent, lab, src, undo, widgets, wtype)
-        self.headers = []         # [(header widget, [keys of its rows])]
+        self.headers = []         # [(header widget, [keys of its rows], (pane, group))]
+        self.collapsed = set()
         self._built = None
         self.refresh(force=True)
 
@@ -1070,6 +1073,8 @@ class ParamWindow(_SubWindow):
             for w in sc.inner.winfo_children():
                 w.destroy()
         self.rows, self.headers = {}, []
+        if not hasattr(self, "collapsed"):
+            self.collapsed = set()                  # (pane, group) headings folded shut; kept across rebuilds
         order = {g: n for n, g in enumerate(ui.group_order())}
         unused = "Unused by the code (typo?)"
 
@@ -1085,11 +1090,13 @@ class ParamWindow(_SubWindow):
             sc = self.panes[kind]
             if last[kind] != group(r):
                 last[kind] = group(r)
-                hdr = tk.Label(sc.inner, text=group(r), anchor="w", bg="#dde6f0", font=("TkDefaultFont", 9, "bold"))
+                hdr = tk.Label(sc.inner, text=group(r), anchor="w", bg="#dde6f0", font=("TkDefaultFont", 9, "bold"), cursor="hand2")
                 hdr.grid(row=n[kind], column=0, columnspan=4, sticky="we", pady=(6, 0))
+                hkey = (kind, group(r))
+                hdr.bind("<Button-1>", lambda e, k=hkey: self._toggle_group(k))
                 n[kind] += 1
                 members = []
-                self.headers.append((hdr, members))
+                self.headers.append((hdr, members, hkey))
             i = n[kind]
             n[kind] += 1
             members.append(r.key)
@@ -1161,8 +1168,22 @@ class ParamWindow(_SubWindow):
             shown[key] = show
             for widget in w["widgets"]:
                 (widget.grid if show else widget.grid_remove)()
-        for hdr, keys in self.headers:
+        for hdr, keys, hkey in self.headers:
+            folded = hkey in self.collapsed and not text        # a filter always shows its matches
+            if folded:
+                for k in keys:
+                    for widget in self.rows[k]["widgets"]:
+                        widget.grid_remove()
+            hdr.config(text=("\u25b8 " if folded else "\u25be ") + hkey[1] + (f"  ({len(keys)})" if folded else ""))
             (hdr.grid if any(shown.get(k, False) for k in keys) else hdr.grid_remove)()
+
+    def _toggle_group(self, hkey) -> None:
+        self.collapsed.symmetric_difference_update({hkey})
+        self._apply_filter()
+
+    def collapse_all(self, on: bool) -> None:
+        self.collapsed = {h[2] for h in self.headers} if on else set()
+        self._apply_filter()
 
     def _help(self, key: str) -> None:
         txt = self.session.help_text(key)

@@ -89,8 +89,40 @@ def test_window_builds_and_toggles():
         w._all_off()
 
 
+def test_remote_setter_clips_and_maps():
+    cfg = config.load_config("A2")
+    ds = DirectState(cfg)
+    ds.set_remote(1, {"wheels_on": True, "joy": [5, -9], "len_frac_rear": 2, "yaw_total_frac": -3, "cable_mode": 1,
+                      "combo_mm": [999, 0, -999], "wheel_l": 9, "bogus": 1})
+    p = ds.panels[0]
+    assert p.wheels_on and p.joy == [1.0, -1.0] and p.wheel_l == 1.5
+    assert np.isclose(p.len_rear, cfg.rear_bar_range_m[1])
+    rl, fl = cfg.rear_bar_yaw_range_deg[0], cfg.front_bar_yaw_range_deg[0]
+    assert np.isclose(p.yaw_total, rl + fl)                  # -1 of the travel, whatever the config range is
+    assert p.cable_mode == CABLE_MODES[1] and p.combo_mm == [150.0, 0.0, -150.0]
+    ds.set_remote(99, {"wheels_on": True})                   # out of range: ignored
+    ds.set_remote(1, "junk")
+    assert not ds.panels[1].wheels_on
+
+
+def test_bridge_keeps_direct():
+    import json, socket
+    from remote_bridge import TabletRemoteBridge
+    br = TabletRemoteBridge(port=0)
+    port = br.sock.getsockname()[1]
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.sendto(json.dumps({"left": {"x": 0, "y": 0}, "direct": {"1": {"wheels_on": True}}}).encode(), ("127.0.0.1", port))
+    import time
+    time.sleep(0.05)
+    br.poll()
+    assert br.direct == {"1": {"wheels_on": True}}
+    br.close()
+
+
 if __name__ == "__main__":
     test_mappings()
     test_apply_writes_only_direct_panels()
     test_window_builds_and_toggles()
+    test_remote_setter_clips_and_maps()
+    test_bridge_keeps_direct()
     print("ok")

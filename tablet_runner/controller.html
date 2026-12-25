@@ -66,6 +66,19 @@
       background: #1e90ff; border: 2px solid #fff; border-radius: 6px;
       transform: translateY(50%); pointer-events: none;
     }
+    #act { display: none; flex: 1; overflow: auto; background: #181818; padding: 6px; gap: 8px; white-space: nowrap; touch-action: pan-x pan-y; }
+    #act.on { display: flex; }
+    #act .col { display: inline-block; vertical-align: top; min-width: 250px; background: #222; border-radius: 9px; padding: 6px 8px; margin-right: 8px; white-space: normal; }
+    #act .col h3 { margin: 0 0 4px; font-size: 14px; color: #1e90ff; }
+    #act .grp { border-top: 1px solid #333; margin-top: 5px; padding-top: 4px; font-size: 12px; }
+    #act .grp b { color: #aaa; }
+    #act label.row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
+    #act label.row span { width: 92px; color: #bbb; }
+    #act input[type="range"] { flex: 1; min-width: 110px; touch-action: pan-y; }
+    #act .pad { position: relative; width: 120px; height: 120px; margin: 4px auto; background: #2a2a2a; border: 1px solid #444; border-radius: 10px; touch-action: none; }
+    #act .pad .knob { position: absolute; width: 16px; height: 16px; border-radius: 8px; background: #1e90ff; transform: translate(-50%, -50%); pointer-events: none; }
+    #act select { background: #2f3542; color: #fff; border: none; border-radius: 6px; padding: 3px; font-size: 12px; }
+    .stepper { display: flex; align-items: center; gap: 4px; padding: 2px 6px; background: #262626; border-radius: 8px; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -85,8 +98,9 @@
     <label class="chk"><input type="checkbox" id="t_wheel_law" checked> Wheel Law</label>
     <label class="chk"><input type="checkbox" id="t_bar_len_law" checked> Bar-Len Law</label>
     <label class="chk"><input type="checkbox" id="t_bar_yaw_law" checked> Tube-Yaw Law</label>
-    <label class="chk"><input type="checkbox" id="t_ball_hold_ir"> Ball Hold IR</label>
     <button onclick="cycleTarget()" id="btn_target">Right Stick: Plate 1</button>
+    <span class="stepper">Chassis <button onclick="setChassis(-1)">-</button><b id="n_chassis">2</b><button onclick="setChassis(1)">+</button></span>
+    <button id="btn_act" class="primary" onclick="toggleActuators()">Actuators</button>
   </div>
 
   <div id="pads">
@@ -100,48 +114,34 @@
       <div class="readout" id="read_right">x: 0.00  y: 0.00</div>
     </div>
 
-    <div id="heights">
-      <div class="h-col">
-        <div class="h-label">P1 H (m)</div>
-        <div class="h-track" id="track_0">
-          <div class="h-fill" id="fill_0"></div>
-          <div class="h-thumb" id="thumb_0"></div>
-        </div>
-        <div class="h-val" id="hval_0">0.120</div>
-      </div>
-      <div class="h-col">
-        <div class="h-label">P2 H (m)</div>
-        <div class="h-track" id="track_1">
-          <div class="h-fill" id="fill_1"></div>
-          <div class="h-thumb" id="thumb_1"></div>
-        </div>
-        <div class="h-val" id="hval_1">0.120</div>
-      </div>
-    </div>
+    <div id="heights"></div>
   </div>
+
+  <div id="act"></div>
 
   <script>
     document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
-    const H_MIN = 0.0, H_MAX = 0.30, H_STEP = 0.005, H_DEFAULT = 0.120;
+    const H_MIN = 0.0, H_MAX = 2.0, H_STEP = 0.01, H_DEFAULT = 0.120;      // H_MAX = [viewer] plate_height_max_m
 
-    const targets = [
-      { act: 'target_plate1', label: 'Right Stick: Plate 1', title: 'PLATE 1 PITCH / ROLL (Right)' },
-      { act: 'target_plate2', label: 'Right Stick: Plate 2', title: 'PLATE 2 PITCH / ROLL (Right)' },
-      { act: 'target_hitch1', label: 'Right Stick: Hitch 1', title: 'HITCH 1 PITCH / ROLL (Right)' },
-    ];
+    // Number of chassis the page drives (the page cannot read it from the sim): set with the Chassis +/- buttons, remembered here.
+    let nChassis = 2;
+    try { nChassis = Math.min(8, Math.max(1, parseInt(localStorage.getItem('agv_nchassis')) || 2)); } catch (e) {}
+    let targets = [];
     let targetIdx = 0;
 
     const state = {
       left: { x: 0, y: 0 },
       right: { x: 0, y: 0 },
-      heights: [H_DEFAULT, H_DEFAULT],
+      heights: [],
       toggles: {
         latch: false, record: false, paused: false,
-        wheel_law: true, bar_len_law: true, bar_yaw_law: true, ball_hold_ir: false
+        wheel_law: true, bar_len_law: true, bar_yaw_law: true
       },
+      direct: {},
       action: null
     };
+    let directDirty = false;
 
     const statusEl = document.getElementById('status');
     let inflight = false, dirty = false;
@@ -152,6 +152,38 @@
         `x: ${state.left.x.toFixed(2)}  y: ${state.left.y.toFixed(2)}${latchTag}`;
       document.getElementById('read_right').textContent =
         `x: ${state.right.x.toFixed(2)}  y: ${state.right.y.toFixed(2)} [HELD]`;
+    }
+
+    function buildHeights() {
+      const box = document.getElementById('heights');
+      box.innerHTML = '';
+      while (state.heights.length < nChassis) state.heights.push(H_DEFAULT);
+      state.heights.length = nChassis;
+      for (let i = 0; i < nChassis; i++) {
+        const col = document.createElement('div');
+        col.className = 'h-col';
+        col.innerHTML = `<div class="h-label">P${i + 1} H (m)</div>
+          <div class="h-track" id="track_${i}"><div class="h-fill" id="fill_${i}"></div><div class="h-thumb" id="thumb_${i}"></div></div>
+          <div class="h-val" id="hval_${i}">0.120</div>`;
+        box.appendChild(col);
+        bindHeightSlider(i);
+        renderHeightSlider(i);
+      }
+    }
+
+    function buildTargets() {
+      targets = [];
+      for (let i = 1; i <= nChassis; i++) targets.push({ act: `target_plate${i}`, label: `Right Stick: Plate ${i}`, title: `PLATE ${i} PITCH / ROLL (Right)` });
+      targetIdx = Math.min(targetIdx, targets.length - 1);
+      document.getElementById('btn_target').textContent = targets[targetIdx].label;
+      document.getElementById('right_title').textContent = targets[targetIdx].title;
+    }
+
+    function setChassis(d) {
+      nChassis = Math.min(8, Math.max(1, nChassis + d));
+      try { localStorage.setItem('agv_nchassis', String(nChassis)); } catch (e) {}
+      document.getElementById('n_chassis').textContent = nChassis;
+      buildHeights(); buildTargets(); buildActuators();
     }
 
     function renderHeightSlider(idx) {
@@ -187,7 +219,10 @@
       if (inflight) { dirty = true; return; }
       inflight = true;
       dirty = false;
-      const payload = JSON.stringify(state);
+      const out = Object.assign({}, state);
+      if (!directDirty) delete out.direct;            // the Actuators state goes out only when the page changed it
+      directDirty = false;
+      const payload = JSON.stringify(out);
       state.action = null;
       try {
         const res = await fetch('/control', {
@@ -219,9 +254,8 @@
 
     function levelRight() {
       state.right = { x: 0, y: 0 };
-      state.heights = [H_DEFAULT, H_DEFAULT];
-      renderHeightSlider(0);
-      renderHeightSlider(1);
+      state.heights = state.heights.map(() => H_DEFAULT);
+      state.heights.forEach((_, i) => renderHeightSlider(i));
       updateReadouts();
       sendAction('level_all');
     }
@@ -233,6 +267,114 @@
       }
       updateReadouts();
       flushState();
+    }
+
+    // ---- Actuators page: direct control of each chassis's wheels and the hitch behind it (see directstate.py) ----
+    // Lengths and yaws are fractions (the page does not know the config ranges): len 0 = shortest .. 1 = longest, yaw and brace -1 .. 1 of the travel.
+    function newDirect() {
+      return { wheels_on: false, wheels_combined: true, wheel_l: 0, wheel_r: 0, joy: [0, 0],
+               hitch_on: false, len_combined: true, len_frac_rear: 1, len_frac_front: 1,
+               yaw_combined: true, yaw_total_frac: 0, yaw_rear_frac: 0, yaw_front_frac: 0,
+               cables_combined: true, cable_mode: 0, combo_mm: [0, 0, 0], cable_mm: { tl: 0, tr: 0, bl: 0, br: 0 }, brace_frac: 0 };
+    }
+    let actOpen = false;
+
+    function toggleActuators() {
+      actOpen = !actOpen;
+      document.getElementById('act').classList.toggle('on', actOpen);
+      document.getElementById('pads').style.display = actOpen ? 'none' : 'flex';
+      document.getElementById('btn_act').textContent = actOpen ? 'Back to sticks' : 'Actuators';
+    }
+
+    function markDirect() { directDirty = true; flushState(); }
+
+    function actCheck(parent, label, d, field, rebuild) {
+      const l = document.createElement('label'); l.className = 'row';
+      l.innerHTML = `<input type="checkbox"> <span style="width:auto">${label}</span>`;
+      const c = l.querySelector('input'); c.checked = !!d[field];
+      c.addEventListener('change', () => { d[field] = c.checked; markDirect(); if (rebuild) buildActuators(); });
+      parent.appendChild(l);
+    }
+
+    function actRange(parent, label, d, field, lo, hi, step, idx, unit) {
+      const l = document.createElement('label'); l.className = 'row';
+      l.innerHTML = `<span>${label}</span><input type="range" min="${lo}" max="${hi}" step="${step}"><b style="width:52px;text-align:right;font-family:monospace"></b>`;
+      const r = l.querySelector('input'), out = l.querySelector('b');
+      const get = () => (idx === undefined ? d[field] : d[field][idx]);
+      const show = () => { out.textContent = (+get()).toFixed(step < 0.1 ? 2 : (step < 1 ? 1 : 0)) + (unit || ''); };
+      r.value = get(); show();
+      r.addEventListener('input', () => { const v = +r.value; if (idx === undefined) d[field] = v; else d[field][idx] = v; show(); markDirect(); });
+      parent.appendChild(l);
+    }
+
+    function actPad(parent, d) {
+      const pad = document.createElement('div'); pad.className = 'pad';
+      pad.innerHTML = '<div class="knob"></div>';
+      const knob = pad.querySelector('.knob');
+      const draw = () => { knob.style.left = `${50 + d.joy[0] * 44}%`; knob.style.top = `${50 - d.joy[1] * 44}%`; };
+      const move = (e) => {
+        const r = pad.getBoundingClientRect();
+        d.joy = [Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) / 0.44)),
+                 Math.max(-1, Math.min(1, (0.5 - (e.clientY - r.top) / r.height) / 0.44))].map(v => +v.toFixed(3));
+        draw(); markDirect();
+      };
+      pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); move(e); });
+      pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) move(e); });
+      pad.addEventListener('pointerup', () => { d.joy = [0, 0]; draw(); markDirect(); });
+      draw();
+      parent.appendChild(pad);
+      const t = document.createElement('div'); t.style.cssText = 'text-align:center;font-size:11px;color:#777';
+      t.textContent = 'up = forward, right = turn right'; parent.appendChild(t);
+    }
+
+    function grp(col, title) {
+      const g = document.createElement('div'); g.className = 'grp';
+      g.innerHTML = `<b>${title}</b>`; col.appendChild(g); return g;
+    }
+
+    function buildActuators() {
+      const box = document.getElementById('act');
+      box.innerHTML = '';
+      for (let i = 1; i <= nChassis; i++) {
+        const key = String(i);
+        if (!state.direct[key]) state.direct[key] = newDirect();
+        const d = state.direct[key];
+        const last = (i === nChassis);
+        const col = document.createElement('div'); col.className = 'col';
+        col.innerHTML = `<h3>Chassis ${i}${last ? ' (last: wheels only)' : ` + hitch ${i}-${i + 1}`}</h3>`;
+        let g = grp(col, 'Wheels');
+        actCheck(g, 'Direct (override wheel law)', d, 'wheels_on');
+        actCheck(g, 'Combine into a joystick', d, 'wheels_combined', true);
+        if (d.wheels_combined) actPad(g, d);
+        else { actRange(g, 'left wheel', d, 'wheel_l', -1.5, 1.5, 0.05, undefined, ' m/s'); actRange(g, 'right wheel', d, 'wheel_r', -1.5, 1.5, 0.05, undefined, ' m/s'); }
+        if (!last) {
+          g = grp(col, `Hitch ${i}-${i + 1}`);
+          actCheck(g, 'Direct (override bar, yaw, cable laws)', d, 'hitch_on');
+          g = grp(col, 'Drawbar length (dbl)');
+          actCheck(g, 'Combine rear + front', d, 'len_combined', true);
+          actRange(g, d.len_combined ? 'both bars' : 'rear bar', d, 'len_frac_rear', 0, 1, 0.01);
+          if (!d.len_combined) actRange(g, 'front bar', d, 'len_frac_front', 0, 1, 0.01);
+          g = grp(col, 'Drawbar yaw (dby)');
+          actCheck(g, 'Combine rear + front tube', d, 'yaw_combined', true);
+          if (d.yaw_combined) actRange(g, 'total yaw', d, 'yaw_total_frac', -1, 1, 0.01);
+          else { actRange(g, 'rear tube', d, 'yaw_rear_frac', -1, 1, 0.01); actRange(g, 'front tube', d, 'yaw_front_frac', -1, 1, 0.01); }
+          g = grp(col, 'Cables (mm from neutral) / A3 brace');
+          actRange(g, 'A3 brace pitch', d, 'brace_frac', -1, 1, 0.01);
+          actCheck(g, 'Combine four cables into three', d, 'cables_combined', true);
+          if (d.cables_combined) {
+            const sel = document.createElement('select');
+            sel.innerHTML = '<option value="0">top / bottom / yaw</option><option value="1">port / starboard / pitch</option>';
+            sel.value = String(d.cable_mode);
+            sel.addEventListener('change', () => { d.cable_mode = +sel.value; d.combo_mm = [0, 0, 0]; markDirect(); buildActuators(); });
+            g.appendChild(sel);
+            const names = d.cable_mode === 0 ? ['top', 'bottom', 'yaw (+port -stbd)'] : ['port', 'starboard', 'pitch (+top -bottom)'];
+            names.forEach((n, k) => actRange(g, n, d, 'combo_mm', -150, 150, 1, k, ' mm'));
+          } else {
+            [['tl', 'top port'], ['tr', 'top stbd'], ['bl', 'bottom port'], ['br', 'bottom stbd']].forEach(([c, n]) => actRange(g, n, d, 'cable_mm', -150, 150, 1, c, ' mm'));
+          }
+        }
+        box.appendChild(col);
+      }
     }
 
     function cycleTarget() {
@@ -268,10 +410,10 @@
 
     bindStick('zone_left', 'left', '#2ed573', () => state.toggles.latch);
     bindStick('zone_right', 'right', '#1e90ff', () => true);
-    bindHeightSlider(0);
-    bindHeightSlider(1);
-    renderHeightSlider(0);
-    renderHeightSlider(1);
+    buildHeights();
+    buildTargets();
+    document.getElementById('n_chassis').textContent = nChassis;
+    buildActuators();
 
     Object.keys(state.toggles).forEach(k => {
       if (k === 'latch') return;

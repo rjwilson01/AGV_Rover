@@ -190,10 +190,8 @@ class ControlWindow:
                 self.request_reload()
             elif act == "level_all" and self.plateswin is not None:
                 self.plateswin._level_all()
-            elif act == "target_plate1":
-                self._remote_right_target = "plate1"
-            elif act == "target_plate2":
-                self._remote_right_target = "plate2"
+            elif act.startswith("target_plate") and act[len("target_plate"):].isdigit():
+                self._remote_right_target = "plate" + act[len("target_plate"):]          # any chassis number
             elif act == "target_hitch1":
                 self._remote_right_target = "hitch1"
 
@@ -213,12 +211,22 @@ class ControlWindow:
         rx, ry = self.remote.right
         if abs(rx) > 1e-3 or abs(ry) > 1e-3:
             tgt = self._remote_right_target
-            if tgt in ("plate1", "plate2") and any(p.key == f"{tgt}_roll" for p in self.ctl.params):
+            if tgt.startswith("plate") and any(p.key == f"{tgt}_roll" for p in self.ctl.params):
                 self._set_param(f"{tgt}_roll", -rx * 20.0)
                 self._set_param(f"{tgt}_pitch", ry * 20.0)
             elif tgt == "hitch1":
                 self._set_param("h1_roll", -rx * 30.0)
                 self._set_param("h1_pitch", ry * 30.0)
+        # 6. Actuators page: direct wheel / bar / cable commands (sent only when the page changed them)
+        if self.remote.direct is not None:
+            for key, msg in self.remote.direct.items():
+                try:
+                    self.ctl.direct.set_remote(int(key), msg)
+                except (TypeError, ValueError):
+                    pass
+            self.remote.direct = None
+            if self.actwin is not None:
+                self.actwin.rebind(self.ctl, self.actwin.sb)       # redraw the Tk sliders from the new state
         # 5. Plate height sliders -> plate1_height, plate2_height (0 .. [viewer] plate_height_max_m)
         if self.remote.heights:
             for idx, h_val in enumerate(self.remote.heights, start=1):

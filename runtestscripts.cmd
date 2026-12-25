@@ -45,3 +45,6 @@ REM Same view run on A3: the Actuators column shows the pitch brace slider inste
 make view CONTROLLER=A3
 
 REM Parameters window: click a group heading to fold it, Collapse all / Expand all, and check the filter still shows matches inside a folded group (use the view run above)
+
+REM Tablet page (tablet_runner/controller.html), needs the Make-menu server to pass the new "direct" key through to UDP 9999: open the page, set Chassis to the train's chassis count, check the plate sliders reach 2.0 m, the right-stick target cycles through every plate, and the Actuators page drives wheels, bars and cables as in the Tk Actuators window
+make view CONTROLLER=A2

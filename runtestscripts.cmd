@@ -52,3 +52,6 @@ make view CONTROLLER=A2
 REM Tablet panel layout: headless tests (config copy matches panels.json, tabletmap applies pads and sliders, no MuJoCo needed)
 uv run python test_tablet.py
 REM Then on the tablet: four touch areas, each dropdown picks from the common list (drive, plate tilt, wheels, hitch yaw/length); the slider panel's dropdowns pick plate heights, bar length, yaw, brace, cable combos. Edit tablet_runner/panels.json to change the layout. Check Laws back on returns wheels and hitches to the controller
+
+REM Slack-cable check on A2 (view): turn every algorithm off, Actuators window: Direct on hitch 1, bars shortest, cables +150 mm. The window now shows each cable's tension and slack (mm). Expect 0 N and slack > 0 on all four. If a cable shows tension, note which and the slack, then shrink one by 10 mm and see whether any tension appears
+make view CONTROLLER=A2

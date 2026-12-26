@@ -549,6 +549,8 @@ class ControlWindow:
             self.levelswin.refresh()
         if self.plateswin is not None and self.plateswin.visible:
             self.plateswin.refresh()
+        if self.actwin is not None and self.actwin.visible:
+            self.actwin.refresh()
 
     def update(self) -> bool:
         """Call every frame. False once the window has been closed."""
@@ -1102,7 +1104,7 @@ class ParamWindow(_SubWindow):
         ordered = sorted(rows, key=lambda r: 999 if r.kind == "unused" else order[group(r)])       # stable inside a group
         n = {"live": 0, "xml": 0}
         last = {"live": None, "xml": None}
-        members = None
+        members_of: dict = {}                      # (pane, group) -> keys; the live and XML rows of one group interleave in `ordered`
         for r in ordered:
             kind = "xml" if r.kind == "xml" else "live"
             sc = self.panes[kind]
@@ -1113,11 +1115,11 @@ class ParamWindow(_SubWindow):
                 hkey = (kind, group(r))
                 hdr.bind("<Button-1>", lambda e, k=hkey: self._toggle_group(k))
                 n[kind] += 1
-                members = []
-                self.headers.append((hdr, members, hkey))
+                members_of[hkey] = []
+                self.headers.append((hdr, members_of[hkey], hkey))
             i = n[kind]
             n[kind] += 1
-            members.append(r.key)
+            members_of[(kind, group(r))].append(r.key)
             wtype, opts = ui.widget(r.key, r.value, raw) if r.kind != "unused" else ("text", [])
             lab = tk.Label(sc.inner, text=r.key, anchor="w", width=34)
             if wtype == "bool":

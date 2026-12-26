@@ -28,8 +28,23 @@ class ActuatorWindow:
         self.ctl, self.sb = ctl, sandbox
         self._build()
 
-    def refresh(self) -> None:          # state is pushed by the widgets; nothing to poll
-        pass
+    def refresh(self) -> None:
+        """Live cable readout per hitch: tension and slack (commanded length minus the real tendon length; + = slack)."""
+        sb = self.sb
+        if sb is None:
+            return
+        try:
+            d = sb.data
+            for j, lbl in self.cable_lbls.items():
+                parts = []
+                for code in ("tl", "tr", "bl", "br"):
+                    name = f"t{j}_t{j + 1}_{code}"
+                    cap = d.actuator(f"cap_{name}")
+                    slack = (float(cap.ctrl.item() if hasattr(cap.ctrl, "item") else cap.ctrl) - float(d.tendon(name).length.item())) * 1000.0
+                    parts.append(f"{code} {abs(float(cap.force.item())):6.1f} N  slack {slack:+6.0f} mm")
+                lbl.config(text="\n".join(parts))
+        except Exception:
+            pass                        # model reloading or no cables on this chassis
 
     # -- layout ----------------------------------------------------------------------------------------------------------
     def _build(self) -> None:
@@ -52,6 +67,7 @@ class ActuatorWindow:
         cv.create_window((0, 0), window=self.body, anchor="nw")
         self.body.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
         self.cols = {}
+        self.cable_lbls = {}
         for p in self.ctl.direct.panels:
             col = tk.LabelFrame(self.body, text=f"Chassis {p.index}" + (f" + hitch {p.index}-{p.index + 1}" if p.has_hitch else " (last: wheels only)"), padx=4, pady=2)
             col.pack(side="left", fill="y", padx=4, pady=4, anchor="n")
@@ -171,6 +187,8 @@ class ActuatorWindow:
                 self._slider(fr, "brace pitch deg", p, "brace_deg", -cfg.brace_pitch_range_deg, cfg.brace_pitch_range_deg, 0.5)
         if p.has_cables:
             tk.Label(fr, text="Cables (mm from neutral)", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+            self.cable_lbls[p.index] = tk.Label(fr, text="", justify="left", anchor="w", font=("Courier", 8), fg="#444")
+            self.cable_lbls[p.index].pack(anchor="w")
             self._check(fr, "Combine four cables into three", p, "cables_combined", rebuild=p)
             if p.cables_combined:
                 mv = tk.StringVar(value=p.cable_mode)

@@ -86,7 +86,7 @@ class DirectState:
         self.panels: list[Panel] = []
         n = int(cfg.num_trailers)
         bars = bool(cfg.bar_yaw_control)
-        brace = cfg.chassis_type == "A3"
+        brace = cfg.chassis_type in ("A3", "A5")
         for i in range(1, n + 1):
             p = Panel(i, i < n, bars, not brace, brace)
             p.len_rear, p.len_front = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
@@ -190,6 +190,8 @@ class DirectState:
                 data.actuator(f"act_yaw_front_{j + 1}").ctrl = yf
                 if p.has_brace and f"act_pitch_rear_{j}" in acts:
                     data.actuator(f"act_pitch_rear_{j}").ctrl = rad(p.brace_deg)
+                if p.has_brace and f"act_pitch_front_{j + 1}" in acts:      # A5: the same slider drives the front brace too
+                    data.actuator(f"act_pitch_front_{j + 1}").ctrl = rad(p.brace_deg)
                 if p.has_cables:
                     for code, ys, zs in CODES:
                         data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (

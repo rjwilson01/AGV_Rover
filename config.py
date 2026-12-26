@@ -14,11 +14,12 @@ CHASSIS_TYPES = {
     "A1": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
     "A2": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
     "A3": "telescoping drawbars with yaw tubes, a pitch brace and a roll-free front bar, rigid tip, no cables (algorithm A3)",
+    "A5": "fixed-length drawbar with a pitch brace at both ends, measured (passive) yaw, roll-free centre joint, rigid tip, no cables (algorithm A5)",
     "A4": "A2's bars, tubes and cables on a hanging chassis: large wheels, axles on ascenders above the frame (algorithm A4)",
 }
 CHASSIS_NOT_MODELLED: dict[str, str] = {}
-CHASSIS_WITH_BARS = ("A2", "A3", "A4")  # chassis that have telescoping bars and yaw tubes (A2, A4: with cables; A3: brace bar, no cables)
-CHASSIS_NO_CABLES = ("A3",)             # the hitch is held by the bars alone: pitch by the brace, roll free, rigid tip, no cables
+CHASSIS_WITH_BARS = ("A2", "A3", "A4", "A5")  # chassis that have telescoping bars and yaw tubes (A2, A4: with cables; A3: brace bar, no cables)
+CHASSIS_NO_CABLES = ("A3", "A5")             # the hitch is held by the bars alone: pitch by the brace, roll free, rigid tip, no cables
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -476,7 +477,10 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
     imu = raw.get("imu", {})
     bars = raw.get("bars", {})
 
-    if bars.get("tube_outward_m") is not None:
+    if bars.get("fixed_bar_length_m") is not None:
+        # A5: one fixed bar length (chassis centre to the joint) for both bars: the range collapses to a point and the slide joints are not built
+        r_min = r_max = f_min = f_max = float(bars["fixed_bar_length_m"])
+    elif bars.get("tube_outward_m") is not None:
         # tube geometry decides the range: it replaces [drawbar] rear_bar_range_m / front_bar_range_m
         r_min, r_max = f_min, f_max = derived_bar_range_m(
             float(g["chassis_half_len_m"]), float(bars.get("pivot_inset_m", 0.05)),

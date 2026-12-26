@@ -119,10 +119,24 @@ def test_bridge_keeps_direct():
     br.close()
 
 
+def test_a5_model_text():
+    import re, config, xml_builder
+    cfg = config.load_config("A5")
+    x = xml_builder._generate_mujoco_xml(cfg)
+    assert cfg.rear_bar_range_m == cfg.front_bar_range_m and cfg.rear_bar_range_m[0] == cfg.rear_bar_range_m[1]
+    assert "slide_rear_" not in x and "slide_front_" not in x          # fixed length
+    for n in ("pitch_rear_1", "pitch_front_2", "roll_front_2", "yaw_rear_1", "yaw_front_2", "act_pitch_rear_1", "act_pitch_front_2"):
+        assert f'name="{n}"' in x, n
+    assert cfg.bar_yaw_kp == 0.0 and cfg.bar_yaw_kv == 0.0              # yaw is measured, not driven
+    ds = DirectState(cfg)
+    assert ds.panels[0].has_brace
+
+
 if __name__ == "__main__":
     test_mappings()
     test_apply_writes_only_direct_panels()
     test_window_builds_and_toggles()
     test_remote_setter_clips_and_maps()
     test_bridge_keeps_direct()
+    test_a5_model_text()
     print("ok")

@@ -215,9 +215,10 @@ endif
 OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
 	"$(FREECADCMD)" "$<"
 
-.PHONY: Runtesterscript
+.PHONY: runtestscripts
 
-Runtesterscript.log :Runtesterscript.cmd
-	$< > $@
+runtestscripts.log: runtestscripts.cmd
+	$< 2>&1 | pwsh -NoProfile -Command "$$input | Tee-Object -FilePath '$@'"
 
-$(eval $(call AUTO_COMMIT_RULE,Runtesterscript.log))
+
+$(eval $(call AUTO_COMMIT_RULE,runtestscripts.log))

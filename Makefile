@@ -159,6 +159,7 @@ $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/tr
 $(eval $(call AUTO_COMMIT_RULE,$(MJDIR)/BOM.csv))
 $(eval $(call AUTO_COMMIT_RULE,sim_test_log.csv))
 
+
  
   
 
@@ -215,6 +216,8 @@ OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
 	"$(FREECADCMD)" "$<"
 
 .PHONY: Runtesterscript
-Runtesterscript:
-	runtestscripts.cmd
 
+Runtesterscript.log :Runtesterscript.cmd
+	$< > $@
+
+$(eval $(call AUTO_COMMIT_RULE,Runtesterscript.log))

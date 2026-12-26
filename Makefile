@@ -10,7 +10,7 @@ HOME_DIR := $(or $(USERPROFILE),$(HOME))
 FREECADCMD  ?= C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe
 
 PYTHON     ?= uv run python
-CONTROLLER ?= A2 #? A1, A2, A3, A4
+CONTROLLER ?= A2 #? A1, A2, A3, A4, A5
 TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= 			                #? --freecad,

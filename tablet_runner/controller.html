@@ -39,6 +39,9 @@
       overflow: hidden;
     }
     select.sel { position: absolute; top: 6px; left: 6px; z-index: 3; max-width: 92%; background: #2f3542; color: #fff; border: 1px solid #555; border-radius: 7px; padding: 5px 6px; font-size: 13px; touch-action: auto; user-select: auto; }
+    .edge { position: absolute; right: 8px; top: 52px; bottom: 14px; width: 54px; display: flex; flex-direction: column; align-items: center; z-index: 2; touch-action: none; }
+    .edge .h-track { flex: 1; width: 34px; margin: 4px 0; }
+    .edge .elabel { font-size: 11px; color: #888; text-align: center; line-height: 1.1; }
     .ring { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border: 2px solid #3a3a3a; border-radius: 65px; pointer-events: none; display: none; }
     .ring .dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 13px; background: #1e90ff; left: 50%; top: 50%; }
     .zone .title { color: #666; font-size: 15px; font-weight: 600; pointer-events: none; }
@@ -121,16 +124,18 @@
     "controls: the common list every dropdown chooses from. kind 'pad' = a 2-D touch area (x, y), 'slider' = a vertical slider.",
     "  per: 'chassis' = one entry for each chassis 1..N, 'hitch' = one for each hitch 1..N-1 (hitch n joins chassis n and n+1), omitted = a single entry.",
     "  target: what tabletmap.py does with it. label: {n} is replaced by the number. hold (pads): true = keep the last value on release, 'latch' = only while the Latch box is ticked, false = spring back.",
+    "  edge (pads): a slider control for the same number, drawn on the pad's right edge (Plate n pitch / roll carries Plate n height).",
     "panels: left to right and top to bottom. 'pads' panels start on the control named (id:n); 'sliders' panels hold one slider per entry, each with its own dropdown.",
     "N is set with the Chassis +/- buttons on the page."
   ],
   "controls": [
     { "id": "drive",         "kind": "pad",    "label": "Lead drive / steer",                 "target": "drive",        "hold": "latch" },
-    { "id": "plate_tilt",    "kind": "pad",    "label": "Plate {n} pitch / roll",             "target": "plate_tilt",   "per": "chassis", "hold": true },
-    { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": false },
+    { "id": "plate_tilt",    "kind": "pad",    "label": "Plate {n} pitch / roll",             "target": "plate_tilt",   "per": "chassis", "hold": true, "edge": "plate_height" },
+    { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": "latch" },
     { "id": "hitch_len_yaw", "kind": "pad",    "label": "Hitch {n} yaw (x) / bar length (y)", "target": "hitch_len_yaw", "per": "hitch",   "hold": true },
 
     { "id": "plate_height",  "kind": "slider", "label": "Plate {n} height (m)",               "target": "plate_height", "per": "chassis", "min": 0,    "max": 2,   "step": 0.01, "default": 0.12, "unit": " m" },
+    { "id": "plate_friction", "kind": "slider", "label": "Plate friction (all plates)",       "target": "plate_friction", "min": 0,  "max": 1.5, "step": 0.01, "default": 0.02 },
     { "id": "hitch_len",     "kind": "slider", "label": "Hitch {n} bar length (0 short, 1 long)", "target": "hitch_len", "per": "hitch",   "min": 0,    "max": 1,   "step": 0.01, "default": 1 },
     { "id": "hitch_yaw",     "kind": "slider", "label": "Hitch {n} total yaw (fraction of travel)", "target": "hitch_yaw", "per": "hitch", "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
     { "id": "brace",         "kind": "slider", "label": "Hitch {n} A3 brace pitch",           "target": "brace",        "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
@@ -149,7 +154,6 @@
     { "type": "sliders", "controls": ["plate_height:1", "plate_height:2", "hitch_len:1", "hitch_yaw:1"] }
   ]
 }
-
   </script>
   <script>
 
@@ -234,9 +238,31 @@
         const read = document.createElement('div'); read.className = 'readout'; read.id = `read_${i}`; read.textContent = readoutText(i);
         const ring = document.createElement('div'); ring.className = 'ring'; ring.innerHTML = '<div class="dot"></div>';
         zone.append(sel, title, read, ring);
+        const cc = byKey(p.sel), ec = cc && cc.edge ? byKey(`${cc.edge}:${cc.n}`) : null;
+        p.edge = ec ? (p.edge && p.edge.key === ec.key ? p.edge : { key: ec.key, v: ec.default, touched: false }) : null;
+        if (ec) {
+          const box = document.createElement('div'); box.className = 'edge';
+          box.innerHTML = `<div class="elabel">${ec.text.replace(/\s*\(.*\)/, '')}</div><div class="h-track"><div class="h-fill"></div><div class="h-thumb"></div></div><div class="h-val"></div>`;
+          const track = box.querySelector('.h-track'), fill = box.querySelector('.h-fill'), thumb = box.querySelector('.h-thumb'), val = box.querySelector('.h-val');
+          const draw = () => {
+            const pct = ((p.edge.v - ec.min) / (ec.max - ec.min)) * 100;
+            fill.style.height = `${pct}%`; thumb.style.bottom = `${pct}%`;
+            val.textContent = (+p.edge.v).toFixed(ec.step < 0.1 ? 2 : 1) + (ec.unit || '');
+          };
+          const set = (clientY) => {
+            const rect = track.getBoundingClientRect();
+            const ratio = 1.0 - Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+            const snapped = Math.round((ec.min + ratio * (ec.max - ec.min)) / ec.step) * ec.step;
+            p.edge.v = +Math.min(ec.max, Math.max(ec.min, snapped)).toFixed(4); p.edge.touched = true; draw(); flushState();
+          };
+          track.addEventListener('pointerdown', (e) => { e.stopPropagation(); track.setPointerCapture(e.pointerId); set(e.clientY); });
+          track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) set(e.clientY); });
+          p.edgeDraw = draw; draw();
+          zone.appendChild(box);
+        }
         let origin = null;
         zone.addEventListener('pointerdown', (e) => {
-          if (e.target === sel) return;
+          if (e.target === sel || e.target.closest('.edge')) return;
           zone.setPointerCapture(e.pointerId);
           const r = zone.getBoundingClientRect();
           origin = { x: e.clientX, y: e.clientY };
@@ -321,6 +347,7 @@
       const out = { toggles: state.toggles, action: state.action, pads: {}, sliders: {} };
       padSt.forEach((p, i) => { const c = byKey(p.sel); if (c) out.pads[i] = { c: c.target, n: c.n, x: p.x, y: p.y }; });
       slotSt.forEach((s, i) => { const c = byKey(s.sel); if (c && s.touched) out.sliders[i] = { c: c.target, n: c.n, v: s.v }; });
+      padSt.forEach((p, i) => { if (p.edge && p.edge.touched) { const c = byKey(p.edge.key); out.sliders[`e${i}`] = { c: c.target, n: c.n, v: p.edge.v }; } });
       if (directDirty) out.direct = state.direct;     // the Actuators page state goes out only when that page changed it
       directDirty = false;
       state.action = null;
@@ -341,10 +368,11 @@
 
     function zeroPads(pred) { padSt.forEach(p => { if (!pred || pred(byKey(p.sel))) { p.x = p.y = 0; } }); updateReadouts(); }
 
-    function stopLeft() { zeroPads(c => c.target === 'drive'); sendAction('stop'); }
+    function stopLeft() { zeroPads(c => c.target === 'drive' || c.hold === 'latch'); sendAction('stop'); }
 
     function levelRight() {
       zeroPads(c => c.target === 'plate_tilt');
+      padSt.forEach(p => { if (p.edge) { p.edge.v = H_DEFAULT; p.edge.touched = true; if (p.edgeDraw) p.edgeDraw(); } });
       slotSt.forEach((s, i) => { const c = byKey(s.sel); if (c.target === 'plate_height') { s.v = H_DEFAULT; s.touched = true; sliderRender(i); } });
       sendAction('level_all');
     }

@@ -8,7 +8,7 @@ hitch yaw / length); sliders act only when their value or selection changed, so 
 
 Pad controls   drive (lead joystick: handled by the caller, returned), plate_tilt (plate n roll/pitch), wheels (chassis n wheels, springs back
                to the laws on release), hitch_len_yaw (hitch n: x = total tube yaw, y = bar length, held until 'Laws back on').
-Slider controls plate_height (m), hitch_len (0..1), hitch_yaw (-1..1 of the travel), brace (-1..1, A3), cable_top / cable_bottom / cable_yaw
+Slider controls plate_height (m), plate_friction, hitch_len (0..1), hitch_yaw (-1..1 of the travel), brace (-1..1, A3), cable_top / cable_bottom / cable_yaw
                and cable_port / cable_starboard / cable_pitch (mm from neutral).
 """
 from __future__ import annotations
@@ -58,7 +58,8 @@ def apply(ctl, pads: dict | None, sliders: dict | None, mem: dict):
             n = 0
         touched = abs(x) > 1e-3 or abs(y) > 1e-3
         if c == "drive":
-            drive = (x, y)
+            if touched or drive is None:          # two pads on the same control: a touched one wins over an idle one
+                drive = (x, y)
         elif c == "plate_tilt" and touched and _has_param(ctl, f"plate{n}_roll"):
             _set_param(ctl, f"plate{n}_roll", -x * PLATE_TILT_DEG)
             _set_param(ctl, f"plate{n}_pitch", y * PLATE_TILT_DEG)
@@ -85,7 +86,10 @@ def apply(ctl, pads: dict | None, sliders: dict | None, mem: dict):
             n = int(sd.get("n") or 0)
         except (TypeError, ValueError):
             continue
-        if c == "plate_height":
+        if c == "plate_friction":
+            if _has_param(ctl, "plate_friction"):
+                _set_param(ctl, "plate_friction", _f(v, 0.0, 2.0))
+        elif c == "plate_height":
             if _has_param(ctl, f"plate{n}_height"):
                 _set_param(ctl, f"plate{n}_height", _f(v, 0.0, 100.0))
         elif not 1 <= n < n_panels:

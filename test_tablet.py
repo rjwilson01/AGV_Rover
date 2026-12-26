@@ -35,7 +35,7 @@ def test_panels_name_real_controls():
         for ref in ([p["control"]] if p["type"] == "pads" else p["controls"]):
             assert kinds[ref.split(":")[0]] == want, ref
     for x in c["controls"]:
-        assert x["target"] in ("drive", "plate_tilt", "wheels", "hitch_len_yaw", "plate_height", "hitch_len", "hitch_yaw", "brace",
+        assert x["target"] in ("drive", "plate_tilt", "wheels", "hitch_len_yaw", "plate_height", "plate_friction", "hitch_len", "hitch_yaw", "brace",
                                *tabletmap.CABLE_SLIDERS), x["target"]
 
 
@@ -57,6 +57,15 @@ def test_pads_and_sliders_apply():
     assert tabletmap.apply(ctl, {}, {}, mem) is None
 
 
+def test_duplicate_drive_pads_and_edge_sliders():
+    ctl, mem = _ctl(), {}
+    both = {"0": {"c": "drive", "x": 0, "y": 0}, "1": {"c": "drive", "x": 0.3, "y": 0.8}}
+    assert tabletmap.apply(ctl, both, {}, mem) == (0.3, 0.8)                 # the touched pad wins, whichever order
+    assert tabletmap.apply(ctl, dict(reversed(list(both.items()))), {}, mem) == (0.3, 0.8)
+    tabletmap.apply(ctl, {}, {"e1": {"c": "plate_height", "n": 2, "v": 0.9}, "2": {"c": "plate_friction", "n": 0, "v": 0.7}}, mem)
+    assert np.isclose(ctl.get("plate2_height"), 0.9) and np.isclose(ctl.get("plate_friction"), 0.7)
+
+
 def test_sliders_only_apply_when_changed():
     ctl, mem = _ctl(), {}
     s = {"0": {"c": "plate_height", "n": 1, "v": 0.7}, "1": {"c": "cable_pitch", "n": 1, "v": 40}, "2": {"c": "hitch_len", "n": 1, "v": 0.25},
@@ -76,5 +85,6 @@ if __name__ == "__main__":
     test_embedded_copy_matches_file()
     test_panels_name_real_controls()
     test_pads_and_sliders_apply()
+    test_duplicate_drive_pads_and_edge_sliders()
     test_sliders_only_apply_when_changed()
     print("ok")

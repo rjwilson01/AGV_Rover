@@ -32,6 +32,7 @@ class Panel:
     has_brace: bool                  # A3
     wheels_on: bool = False
     wheels_combined: bool = True
+    joy_latch: bool = False          # the stick keeps its deflection when released (Tk window; the tablet has its own Latch)
     wheel_l: float = 0.0
     wheel_r: float = 0.0
     joy: list = field(default_factory=lambda: [0.0, 0.0])

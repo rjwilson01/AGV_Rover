@@ -94,7 +94,7 @@ meshes = false                     # --view: draw the CAD meshes (STL exported f
 mesh_dir = ""                       # folder of the STL files (blank = the 'meshes' folder next to the FreeCAD binaries)
 plates = false                     # --view TEST RIG: a tiltable frictionless plate under each chassis, each chassis tethered at its centre. Needs a model reload. Sets the open-loop switches (wheel/bar laws off)
 plate_height_m = 0.12              # rig: plate surface height at its pivot (the chassis start this much higher)
-plate_height_max_m = 2.0            # rig: top of the plate height sliders (spacing x tan(slope) for a continuous slope: about 1.4 m for A2 at 20 deg)
+plate_height_max_m = 3.0            # rig: top of the plate height sliders (spacing x tan(slope) for a continuous slope: about 1.4 m for A2 at 20 deg)
 plate_height_rate_mps = 0.10      # rig: how fast a plate height follows its set-point (m/s)
 test_windows = true               # runs (--tests, normal): open the Forces and Levels windows (F2 / F6 hide or show them)
 speed = 1.0                        # runs (--tests, normal; not --view): speed against real time, 1 = real time, 0 = as fast as possible (3D view redrawn at ui_hz). Set with --speed

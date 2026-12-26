@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from directstate import CABLE_MODES
 
-PLATE_TILT_DEG = 20.0
+PLATE_TILT_DEG = 45.0
 
 CABLE_SLIDERS = {              # control -> (cable mode, index into combo_mm)
     "cable_top": (0, 0), "cable_bottom": (0, 1), "cable_yaw": (0, 2),

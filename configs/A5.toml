@@ -40,6 +40,7 @@ brace_pitch_kp = 8000.0               # N*m per rad at the pitch hinge (PLACEHOL
 brace_pitch_kv = 400.0
 brace_pitch_max_torque_nm = 1500.0
 brace_pitch_range_deg = 20.0
+brace_lever_m = 0.20                  # PLACEHOLDER: brace stroke = lever * sin(pitch), to be set from the brace geometry
 roll_range_deg = 30.0                 # roll freedom of the follower's front bar (PLACEHOLDER)
 roll_damping = 2.0
 # Each drawbar sits in a tube that pivots (yaw) near the trailer edge. The simulation commands the tube

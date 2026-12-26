@@ -35,11 +35,15 @@ def _plates_xml(cfg: AGVConfig) -> str:
     if not cfg.view_plates:
         return ""
     gap = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
-    hx, hy = cfg.chassis_half_len_m + 0.10, cfg.wheel_y_offset_m + cfg.wheel_half_width_m + 0.10
+    # Shortening the bars pulls each follower toward the one ahead (+x) by up to gap - (shortest bars): the plate is extended forward by that
+    # much (its pivot, where it tilts and where the chassis is tethered, stays at the centre of the original footprint). Wider for the yaw swing.
+    reach = max(0.0, gap - (cfg.rear_bar_range_m[0] + cfg.front_bar_range_m[0])) + 0.20
+    hx0, hy = cfg.chassis_half_len_m + 0.10, cfg.wheel_y_offset_m + cfg.wheel_half_width_m + 0.40
+    hx, shift = hx0 + reach / 2.0, reach / 2.0
     out = []
     for i in range(1, cfg.num_trailers + 1):
         out.append(f'\t\t<body name="plate_{i}" mocap="true" pos="{-(i - 1) * gap:.3f} 0 {cfg.view_plate_height_m:.3f}">\n'
-                   f'\t\t\t<geom name="plate_{i}_geom" type="box" size="{hx:.3f} {hy:.3f} 0.03" pos="0 0 -0.03" priority="1" '
+                   f'\t\t\t<geom name="plate_{i}_geom" type="box" size="{hx:.3f} {hy:.3f} 0.03" pos="{shift:.3f} 0 -0.03" priority="1" '
                    f'friction="{cfg.view_plate_friction:g} 0.005 0.0001" rgba="0.80 0.60 0.20 1"/>\n'
                    f'\t\t</body>')
     return "\n".join(out) + "\n"

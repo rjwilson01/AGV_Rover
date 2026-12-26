@@ -133,6 +133,7 @@ class ManualControls:
             # TEST RIG: tiltable plates under the chassis (set-points below), open-loop controller switches off, the stick not used
             for name in ("wheel_law", "bar_len_law", "bar_yaw_law"):
                 self.flags[name] = False
+            self.params += [Param("plate_friction", "plate friction (sliding, live)", "mu", float(cfg.view_plate_friction), float(cfg.view_plate_friction), 0.0, 2.0, 0.01)]
             self.params += [Param("plate_rate", "plate speed", "deg/s", float(cfg.view_plate_rate_dps), float(cfg.view_plate_rate_dps), 0.5, 60.0, 0.5),
                             Param("plate_height_rate", "plate height speed", "m/s", float(cfg.view_plate_height_rate_mps), float(cfg.view_plate_height_rate_mps), 0.01, 1.0, 0.01)]
             for i in range(1, cfg.num_trailers + 1):

@@ -10,6 +10,7 @@ Conventions being verified (x forward, y left, z up, yaw counter-clockwise posit
                    hinges are commanded to the matching steady-state pose.)
   3. consistency : the controller's hinge command for a left turn is negative
 """
+import time
 import csv
 from pathlib import Path
 
@@ -228,7 +229,16 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
     fields = ["phase", "t", "lead_hdg_deg", "gyro_z_dps", "ir_yaw_deg", "t2_lateral_in_lead_frame_m", "lead_x_m", "lead_y_m", "lead_speed_mps",
               "centre_dist_m", "tube_rear_deg", "tube_rear_torque_nm", "tube_front_deg", "tube_front_torque_nm", "slide_rear_m", "slide_front_m",
               "cable_tl_N", "cable_tr_N", "cable_bl_N", "cable_br_N"]
-    with open(out_path, "w", newline="") as f:
+    f = None
+    for attempt in range(6):          # Windows can hold the log briefly (sync, git, make): retry
+        try:
+            f = open(out_path, "w", newline="")
+            break
+        except OSError:
+            if attempt == 5:
+                raise
+            time.sleep(0.5)
+    with f:
         f.write("# selfcheck: sign conventions measured in MuJoCo\n")
         for v in verdicts:
             f.write(f"# {v}\n")

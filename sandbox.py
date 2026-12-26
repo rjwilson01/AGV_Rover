@@ -226,6 +226,7 @@ class Sandbox:
                         - cfg.cable_preload_offset_m)
         ctl.direct.apply(self, ctl.get("joy_speed_max"))          # Actuators window: hand-driven wheels / hitches override the laws
         if self.rig:
+            self._apply_plate_friction()
             self._rig_step()
         self._rec = dict(hdg=hdg, joint_yaws=list(joint_yaws), bar_yaws=list(bar_yaws), ir=ir, bar_lengths=list(bar_lengths))
         v_lead, k_lead = ctl.lead_command()
@@ -243,6 +244,15 @@ class Sandbox:
             self._check_compression(t)
         if ctl.alert:
             ctl.readout = ctl.alert + "\n" + ctl.readout
+
+    def _apply_plate_friction(self) -> None:
+        """The plates' sliding friction follows the 'plate friction' parameter live (no model reload): friction = tension without slip."""
+        mu = float(self.ctl.get("plate_friction"))
+        if getattr(self, "_mu_applied", None) == mu:
+            return
+        for i in range(1, self.cfg.num_trailers + 1):
+            self.model.geom_friction[self.model.geom(f"plate_{i}_geom").id, 0] = mu
+        self._mu_applied = mu
 
     def record_sample(self, telemetry) -> None:
         """Send one row to a TelemetryManager: the same channels (and PlotJuggler layout) as a normal run, from the sandbox state,

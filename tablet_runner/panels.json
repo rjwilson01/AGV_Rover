@@ -4,16 +4,18 @@
     "controls: the common list every dropdown chooses from. kind 'pad' = a 2-D touch area (x, y), 'slider' = a vertical slider.",
     "  per: 'chassis' = one entry for each chassis 1..N, 'hitch' = one for each hitch 1..N-1 (hitch n joins chassis n and n+1), omitted = a single entry.",
     "  target: what tabletmap.py does with it. label: {n} is replaced by the number. hold (pads): true = keep the last value on release, 'latch' = only while the Latch box is ticked, false = spring back.",
+    "  edge (pads): a slider control for the same number, drawn on the pad's right edge (Plate n pitch / roll carries Plate n height).",
     "panels: left to right and top to bottom. 'pads' panels start on the control named (id:n); 'sliders' panels hold one slider per entry, each with its own dropdown.",
     "N is set with the Chassis +/- buttons on the page."
   ],
   "controls": [
     { "id": "drive",         "kind": "pad",    "label": "Lead drive / steer",                 "target": "drive",        "hold": "latch" },
-    { "id": "plate_tilt",    "kind": "pad",    "label": "Plate {n} pitch / roll",             "target": "plate_tilt",   "per": "chassis", "hold": true },
-    { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": false },
+    { "id": "plate_tilt",    "kind": "pad",    "label": "Plate {n} pitch / roll",             "target": "plate_tilt",   "per": "chassis", "hold": true, "edge": "plate_height" },
+    { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": "latch" },
     { "id": "hitch_len_yaw", "kind": "pad",    "label": "Hitch {n} yaw (x) / bar length (y)", "target": "hitch_len_yaw", "per": "hitch",   "hold": true },
 
     { "id": "plate_height",  "kind": "slider", "label": "Plate {n} height (m)",               "target": "plate_height", "per": "chassis", "min": 0,    "max": 2,   "step": 0.01, "default": 0.12, "unit": " m" },
+    { "id": "plate_friction", "kind": "slider", "label": "Plate friction (all plates)",       "target": "plate_friction", "min": 0,  "max": 1.5, "step": 0.01, "default": 0.02 },
     { "id": "hitch_len",     "kind": "slider", "label": "Hitch {n} bar length (0 short, 1 long)", "target": "hitch_len", "per": "hitch",   "min": 0,    "max": 1,   "step": 0.01, "default": 1 },
     { "id": "hitch_yaw",     "kind": "slider", "label": "Hitch {n} total yaw (fraction of travel)", "target": "hitch_yaw", "per": "hitch", "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
     { "id": "brace",         "kind": "slider", "label": "Hitch {n} A3 brace pitch",           "target": "brace",        "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },

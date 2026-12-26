@@ -8,7 +8,7 @@ hitch yaw / length); sliders act only when their value or selection changed, so 
 
 Pad controls   drive (lead joystick: handled by the caller, returned), plate_tilt (plate n roll/pitch), wheels (chassis n wheels, springs back
                to the laws on release), hitch_len_yaw (hitch n: x = total tube yaw, y = bar length, held until 'Laws back on').
-Slider controls plate_height (m), plate_friction, hitch_len (0..1), hitch_yaw (-1..1 of the travel), brace (-1..1, A3), cable_top / cable_bottom / cable_yaw
+Slider controls plate_height (m), plate_friction, hitch_len (0..1), hitch_yaw (-1..1 of the travel), brace (-1..1, A3 / A5 rear), brace_front (-1..1, A5), cable_top / cable_bottom / cable_yaw
                and cable_port / cable_starboard / cable_pitch (mm from neutral).
 """
 from __future__ import annotations
@@ -101,6 +101,8 @@ def apply(ctl, pads: dict | None, sliders: dict | None, mem: dict):
             direct.set_remote(n, {"hitch_on": True, "yaw_combined": True, "yaw_total_frac": _f(v)})
         elif c == "brace":
             direct.set_remote(n, {"hitch_on": True, "brace_frac": _f(v)})
+        elif c == "brace_front":                  # A5 front brace; un-combines the two braces
+            direct.set_remote(n, {"hitch_on": True, "brace_combined": False, "brace_front_frac": _f(v)})
         elif c in CABLE_SLIDERS:
             mode, k = CABLE_SLIDERS[c]
             p = direct.panels[n - 1]

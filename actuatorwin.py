@@ -29,7 +29,7 @@ class ActuatorWindow:
         self._build()
 
     def _sig(self, p):
-        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode)
+        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode, p.brace_combined)
 
     def refresh(self) -> None:
         """Called every frame: redraw widgets whose state was changed elsewhere (the tablet), and update the live cable readout."""
@@ -201,7 +201,7 @@ class ActuatorWindow:
         fr = tk.LabelFrame(col, text=f"Hitch {p.index}-{p.index + 1}", padx=3)
         fr.pack(fill="x", pady=2)
         self._check(fr, "Direct (override the bar, yaw and cable laws)", p, "hitch_on")
-        if p.has_bars:
+        if p.has_bars and p.bars_driven:
             r_min, r_max = cfg.rear_bar_range_m
             f_min, f_max = cfg.front_bar_range_m
             tk.Label(fr, text="Drawbar length (dbl)", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
@@ -218,9 +218,18 @@ class ActuatorWindow:
             else:
                 self._slider(fr, "rear tube deg", p, "yaw_rear", rl, rh, 0.5)
                 self._slider(fr, "front tube deg", p, "yaw_front", fl, fh, 0.5)
-            if p.has_brace:
-                tk.Label(fr, text="Pitch brace", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
-                self._slider(fr, "brace pitch deg", p, "brace_deg", -cfg.brace_pitch_range_deg, cfg.brace_pitch_range_deg, 0.5)
+        if p.has_bars and p.has_brace:
+            tk.Label(fr, text="Pitch brace", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+            lim = cfg.brace_pitch_range_deg
+            if p.two_braces:
+                self._check(fr, "Combine rear + front brace", p, "brace_combined", rebuild=p)
+                self._slider(fr, "both braces deg" if p.brace_combined else "rear brace deg", p, "brace_deg", -lim, lim, 0.5)
+                if not p.brace_combined:
+                    self._slider(fr, "front brace deg", p, "brace_front_deg", -lim, lim, 0.5)
+            else:
+                self._slider(fr, "brace pitch deg", p, "brace_deg", -lim, lim, 0.5)
+        if p.has_bars and not p.bars_driven:
+            tk.Label(fr, text="Length fixed; yaw passive (measured below)", fg="#666", font=("TkDefaultFont", 8)).pack(anchor="w")
         if p.has_cables:
             tk.Label(fr, text="Cables (mm from neutral)", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
             self.cable_lbls[p.index] = tk.Label(fr, text="", justify="left", anchor="w", font=("Courier", 8), fg="#444")

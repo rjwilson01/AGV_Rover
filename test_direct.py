@@ -129,7 +129,11 @@ def test_a5_model_text():
         assert f'name="{n}"' in x, n
     assert cfg.bar_yaw_kp == 0.0 and cfg.bar_yaw_kv == 0.0              # yaw is measured, not driven
     ds = DirectState(cfg)
-    assert ds.panels[0].has_brace
+    assert ds.panels[0].has_brace and ds.panels[0].two_braces and not ds.panels[0].bars_driven
+    ds.set_remote(1, {"hitch_on": True, "brace_frac": 0.5})
+    assert ds.panels[0].brace_combined and abs(ds.panels[0].brace_deg - 0.5 * cfg.brace_pitch_range_deg) < 1e-9
+    ds.set_remote(1, {"brace_combined": False, "brace_front_frac": -1.0})
+    assert not ds.panels[0].brace_combined and abs(ds.panels[0].brace_front_deg + cfg.brace_pitch_range_deg) < 1e-9
 
 
 if __name__ == "__main__":

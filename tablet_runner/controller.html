@@ -138,7 +138,8 @@
     { "id": "plate_friction", "kind": "slider", "label": "Plate friction (all plates)",       "target": "plate_friction", "min": 0,  "max": 1.5, "step": 0.01, "default": 0.02 },
     { "id": "hitch_len",     "kind": "slider", "label": "Hitch {n} bar length (0 short, 1 long)", "target": "hitch_len", "per": "hitch",   "min": 0,    "max": 1,   "step": 0.01, "default": 1 },
     { "id": "hitch_yaw",     "kind": "slider", "label": "Hitch {n} total yaw (fraction of travel)", "target": "hitch_yaw", "per": "hitch", "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
-    { "id": "brace",         "kind": "slider", "label": "Hitch {n} A3 brace pitch",           "target": "brace",        "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
+    { "id": "brace",         "kind": "slider", "label": "Hitch {n} brace pitch (A3 / A5 rear)", "target": "brace",      "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
+    { "id": "brace_front",   "kind": "slider", "label": "Hitch {n} A5 front brace pitch",     "target": "brace_front",  "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
     { "id": "cable_top",     "kind": "slider", "label": "Hitch {n} cables top (mm)",          "target": "cable_top",    "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
     { "id": "cable_bottom",  "kind": "slider", "label": "Hitch {n} cables bottom (mm)",       "target": "cable_bottom", "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
     { "id": "cable_yaw",     "kind": "slider", "label": "Hitch {n} cables yaw (+port, -stbd)", "target": "cable_yaw",   "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
@@ -397,7 +398,7 @@
       return { wheels_on: false, wheels_combined: true, wheel_l: 0, wheel_r: 0, joy: [0, 0],
                hitch_on: false, len_combined: true, len_frac_rear: 1, len_frac_front: 1,
                yaw_combined: true, yaw_total_frac: 0, yaw_rear_frac: 0, yaw_front_frac: 0,
-               cables_combined: true, cable_mode: 0, combo_mm: [0, 0, 0], cable_mm: { tl: 0, tr: 0, bl: 0, br: 0 }, brace_frac: 0 };
+               cables_combined: true, cable_mode: 0, combo_mm: [0, 0, 0], cable_mm: { tl: 0, tr: 0, bl: 0, br: 0 }, brace_frac: 0, brace_front_frac: 0, brace_combined: true };
     }
     let actOpen = false;
 
@@ -481,7 +482,9 @@
           if (d.yaw_combined) actRange(g, 'total yaw', d, 'yaw_total_frac', -1, 1, 0.01);
           else { actRange(g, 'rear tube', d, 'yaw_rear_frac', -1, 1, 0.01); actRange(g, 'front tube', d, 'yaw_front_frac', -1, 1, 0.01); }
           g = grp(col, 'Cables (mm from neutral) / A3 brace');
-          actRange(g, 'A3 brace pitch', d, 'brace_frac', -1, 1, 0.01);
+          actCheck(g, 'A5: combine rear + front brace', d, 'brace_combined', true);
+          actRange(g, d.brace_combined ? 'brace pitch (A3 / A5 both)' : 'brace pitch (A3 / A5 rear)', d, 'brace_frac', -1, 1, 0.01);
+          if (!d.brace_combined) actRange(g, 'A5 front brace pitch', d, 'brace_front_frac', -1, 1, 0.01);
           actCheck(g, 'Combine four cables into three', d, 'cables_combined', true);
           if (d.cables_combined) {
             const sel = document.createElement('select');

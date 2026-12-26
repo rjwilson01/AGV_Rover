@@ -18,6 +18,8 @@ class TabletRemoteBridge:
         self.heights: list[float] | None = None
         self.toggles: dict[str, bool] = {}
         self.pending_actions: list[str] = []
+        self.pads: dict | None = None            # panel layout page: touch areas {panel: {c, n, x, y}}
+        self.sliders: dict | None = None         # and its sliders {slot: {c, n, v}} (see tabletmap.py)
         self.direct: dict | None = None          # latest 'direct' (Actuators page) message, consumed once by the control window
 
     def poll(self) -> bool:
@@ -38,6 +40,10 @@ class TabletRemoteBridge:
                     self.heights = [float(v) for v in msg["heights"]]
                 if "toggles" in msg:
                     self.toggles.update({k: bool(v) for k, v in msg["toggles"].items()})
+                if isinstance(msg.get("pads"), dict):
+                    self.pads = msg["pads"]
+                if isinstance(msg.get("sliders"), dict):
+                    self.sliders = msg["sliders"]
                 if isinstance(msg.get("direct"), dict):
                     self.direct = msg["direct"]
                 if msg.get("action"):
@@ -50,6 +56,8 @@ class TabletRemoteBridge:
         if self.connected and (time.monotonic() - self.last_rx > self.timeout):
             self.left = (0.0, 0.0)
             self.right = (0.0, 0.0)
+            if self.pads:                                   # the link dropped: every touch area reads centred
+                self.pads = {k: dict(v, x=0.0, y=0.0) for k, v in self.pads.items() if isinstance(v, dict)}
         return got
 
     def close(self):

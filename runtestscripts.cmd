@@ -48,3 +48,7 @@ REM Parameters window: click a group heading to fold it, Collapse all / Expand a
 
 REM Tablet page (tablet_runner/controller.html), needs the Make-menu server to pass the new "direct" key through to UDP 9999: open the page, set Chassis to the train's chassis count, check the plate sliders reach 2.0 m, the right-stick target cycles through every plate, and the Actuators page drives wheels, bars and cables as in the Tk Actuators window
 make view CONTROLLER=A2
+
+REM Tablet panel layout: headless tests (config copy matches panels.json, tabletmap applies pads and sliders, no MuJoCo needed)
+uv run python test_tablet.py
+REM Then on the tablet: four touch areas, each dropdown picks from the common list (drive, plate tilt, wheels, hitch yaw/length); the slider panel's dropdowns pick plate heights, bar length, yaw, brace, cable combos. Edit tablet_runner/panels.json to change the layout. Check Laws back on returns wheels and hitches to the controller

@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AGV Tablet Controller</title>
-  <script src="/nipplejs.min.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
     html, body {
@@ -33,11 +32,15 @@
     input[type="checkbox"] { width: 16px; height: 16px; accent-color: #2ed573; }
     #status { margin-left: auto; font-size: 12px; color: #888; }
     #pads { flex: 1; display: flex; width: 100%; overflow: hidden; }
+    #padgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; min-width: 0; }
     .zone {
       flex: 1; position: relative; border-right: 1px dashed #2c2c2c;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       overflow: hidden;
     }
+    select.sel { position: absolute; top: 6px; left: 6px; z-index: 3; max-width: 92%; background: #2f3542; color: #fff; border: 1px solid #555; border-radius: 7px; padding: 5px 6px; font-size: 13px; touch-action: auto; user-select: auto; }
+    .ring { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border: 2px solid #3a3a3a; border-radius: 65px; pointer-events: none; display: none; }
+    .ring .dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 13px; background: #1e90ff; left: 50%; top: 50%; }
     .zone .title { color: #666; font-size: 15px; font-weight: 600; pointer-events: none; }
     .zone .readout { color: #4cd137; font-family: monospace; font-size: 14px; margin-top: 6px; pointer-events: none; }
 
@@ -48,8 +51,9 @@
     }
     .h-col {
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      width: 58px;
+      width: 112px;
     }
+    .h-col select.sel { position: static; max-width: 108px; font-size: 11px; padding: 3px; }
     .h-label { font-size: 12px; font-weight: 700; color: #aaa; }
     .h-val { font-family: monospace; font-size: 13px; color: #1e90ff; }
     .h-track {
@@ -98,138 +102,230 @@
     <label class="chk"><input type="checkbox" id="t_wheel_law" checked> Wheel Law</label>
     <label class="chk"><input type="checkbox" id="t_bar_len_law" checked> Bar-Len Law</label>
     <label class="chk"><input type="checkbox" id="t_bar_yaw_law" checked> Tube-Yaw Law</label>
-    <button onclick="cycleTarget()" id="btn_target">Right Stick: Plate 1</button>
     <span class="stepper">Chassis <button onclick="setChassis(-1)">-</button><b id="n_chassis">2</b><button onclick="setChassis(1)">+</button></span>
+    <button onclick="lawsBack()">Laws back on</button>
     <button id="btn_act" class="primary" onclick="toggleActuators()">Actuators</button>
   </div>
 
   <div id="pads">
-    <div id="zone_left" class="zone">
-      <div class="title">DRIVE / STEER (Left)</div>
-      <div class="readout" id="read_left">x: 0.00  y: 0.00</div>
-    </div>
-
-    <div id="zone_right" class="zone">
-      <div class="title" id="right_title">PLATE 1 PITCH / ROLL (Right)</div>
-      <div class="readout" id="read_right">x: 0.00  y: 0.00</div>
-    </div>
-
+    <div id="padgrid"></div>
     <div id="heights"></div>
   </div>
 
   <div id="act"></div>
 
+  <script type="application/json" id="panels-default">
+{
+  "_help": [
+    "Layout of tablet_runner/controller.html. The page loads this file; if it cannot, it uses an identical copy embedded in the page (test_tablet.py checks they match).",
+    "controls: the common list every dropdown chooses from. kind 'pad' = a 2-D touch area (x, y), 'slider' = a vertical slider.",
+    "  per: 'chassis' = one entry for each chassis 1..N, 'hitch' = one for each hitch 1..N-1 (hitch n joins chassis n and n+1), omitted = a single entry.",
+    "  target: what tabletmap.py does with it. label: {n} is replaced by the number. hold (pads): true = keep the last value on release, 'latch' = only while the Latch box is ticked, false = spring back.",
+    "panels: left to right and top to bottom. 'pads' panels start on the control named (id:n); 'sliders' panels hold one slider per entry, each with its own dropdown.",
+    "N is set with the Chassis +/- buttons on the page."
+  ],
+  "controls": [
+    { "id": "drive",         "kind": "pad",    "label": "Lead drive / steer",                 "target": "drive",        "hold": "latch" },
+    { "id": "plate_tilt",    "kind": "pad",    "label": "Plate {n} pitch / roll",             "target": "plate_tilt",   "per": "chassis", "hold": true },
+    { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": false },
+    { "id": "hitch_len_yaw", "kind": "pad",    "label": "Hitch {n} yaw (x) / bar length (y)", "target": "hitch_len_yaw", "per": "hitch",   "hold": true },
+
+    { "id": "plate_height",  "kind": "slider", "label": "Plate {n} height (m)",               "target": "plate_height", "per": "chassis", "min": 0,    "max": 2,   "step": 0.01, "default": 0.12, "unit": " m" },
+    { "id": "hitch_len",     "kind": "slider", "label": "Hitch {n} bar length (0 short, 1 long)", "target": "hitch_len", "per": "hitch",   "min": 0,    "max": 1,   "step": 0.01, "default": 1 },
+    { "id": "hitch_yaw",     "kind": "slider", "label": "Hitch {n} total yaw (fraction of travel)", "target": "hitch_yaw", "per": "hitch", "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
+    { "id": "brace",         "kind": "slider", "label": "Hitch {n} A3 brace pitch",           "target": "brace",        "per": "hitch",   "min": -1,   "max": 1,   "step": 0.01, "default": 0 },
+    { "id": "cable_top",     "kind": "slider", "label": "Hitch {n} cables top (mm)",          "target": "cable_top",    "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
+    { "id": "cable_bottom",  "kind": "slider", "label": "Hitch {n} cables bottom (mm)",       "target": "cable_bottom", "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
+    { "id": "cable_yaw",     "kind": "slider", "label": "Hitch {n} cables yaw (+port, -stbd)", "target": "cable_yaw",   "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
+    { "id": "cable_port",    "kind": "slider", "label": "Hitch {n} cables port (mm)",         "target": "cable_port",   "per": "hitch",   "min": -150, "max": 150, "step": 1,    "default": 0, "unit": " mm" },
+    { "id": "cable_starboard", "kind": "slider", "label": "Hitch {n} cables starboard (mm)",  "target": "cable_starboard", "per": "hitch", "min": -150, "max": 150, "step": 1,   "default": 0, "unit": " mm" },
+    { "id": "cable_pitch",   "kind": "slider", "label": "Hitch {n} cables pitch (+top, -bottom)", "target": "cable_pitch", "per": "hitch", "min": -150, "max": 150, "step": 1,   "default": 0, "unit": " mm" }
+  ],
+  "panels": [
+    { "type": "pads",    "control": "drive" },
+    { "type": "pads",    "control": "plate_tilt:1" },
+    { "type": "pads",    "control": "wheels:1" },
+    { "type": "pads",    "control": "hitch_len_yaw:1" },
+    { "type": "sliders", "controls": ["plate_height:1", "plate_height:2", "hitch_len:1", "hitch_yaw:1"] }
+  ]
+}
+
+  </script>
   <script>
+
     document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
-    const H_MIN = 0.0, H_MAX = 2.0, H_STEP = 0.01, H_DEFAULT = 0.120;      // H_MAX = [viewer] plate_height_max_m
-
-    // Number of chassis the page drives (the page cannot read it from the sim): set with the Chassis +/- buttons, remembered here.
+    // ---- layout config: tablet_runner/panels.json (embedded copy above is the fallback) -------------------------------------------
+    let CFG = JSON.parse(document.getElementById('panels-default').textContent);
     let nChassis = 2;
     try { nChassis = Math.min(8, Math.max(1, parseInt(localStorage.getItem('agv_nchassis')) || 2)); } catch (e) {}
-    let targets = [];
-    let targetIdx = 0;
+    const PAD_R = 70;                     // finger travel (px) for full deflection
+    const H_STEP_PX = 1;
+    let controls = [];                    // the common list, with 'per' expanded
+    const padSt = [];                     // one per pad panel:   { sel: 'plate_tilt:1', x, y, touched }
+    const slotSt = [];                    // one per slider slot: { sel: 'plate_height:1', v, touched }
 
     const state = {
-      left: { x: 0, y: 0 },
-      right: { x: 0, y: 0 },
-      heights: [],
-      toggles: {
-        latch: false, record: false, paused: false,
-        wheel_law: true, bar_len_law: true, bar_yaw_law: true
-      },
+      toggles: { latch: false, record: false, paused: false, wheel_law: true, bar_len_law: true, bar_yaw_law: true },
       direct: {},
       action: null
     };
     let directDirty = false;
-
     const statusEl = document.getElementById('status');
     let inflight = false, dirty = false;
 
-    function updateReadouts() {
-      const latchTag = state.toggles.latch && (state.left.x !== 0 || state.left.y !== 0) ? ' [LATCHED]' : '';
-      document.getElementById('read_left').textContent =
-        `x: ${state.left.x.toFixed(2)}  y: ${state.left.y.toFixed(2)}${latchTag}`;
-      document.getElementById('read_right').textContent =
-        `x: ${state.right.x.toFixed(2)}  y: ${state.right.y.toFixed(2)} [HELD]`;
-    }
-
-    function buildHeights() {
-      const box = document.getElementById('heights');
-      box.innerHTML = '';
-      while (state.heights.length < nChassis) state.heights.push(H_DEFAULT);
-      state.heights.length = nChassis;
-      for (let i = 0; i < nChassis; i++) {
-        const col = document.createElement('div');
-        col.className = 'h-col';
-        col.innerHTML = `<div class="h-label">P${i + 1} H (m)</div>
-          <div class="h-track" id="track_${i}"><div class="h-fill" id="fill_${i}"></div><div class="h-thumb" id="thumb_${i}"></div></div>
-          <div class="h-val" id="hval_${i}">0.120</div>`;
-        box.appendChild(col);
-        bindHeightSlider(i);
-        renderHeightSlider(i);
+    function expandControls() {
+      controls = [];
+      for (const c of CFG.controls) {
+        const ns = c.per === 'chassis' ? range(1, nChassis) : c.per === 'hitch' ? range(1, nChassis - 1) : [0];
+        for (const n of ns) controls.push(Object.assign({}, c, { n, key: n ? `${c.id}:${n}` : c.id, text: c.label.replace('{n}', n) }));
       }
     }
+    function range(a, b) { const r = []; for (let i = a; i <= b; i++) r.push(i); return r; }
+    const byKey = (k) => controls.find(c => c.key === k);
 
-    function buildTargets() {
-      targets = [];
-      for (let i = 1; i <= nChassis; i++) targets.push({ act: `target_plate${i}`, label: `Right Stick: Plate ${i}`, title: `PLATE ${i} PITCH / ROLL (Right)` });
-      targetIdx = Math.min(targetIdx, targets.length - 1);
-      document.getElementById('btn_target').textContent = targets[targetIdx].label;
-      document.getElementById('right_title').textContent = targets[targetIdx].title;
+    function loadSelection() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('agv_panels') || 'null'); } catch (e) {}
+      padSt.length = 0; slotSt.length = 0;
+      let pi = 0, si = 0;
+      for (const p of CFG.panels) {
+        if (p.type === 'pads') {
+          const pick = (saved && saved.pads && byKey(saved.pads[pi])) ? saved.pads[pi] : p.control;
+          padSt.push({ sel: byKey(pick) ? pick : (controls.find(c => c.kind === 'pad') || {}).key, x: 0, y: 0, touched: false });
+          pi++;
+        } else if (p.type === 'sliders') {
+          for (const k of p.controls) {
+            const pick = (saved && saved.slots && byKey(saved.slots[si])) ? saved.slots[si] : k;
+            const c = byKey(pick) || controls.find(x => x.kind === 'slider');
+            slotSt.push({ sel: c.key, v: c.default, touched: false });
+            si++;
+          }
+        }
+      }
+    }
+    function saveSelection() {
+      try { localStorage.setItem('agv_panels', JSON.stringify({ pads: padSt.map(p => p.sel), slots: slotSt.map(s => s.sel) })); } catch (e) {}
+    }
+
+    // ---- touch areas ----------------------------------------------------------------------------------------------------------
+    function holdsOnRelease(c) {
+      return c && (c.hold === true || (c.hold === 'latch' && state.toggles.latch));
+    }
+
+    function readoutText(i) {
+      const p = padSt[i], c = byKey(p.sel);
+      const nz = p.x !== 0 || p.y !== 0;
+      const tag = nz && !p.touched ? (c && c.hold === 'latch' ? ' [LATCHED]' : ' [HELD]') : '';
+      return `x: ${p.x.toFixed(2)}  y: ${p.y.toFixed(2)}${tag}`;
+    }
+
+    function buildPads() {
+      const grid = document.getElementById('padgrid');
+      grid.innerHTML = '';
+      padSt.forEach((p, i) => {
+        const zone = document.createElement('div');
+        zone.className = 'zone'; zone.id = `zone_${i}`;
+        const sel = document.createElement('select'); sel.className = 'sel';
+        for (const c of controls.filter(c => c.kind === 'pad')) sel.add(new Option(c.text, c.key));
+        sel.value = p.sel;
+        sel.addEventListener('change', () => { p.sel = sel.value; p.x = p.y = 0; p.touched = false; title.textContent = byKey(p.sel).text; read.textContent = readoutText(i); saveSelection(); flushState(); });
+        const title = document.createElement('div'); title.className = 'title'; title.textContent = (byKey(p.sel) || {}).text || '';
+        const read = document.createElement('div'); read.className = 'readout'; read.id = `read_${i}`; read.textContent = readoutText(i);
+        const ring = document.createElement('div'); ring.className = 'ring'; ring.innerHTML = '<div class="dot"></div>';
+        zone.append(sel, title, read, ring);
+        let origin = null;
+        zone.addEventListener('pointerdown', (e) => {
+          if (e.target === sel) return;
+          zone.setPointerCapture(e.pointerId);
+          const r = zone.getBoundingClientRect();
+          origin = { x: e.clientX, y: e.clientY };
+          ring.style.left = `${e.clientX - r.left}px`; ring.style.top = `${e.clientY - r.top}px`; ring.style.display = 'block';
+          p.touched = true;
+        });
+        zone.addEventListener('pointermove', (e) => {
+          if (!origin || !zone.hasPointerCapture(e.pointerId)) return;
+          const clamp = (v) => Math.max(-1, Math.min(1, v));
+          p.x = +clamp((e.clientX - origin.x) / PAD_R).toFixed(3);
+          p.y = +clamp((origin.y - e.clientY) / PAD_R).toFixed(3);
+          const dot = ring.firstChild; dot.style.left = `${50 + p.x * 50}%`; dot.style.top = `${50 - p.y * 50}%`;
+          read.textContent = readoutText(i); flushState();
+        });
+        const end = () => {
+          if (!origin) return;
+          origin = null; p.touched = false; ring.style.display = 'none';
+          if (!holdsOnRelease(byKey(p.sel))) { p.x = p.y = 0; }
+          read.textContent = readoutText(i); flushState();
+        };
+        zone.addEventListener('pointerup', end);
+        zone.addEventListener('pointercancel', end);
+        grid.appendChild(zone);
+      });
+    }
+
+    function updateReadouts() { padSt.forEach((_, i) => { const r = document.getElementById(`read_${i}`); if (r) r.textContent = readoutText(i); }); }
+
+    // ---- slider panel ---------------------------------------------------------------------------------------------------------
+    function sliderRender(i) {
+      const s = slotSt[i], c = byKey(s.sel);
+      const pct = ((s.v - c.min) / (c.max - c.min)) * 100;
+      document.getElementById(`fill_${i}`).style.height = `${pct}%`;
+      document.getElementById(`thumb_${i}`).style.bottom = `${pct}%`;
+      const dec = c.step < 0.1 ? 2 : (c.step < 1 ? 1 : 0);
+      document.getElementById(`hval_${i}`).textContent = (+s.v).toFixed(dec) + (c.unit || '');
+    }
+
+    function buildSliders() {
+      const box = document.getElementById('heights');
+      box.innerHTML = '';
+      slotSt.forEach((s, i) => {
+        const col = document.createElement('div'); col.className = 'h-col';
+        const sel = document.createElement('select'); sel.className = 'sel';
+        for (const c of controls.filter(c => c.kind === 'slider')) sel.add(new Option(c.text, c.key));
+        sel.value = s.sel;
+        col.appendChild(sel);
+        col.insertAdjacentHTML('beforeend', `<div class="h-track" id="track_${i}"><div class="h-fill" id="fill_${i}"></div><div class="h-thumb" id="thumb_${i}"></div></div><div class="h-val" id="hval_${i}"></div>`);
+        box.appendChild(col);
+        sel.addEventListener('change', () => { s.sel = sel.value; s.v = byKey(s.sel).default; s.touched = false; sliderRender(i); saveSelection(); });
+        const track = col.querySelector('.h-track');
+        const set = (clientY) => {
+          const c = byKey(s.sel), rect = track.getBoundingClientRect();
+          const ratio = 1.0 - Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+          const raw = c.min + ratio * (c.max - c.min);
+          const snapped = Math.round(raw / c.step) * c.step;
+          s.v = +Math.min(c.max, Math.max(c.min, snapped)).toFixed(4);
+          s.touched = true; sliderRender(i); flushState();
+        };
+        track.addEventListener('pointerdown', (e) => { track.setPointerCapture(e.pointerId); set(e.clientY); });
+        track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) set(e.clientY); });
+        sliderRender(i);
+      });
+    }
+
+    function rebuildAll() {
+      expandControls(); loadSelection(); buildPads(); buildSliders(); buildActuators();
+      document.getElementById('n_chassis').textContent = nChassis;
     }
 
     function setChassis(d) {
       nChassis = Math.min(8, Math.max(1, nChassis + d));
       try { localStorage.setItem('agv_nchassis', String(nChassis)); } catch (e) {}
-      document.getElementById('n_chassis').textContent = nChassis;
-      buildHeights(); buildTargets(); buildActuators();
+      rebuildAll();
     }
 
-    function renderHeightSlider(idx) {
-      const val = state.heights[idx];
-      const pct = ((val - H_MIN) / (H_MAX - H_MIN)) * 100;
-      document.getElementById(`fill_${idx}`).style.height = `${pct}%`;
-      document.getElementById(`thumb_${idx}`).style.bottom = `${pct}%`;
-      document.getElementById(`hval_${idx}`).textContent = val.toFixed(3);
-    }
-
-    function bindHeightSlider(idx) {
-      const track = document.getElementById(`track_${idx}`);
-      const updateFromClientY = (clientY) => {
-        const rect = track.getBoundingClientRect();
-        const ratio = 1.0 - Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-        const raw = H_MIN + ratio * (H_MAX - H_MIN);
-        const snapped = Math.round(raw / H_STEP) * H_STEP;
-        state.heights[idx] = +Math.min(H_MAX, Math.max(H_MIN, snapped)).toFixed(3);
-        renderHeightSlider(idx);
-        flushState();
-      };
-
-      track.addEventListener('pointerdown', (e) => {
-        track.setPointerCapture(e.pointerId);
-        updateFromClientY(e.clientY);
-      });
-      track.addEventListener('pointermove', (e) => {
-        if (track.hasPointerCapture(e.pointerId)) updateFromClientY(e.clientY);
-      });
-    }
-
+    // ---- sending --------------------------------------------------------------------------------------------------------------
     async function flushState() {
       if (inflight) { dirty = true; return; }
       inflight = true;
       dirty = false;
-      const out = Object.assign({}, state);
-      if (!directDirty) delete out.direct;            // the Actuators state goes out only when the page changed it
+      const out = { toggles: state.toggles, action: state.action, pads: {}, sliders: {} };
+      padSt.forEach((p, i) => { const c = byKey(p.sel); if (c) out.pads[i] = { c: c.target, n: c.n, x: p.x, y: p.y }; });
+      slotSt.forEach((s, i) => { const c = byKey(s.sel); if (c && s.touched) out.sliders[i] = { c: c.target, n: c.n, v: s.v }; });
+      if (directDirty) out.direct = state.direct;     // the Actuators page state goes out only when that page changed it
       directDirty = false;
-      const payload = JSON.stringify(out);
       state.action = null;
       try {
-        const res = await fetch('/control', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload
-        });
+        const res = await fetch('/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) });
         statusEl.textContent = res.ok ? 'Connected' : `HTTP ${res.status}`;
         statusEl.style.color = res.ok ? '#4cd137' : '#e84118';
       } catch {
@@ -241,33 +337,31 @@
       }
     }
 
-    function sendAction(act) {
-      state.action = act;
-      flushState();
-    }
+    function sendAction(act) { state.action = act; flushState(); }
 
-    function stopLeft() {
-      state.left = { x: 0, y: 0 };
-      updateReadouts();
-      sendAction('stop');
-    }
+    function zeroPads(pred) { padSt.forEach(p => { if (!pred || pred(byKey(p.sel))) { p.x = p.y = 0; } }); updateReadouts(); }
+
+    function stopLeft() { zeroPads(c => c.target === 'drive'); sendAction('stop'); }
 
     function levelRight() {
-      state.right = { x: 0, y: 0 };
-      state.heights = state.heights.map(() => H_DEFAULT);
-      state.heights.forEach((_, i) => renderHeightSlider(i));
-      updateReadouts();
+      zeroPads(c => c.target === 'plate_tilt');
+      slotSt.forEach((s, i) => { const c = byKey(s.sel); if (c.target === 'plate_height') { s.v = H_DEFAULT; s.touched = true; sliderRender(i); } });
       sendAction('level_all');
+    }
+    const H_DEFAULT = 0.12;
+
+    function lawsBack() {
+      Object.keys(state.direct).forEach(k => { state.direct[k].wheels_on = false; state.direct[k].hitch_on = false; });
+      buildActuators(); directDirty = true;
+      sendAction('direct_off');
     }
 
     function onLatchChange() {
       state.toggles.latch = document.getElementById('t_latch').checked;
-      if (!state.toggles.latch) {
-        state.left = { x: 0, y: 0 };
-      }
-      updateReadouts();
+      if (!state.toggles.latch) zeroPads(c => c.hold === 'latch');
       flushState();
     }
+
 
     // ---- Actuators page: direct control of each chassis's wheels and the hitch behind it (see directstate.py) ----
     // Lengths and yaws are fractions (the page does not know the config ranges): len 0 = shortest .. 1 = longest, yaw and brace -1 .. 1 of the travel.
@@ -377,60 +471,28 @@
       }
     }
 
-    function cycleTarget() {
-      targetIdx = (targetIdx + 1) % targets.length;
-      const t = targets[targetIdx];
-      document.getElementById('btn_target').textContent = t.label;
-      document.getElementById('right_title').textContent = t.title;
-      sendAction(t.act);
-    }
 
-    function bindStick(zoneId, key, color, shouldHoldOnRelease) {
-      const manager = nipplejs.create({
-        zone: document.getElementById(zoneId),
-        mode: 'dynamic',
-        color,
-        size: 130
-      });
-      manager.on('move', (_, data) => {
-        if (data.vector) {
-          state[key] = { x: +data.vector.x.toFixed(3), y: +data.vector.y.toFixed(3) };
-          updateReadouts();
-          flushState();
-        }
-      });
-      manager.on('end', () => {
-        if (!shouldHoldOnRelease()) {
-          state[key] = { x: 0, y: 0 };
-        }
-        updateReadouts();
-        flushState();
+    function wireToggles() {
+      Object.keys(state.toggles).forEach(k => {
+        if (k === 'latch') return;
+        document.getElementById(`t_${k}`).addEventListener('change', (e) => { state.toggles[k] = e.target.checked; flushState(); });
       });
     }
-
-    bindStick('zone_left', 'left', '#2ed573', () => state.toggles.latch);
-    bindStick('zone_right', 'right', '#1e90ff', () => true);
-    buildHeights();
-    buildTargets();
-    document.getElementById('n_chassis').textContent = nChassis;
-    buildActuators();
-
-    Object.keys(state.toggles).forEach(k => {
-      if (k === 'latch') return;
-      document.getElementById(`t_${k}`).addEventListener('change', (e) => {
-        state.toggles[k] = e.target.checked;
-        flushState();
-      });
-    });
 
     setInterval(() => {
-      if (state.left.x !== 0 || state.left.y !== 0 || state.right.x !== 0 || state.right.y !== 0) {
-        flushState();
-      }
+      if (padSt.some(p => p.x !== 0 || p.y !== 0)) flushState();
     }, 100);
 
-    updateReadouts();
-    flushState();
+    async function start() {
+      try {
+        const r = await fetch('panels.json', { cache: 'no-store' });
+        if (r.ok) { const c = await r.json(); if (Array.isArray(c.controls) && Array.isArray(c.panels)) CFG = c; }
+      } catch (e) { /* keep the embedded copy */ }
+      wireToggles();
+      rebuildAll();
+      flushState();
+    }
+    start();
   </script>
 </body>
 </html>

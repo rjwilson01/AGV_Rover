@@ -43,6 +43,7 @@ class ControlWindow:
         except OSError:
             self.remote = None
         self._remote_left_active = False
+        self._tab_mem: dict = {}                   # tabletmap scratch (which sliders were applied, which wheels it holds)
         self._remote_right_target = "plate1"   # "plate1", "plate2", or "hitch1"
 
 
@@ -190,13 +191,22 @@ class ControlWindow:
                 self.request_reload()
             elif act == "level_all" and self.plateswin is not None:
                 self.plateswin._level_all()
+            elif act == "direct_off":
+                import tabletmap
+                tabletmap.laws_back_on(self.ctl)
             elif act.startswith("target_plate") and act[len("target_plate"):].isdigit():
                 self._remote_right_target = "plate" + act[len("target_plate"):]          # any chassis number
             elif act == "target_hitch1":
                 self._remote_right_target = "hitch1"
 
-        # 3. Left stick -> Steering & Drive joystick
-        lx, ly = self.remote.left
+        # 3. Left stick -> Steering & Drive joystick. The panel-layout page (panels.json) sends pads and sliders; the older page, left / right / heights.
+        panels = self.remote.pads is not None or self.remote.sliders is not None
+        if panels:
+            import tabletmap
+            drive = tabletmap.apply(self.ctl, self.remote.pads, self.remote.sliders, self._tab_mem)
+            lx, ly = drive if drive is not None else (0.0, 0.0)
+        else:
+            lx, ly = self.remote.left
         if abs(lx) > 1e-3 or abs(ly) > 1e-3:
             if self.ctl.steer_mode != "joystick":
                 self.ctl.set_steer_mode("joystick")
@@ -208,7 +218,7 @@ class ControlWindow:
             self._remote_left_active = False
 
         # 4. Right stick -> Plate 1 / Plate 2 / Hitch 1 pitch & roll set-points
-        rx, ry = self.remote.right
+        rx, ry = self.remote.right if not panels else (0.0, 0.0)
         if abs(rx) > 1e-3 or abs(ry) > 1e-3:
             tgt = self._remote_right_target
             if tgt.startswith("plate") and any(p.key == f"{tgt}_roll" for p in self.ctl.params):
@@ -228,7 +238,7 @@ class ControlWindow:
             if self.actwin is not None:
                 self.actwin.rebind(self.ctl, self.actwin.sb)       # redraw the Tk sliders from the new state
         # 5. Plate height sliders -> plate1_height, plate2_height (0 .. [viewer] plate_height_max_m)
-        if self.remote.heights:
+        if self.remote.heights and not panels:
             for idx, h_val in enumerate(self.remote.heights, start=1):
                 key = f"plate{idx}_height"
                 if any(p.key == key for p in self.ctl.params):

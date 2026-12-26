@@ -4,7 +4,9 @@ Tick 'Direct' on a column's wheels or hitch to take them over from the controlle
 (two wheels -> one joystick, bar lengths, tube yaws, four cables -> three). The last chassis has no hitch behind it, so only wheels."""
 from __future__ import annotations
 
-from directstate import CABLE_MODES
+import numpy as np
+
+from directstate import BRACE_MODES, CABLE_MODES
 
 
 class ActuatorWindow:
@@ -29,7 +31,7 @@ class ActuatorWindow:
         self._build()
 
     def _sig(self, p):
-        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode, p.brace_combined)
+        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode, p.brace_combined, p.brace_mode)
 
     def refresh(self) -> None:
         """Called every frame: redraw widgets whose state was changed elsewhere (the tablet), and update the live cable readout."""
@@ -40,6 +42,22 @@ class ActuatorWindow:
                 for fn in self.syncs.get(p.index, ()):
                     fn()
         self._cable_readout()
+
+    def _a5_readout(self, j: int) -> str:
+        """A5 measured pose of hitch j: the two yaw hinges, the centre roll, and each brace's angle and stroke against its command."""
+        import math
+        sb = self.sb
+        cfg, d = sb.cfg, sb.data
+        deg = lambda v: f"{math.degrees(v):+6.1f}"
+        yr, yf = (float(d.joint(n).qpos.item()) for n in (f"yaw_rear_{j}", f"yaw_front_{j + 1}"))
+        roll = float(d.joint(f"roll_front_{j + 1}").qpos.item())
+        lines = [f"measured yaw: rear {deg(yr)}  front {deg(yf)}  sum {deg(yr + yf)} deg   centre roll {deg(roll)} deg",
+                 "brace      measured  command   stroke(meas)  stroke(cmd)"]
+        for name, joint, act in (("rear ", f"pitch_rear_{j}", f"act_pitch_rear_{j}"), ("front", f"pitch_front_{j + 1}", f"act_pitch_front_{j + 1}")):
+            q = float(d.joint(joint).qpos.item())
+            c = float(d.actuator(act).ctrl.item())
+            lines.append(f"  {name}  {deg(q)} deg {deg(c)} deg  {cfg.brace_lever_m * 1000 * math.sin(q):+8.1f} mm {cfg.brace_lever_m * 1000 * math.sin(c):+8.1f} mm")
+        return "\n".join(lines)
 
     def _cable_readout(self) -> None:
         """Per hitch: the measured pose (ball yaw/pitch/roll, tube yaws, bar lengths) and, for each cable, the JUST-TIGHT length for that pose
@@ -53,6 +71,9 @@ class ActuatorWindow:
             cfg, d = sb.cfg, sb.data
             r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
             for j, lbl in self.cable_lbls.items():
+                if cfg.chassis_type == "A5":
+                    lbl.config(text=self._a5_readout(j))
+                    continue
                 yaw, pit, rol = ball_ypr_from_joints(cfg, d, j)
                 psi_r = float(d.joint(f"yaw_rear_{j}").qpos.item())
                 psi_f = float(d.joint(f"yaw_front_{j + 1}").qpos.item())
@@ -223,9 +244,19 @@ class ActuatorWindow:
             lim = cfg.brace_pitch_range_deg
             if p.two_braces:
                 self._check(fr, "Combine rear + front brace", p, "brace_combined", rebuild=p)
-                self._slider(fr, "both braces deg" if p.brace_combined else "rear brace deg", p, "brace_deg", -lim, lim, 0.5)
-                if not p.brace_combined:
-                    self._slider(fr, "front brace deg", p, "brace_front_deg", -lim, lim, 0.5)
+                mv = tk.StringVar(value=p.brace_mode)
+                tk.OptionMenu(fr, mv, *BRACE_MODES, command=lambda m: (setattr(p, "brace_mode", m), self._fill(p))).pack(anchor="w")
+                if p.brace_mode == BRACE_MODES[0]:
+                    mm = cfg.brace_lever_m * 1000.0 * float(np.sin(np.radians(lim)))
+                    self._slider(fr, "both braces mm" if p.brace_combined else "rear brace mm", p, "brace_mm", -mm, mm, 1.0)
+                    if not p.brace_combined:
+                        self._slider(fr, "front brace mm", p, "brace_front_mm", -mm, mm, 1.0)
+                else:
+                    self._slider(fr, "both braces deg" if p.brace_combined else "rear brace deg", p, "brace_deg", -lim, lim, 0.5)
+                    if not p.brace_combined:
+                        self._slider(fr, "front brace deg", p, "brace_front_deg", -lim, lim, 0.5)
+                self.cable_lbls[p.index] = tk.Label(fr, text="", justify="left", anchor="w", font=("Courier", 8), fg="#444")
+                self.cable_lbls[p.index].pack(anchor="w")
             else:
                 self._slider(fr, "brace pitch deg", p, "brace_deg", -lim, lim, 0.5)
         if p.has_bars and not p.bars_driven:

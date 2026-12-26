@@ -125,6 +125,7 @@ class AGVConfig:
     brace_pitch_kp: float = 8000.0              # A3: pitch brace position actuator gain (N*m per rad at the pitch hinge)
     brace_pitch_kv: float = 400.0               # A3: brace damping (N*m per rad/s)
     brace_pitch_max_torque_nm: float = 1500.0   # A3: brace torque limit at the pitch hinge
+    brace_lever_m: float = 0.20                 # A5: brace actuator lever arm about its pitch hinge: stroke = lever * sin(pitch) (PLACEHOLDER)
     brace_pitch_range_deg: float = 20.0         # A3: pitch hinge travel either side of level
     bar_roll_range_deg: float = 30.0            # A3: roll freedom of the follower's front bar, either side of level
     bar_roll_damping: float = 2.0               # A3: passive damping on the roll freedom
@@ -645,6 +646,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         brace_pitch_kv=float(bars.get("brace_pitch_kv", 400.0)),
         brace_pitch_max_torque_nm=float(bars.get("brace_pitch_max_torque_nm", 1500.0)),
         brace_pitch_range_deg=float(bars.get("brace_pitch_range_deg", 20.0)),
+        brace_lever_m=float(bars.get("brace_lever_m", 0.20)),
         bar_roll_range_deg=float(bars.get("roll_range_deg", 30.0)),
         bar_roll_damping=float(bars.get("roll_damping", 2.0)),
         joint_yaw_sign=float(raw["controller"].get("joint_yaw_sign", 1.0)),

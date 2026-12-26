@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+BRACE_MODES = ("length (mm)", "pitch (deg)")     # A5: the brace is a straight length at the lowest level; pitch is the next level up
 CABLE_MODES = ("top / bottom / yaw", "port / starboard / pitch")
 CODES = (("tl", 1.0, 1.0), ("tr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0))     # (code, y sign: + = port/left, z sign: + = top)
 
@@ -52,6 +53,9 @@ class Panel:
     brace_deg: float = 0.0           # A3: the brace; A5: the rear brace (both braces when brace_combined)
     brace_front_deg: float = 0.0     # A5: the front brace (used when not brace_combined)
     brace_combined: bool = True      # A5: one pitch control for both braces
+    brace_mode: str = BRACE_MODES[0]  # A5: sliders are brace stroke (mm) or pitch (deg)
+    brace_mm: float = 0.0            # A5 stroke, rear (or both when combined)
+    brace_front_mm: float = 0.0
     two_braces: bool = False         # A5: a pitch brace at each end of the bar
     bars_driven: bool = True         # False on A5: fixed length and passive yaw, so no length or yaw actuators to drive
 
@@ -79,6 +83,14 @@ class Panel:
         if self.cable_mode == CABLE_MODES[0]:           # a = top, b = bottom, c = yaw
             return {"tl": a + c, "tr": a - c, "bl": b + c, "br": b - c}
         return {"tl": a + c, "bl": a - c, "tr": b + c, "br": b - c}      # a = port, b = starboard, c = pitch
+
+    def brace_degs(self, cfg) -> tuple[float, float]:
+        """(rear, front) brace pitch in deg that the sliders ask for. In length mode the stroke is turned into pitch by the lever arm."""
+        if self.brace_mode == BRACE_MODES[1] or not self.two_braces:
+            return self.brace_deg, (self.brace_deg if self.brace_combined else self.brace_front_deg)
+        conv = lambda mm: float(np.degrees(np.arcsin(np.clip(mm / 1000.0 / cfg.brace_lever_m, -1.0, 1.0))))
+        r = conv(self.brace_mm)
+        return r, (r if self.brace_combined else conv(self.brace_front_mm))
 
     def set_cable_mode(self, mode: str) -> None:
         self.cable_mode = mode
@@ -200,10 +212,11 @@ class DirectState:
                         data.actuator(f"act_slide_front_{j + 1}").ctrl = f_max - f_len
                     data.actuator(f"act_yaw_rear_{j}").ctrl = yr
                     data.actuator(f"act_yaw_front_{j + 1}").ctrl = yf
+                br, bf = p.brace_degs(cfg)
                 if p.has_brace and f"act_pitch_rear_{j}" in acts:
-                    data.actuator(f"act_pitch_rear_{j}").ctrl = rad(p.brace_deg)
+                    data.actuator(f"act_pitch_rear_{j}").ctrl = rad(br)
                 if p.has_brace and f"act_pitch_front_{j + 1}" in acts:      # A5: the front brace (the rear one's angle when combined)
-                    data.actuator(f"act_pitch_front_{j + 1}").ctrl = rad(p.brace_deg if p.brace_combined else p.brace_front_deg)
+                    data.actuator(f"act_pitch_front_{j + 1}").ctrl = rad(bf)
                 if p.has_cables:
                     for code, ys, zs in CODES:
                         data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (

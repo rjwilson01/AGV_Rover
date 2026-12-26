@@ -4,7 +4,7 @@ import types
 import numpy as np
 
 import config
-from directstate import CABLE_MODES, DirectState
+from directstate import CABLE_MODES, DirectState, WHEEL_TORQUE_MAX_NM
 
 
 class _Act:
@@ -119,6 +119,20 @@ def test_bridge_keeps_direct():
     br.close()
 
 
+def test_wheel_torque_mode():
+    import config
+    from types import SimpleNamespace as NS
+    cfg = config.load_config("A2")
+    ds = DirectState(cfg)
+    p = ds.panels[0]
+    p.wheels_combined = False
+    p.torque_l, p.torque_r = 10.0, -10.0
+    assert p.wheel_torques_nm() == (10.0, -10.0)
+    p.wheels_combined = True
+    p.joy[:] = [0.0, 1.0]
+    assert p.wheel_torques_nm() == (WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM)
+
+
 def test_a5_model_text():
     import re, config, xml_builder
     cfg = config.load_config("A5")
@@ -146,5 +160,6 @@ if __name__ == "__main__":
     test_window_builds_and_toggles()
     test_remote_setter_clips_and_maps()
     test_bridge_keeps_direct()
+    test_wheel_torque_mode()
     test_a5_model_text()
     print("ok")

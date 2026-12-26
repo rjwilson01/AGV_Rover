@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+WHEEL_MODES = ("torque (N*m)", "speed (m/s)")      # level 1 is the actuator (force); speed is the geometric level above it
+WHEEL_TORQUE_MAX_NM = 40.0                        # PLACEHOLDER: full-stick wheel torque in torque mode (set from the motor and gearbox)
 BRACE_MODES = ("length (mm)", "pitch (deg)")     # A5: the brace is a straight length at the lowest level; pitch is the next level up
 CABLE_MODES = ("top / bottom / yaw", "port / starboard / pitch")
 CODES = (("tl", 1.0, 1.0), ("tr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0))     # (code, y sign: + = port/left, z sign: + = top)
@@ -35,6 +37,10 @@ class Panel:
     wheels_on: bool = False
     wheels_combined: bool = True
     joy_latch: bool = False          # the stick keeps its deflection when released (Tk window; the tablet has its own Latch)
+    wheel_mode: str = WHEEL_MODES[1]  # torque: the wheels push with a force whatever the speed (opposite pairs can hold a tension with no movement)
+    torque_active: bool = False      # torque was written last step: zero it when the mode or Direct goes off
+    torque_l: float = 0.0            # N*m, torque mode with separate wheels
+    torque_r: float = 0.0
     wheel_l: float = 0.0
     wheel_r: float = 0.0
     joy: list = field(default_factory=lambda: [0.0, 0.0])
@@ -60,6 +66,13 @@ class Panel:
     bars_driven: bool = True         # False on A5: fixed length and passive yaw, so no length or yaw actuators to drive
 
     # -- mapping -------------------------------------------------------------------------------------------------------
+    def wheel_torques_nm(self) -> tuple[float, float]:
+        """Torque mode: the stick or the two sliders give N*m (the same mixing as the speeds: up = forward, right = turn right)."""
+        if not self.wheels_combined:
+            return self.torque_l, self.torque_r
+        x, y = self.joy
+        return (float(np.clip(y + 0.5 * x, -1, 1)) * WHEEL_TORQUE_MAX_NM, float(np.clip(y - 0.5 * x, -1, 1)) * WHEEL_TORQUE_MAX_NM)
+
     def wheel_speeds_mps(self, vmax: float) -> tuple[float, float]:
         if not self.wheels_combined:
             return self.wheel_l, self.wheel_r
@@ -134,6 +147,8 @@ class DirectState:
         for k in ("wheels_on", "wheels_combined", "hitch_on", "len_combined", "yaw_combined", "cables_combined"):
             if k in msg:
                 setattr(p, k, bool(msg[k]))
+        if "wheel_mode" in msg:
+            p.wheel_mode = WHEEL_MODES[0 if int(num("wheel_mode", 0, 1)) == 0 else 1]
         if "wheel_l" in msg:
             p.wheel_l = num("wheel_l", -1.5, 1.5)
         if "wheel_r" in msg:
@@ -194,10 +209,23 @@ class DirectState:
         r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
         for p in self.panels:
             i = p.index
-            if p.wheels_on:
-                left, right = p.wheel_speeds_mps(vmax)
-                data.actuator(f"m_t{i}_l").ctrl = left / cfg.wheel_radius_m
-                data.actuator(f"m_t{i}_r").ctrl = right / cfg.wheel_radius_m
+            torque = p.wheels_on and p.wheel_mode == WHEEL_MODES[0]
+            if torque:
+                # Force at the wheel: the speed servo is told the wheel's own speed (zero error, no force) and the torque goes on the joint directly.
+                for side, tq in zip(("l", "r"), p.wheel_torques_nm()):
+                    d = sb.model.joint(f"j_t{i}_{side}").dofadr[0]
+                    data.actuator(f"m_t{i}_{side}").ctrl = float(data.qvel[d])
+                    data.qfrc_applied[d] = tq
+                p.torque_active = True
+            else:
+                if p.torque_active:
+                    for side in ("l", "r"):
+                        data.qfrc_applied[sb.model.joint(f"j_t{i}_{side}").dofadr[0]] = 0.0
+                    p.torque_active = False
+                if p.wheels_on:
+                    left, right = p.wheel_speeds_mps(vmax)
+                    data.actuator(f"m_t{i}_l").ctrl = left / cfg.wheel_radius_m
+                    data.actuator(f"m_t{i}_r").ctrl = right / cfg.wheel_radius_m
             if not (p.has_hitch and p.hitch_on):
                 continue
             j = i

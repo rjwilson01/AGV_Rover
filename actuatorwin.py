@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from directstate import BRACE_MODES, CABLE_MODES
+from directstate import BRACE_MODES, CABLE_MODES, WHEEL_MODES, WHEEL_TORQUE_MAX_NM
 
 
 class ActuatorWindow:
@@ -31,7 +31,7 @@ class ActuatorWindow:
         self._build()
 
     def _sig(self, p):
-        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode, p.brace_combined, p.brace_mode)
+        return (p.wheels_combined, p.len_combined, p.yaw_combined, p.cables_combined, p.cable_mode, p.brace_combined, p.brace_mode, p.wheel_mode)
 
     def refresh(self) -> None:
         """Called every frame: redraw widgets whose state was changed elsewhere (the tablet), and update the live cable readout."""
@@ -210,9 +210,16 @@ class ActuatorWindow:
         self._check(fr, "Direct (override the wheel law)", p, "wheels_on")
         self._check(fr, "Combine two wheels into a joystick", p, "wheels_combined", rebuild=p)
         self._check(fr, "Latch the stick (keeps its deflection on release)", p, "joy_latch")
+        wm = tk.StringVar(value=p.wheel_mode)
+        tk.OptionMenu(fr, wm, *WHEEL_MODES, command=lambda m: (setattr(p, "wheel_mode", m), self._fill(p))).pack(anchor="w")
+        if p.wheel_mode == WHEEL_MODES[0]:
+            tk.Label(fr, text="torque: a force at the wheel whatever its speed", fg="#666", font=("TkDefaultFont", 8)).pack(anchor="w")
         vmax = 1.5
         if p.wheels_combined:
             self._pad(fr, p)
+        elif p.wheel_mode == WHEEL_MODES[0]:
+            self._slider(fr, "left wheel N*m", p, "torque_l", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5)
+            self._slider(fr, "right wheel N*m", p, "torque_r", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5)
         else:
             self._slider(fr, "left wheel m/s", p, "wheel_l", -vmax, vmax, 0.05)
             self._slider(fr, "right wheel m/s", p, "wheel_r", -vmax, vmax, 0.05)

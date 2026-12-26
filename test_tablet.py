@@ -48,7 +48,7 @@ def test_pads_and_sliders_apply():
     drive = tabletmap.apply(ctl, {"0": {"c": "drive", "n": 0, "x": 0.2, "y": 0.9}, "1": {"c": "plate_tilt", "n": 1, "x": 0.5, "y": 0.5},
                                   "2": {"c": "wheels", "n": 1, "x": 0, "y": 0.5}, "3": {"c": "hitch_len_yaw", "n": 1, "x": 1.0, "y": -1.0}}, {}, mem)
     assert drive == (0.2, 0.9)
-    assert np.isclose(ctl.get("plate1_roll"), -10.0) and np.isclose(ctl.get("plate1_pitch"), 10.0)
+    assert np.isclose(ctl.get("plate1_roll"), -tabletmap.PLATE_TILT_DEG*0.5) and np.isclose(ctl.get("plate1_pitch"), tabletmap.PLATE_TILT_DEG*0.5)
     p = ctl.direct.panels[0]
     assert p.wheels_on and p.joy == [0.0, 0.5] and p.hitch_on
     assert np.isclose(p.len_rear, ctl.cfg.rear_bar_range_m[0]) and p.yaw_total > 0

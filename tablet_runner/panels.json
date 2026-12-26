@@ -14,7 +14,7 @@
     { "id": "wheels",        "kind": "pad",    "label": "Chassis {n} wheels (direct)",        "target": "wheels",       "per": "chassis", "hold": "latch" },
     { "id": "hitch_len_yaw", "kind": "pad",    "label": "Hitch {n} yaw (x) / bar length (y)", "target": "hitch_len_yaw", "per": "hitch",   "hold": true },
 
-    { "id": "plate_height",  "kind": "slider", "label": "Plate {n} height (m)",               "target": "plate_height", "per": "chassis", "min": 0,    "max": 2,   "step": 0.01, "default": 0.12, "unit": " m" },
+    { "id": "plate_height",  "kind": "slider", "label": "Plate {n} height (m)",               "target": "plate_height", "per": "chassis", "min": 0,    "max": 3,   "step": 0.01, "default": 0.12, "unit": " m" },
     { "id": "plate_friction", "kind": "slider", "label": "Plate friction (all plates)",       "target": "plate_friction", "min": 0,  "max": 1.5, "step": 0.01, "default": 0.02 },
     { "id": "hitch_len",     "kind": "slider", "label": "Hitch {n} bar length (0 short, 1 long)", "target": "hitch_len", "per": "hitch",   "min": 0,    "max": 1,   "step": 0.01, "default": 1 },
     { "id": "hitch_yaw",     "kind": "slider", "label": "Hitch {n} total yaw (fraction of travel)", "target": "hitch_yaw", "per": "hitch", "min": -1,   "max": 1,   "step": 0.01, "default": 0 },

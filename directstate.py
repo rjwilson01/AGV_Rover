@@ -10,7 +10,8 @@ Per chassis i (the last chassis has no hitch behind it, so no drawbar or cable a
              mode "top / bottom / yaw"      top = both upper cables, bottom = both lower cables, yaw = + on the port (left) pair, - on the starboard pair
              mode "port / starboard / pitch" port = both left cables, starboard = both right cables, pitch = + on the upper pair, - on the lower pair
            so a zero third control leaves the pair midpoint where the other two put it.
-  brace    (chassis A3 only, which has no cables) the pitch brace angle (deg).
+  brace    (chassis A3 and A5, which have no cables) the pitch brace angle (deg). A5 has a brace at each end of its fixed bar and no length or
+           yaw actuators (yaw is passive and only measured): the two braces are separate sliders, or combined into one pitch.
 A panel's wheels and its hitch each have a 'direct' switch; off = the controller's laws drive them as before.
 """
 from __future__ import annotations
@@ -48,7 +49,11 @@ class Panel:
     cable_mode: str = CABLE_MODES[0]
     cable_mm: dict = field(default_factory=lambda: {"tl": 0.0, "tr": 0.0, "bl": 0.0, "br": 0.0})
     combo_mm: list = field(default_factory=lambda: [0.0, 0.0, 0.0])     # first, second, third control of the current mode
-    brace_deg: float = 0.0
+    brace_deg: float = 0.0           # A3: the brace; A5: the rear brace (both braces when brace_combined)
+    brace_front_deg: float = 0.0     # A5: the front brace (used when not brace_combined)
+    brace_combined: bool = True      # A5: one pitch control for both braces
+    two_braces: bool = False         # A5: a pitch brace at each end of the bar
+    bars_driven: bool = True         # False on A5: fixed length and passive yaw, so no length or yaw actuators to drive
 
     # -- mapping -------------------------------------------------------------------------------------------------------
     def wheel_speeds_mps(self, vmax: float) -> tuple[float, float]:
@@ -90,6 +95,8 @@ class DirectState:
         for i in range(1, n + 1):
             p = Panel(i, i < n, bars, not brace, brace)
             p.len_rear, p.len_front = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
+            p.two_braces = cfg.chassis_type == "A5"
+            p.bars_driven = cfg.chassis_type != "A5"
             self.panels.append(p)
 
     def copy_state_from(self, old: "DirectState") -> None:
@@ -150,6 +157,10 @@ class DirectState:
             p.yaw_front = span(num("yaw_front_frac", -1.0, 1.0), fl, fh)
         if "brace_frac" in msg:
             p.brace_deg = num("brace_frac", -1.0, 1.0) * cfg.brace_pitch_range_deg
+        if "brace_front_frac" in msg:
+            p.brace_front_deg = num("brace_front_frac", -1.0, 1.0) * cfg.brace_pitch_range_deg
+        if "brace_combined" in msg:
+            p.brace_combined = bool(msg["brace_combined"])
 
     def any_on(self) -> bool:
         return any(p.wheels_on or p.hitch_on for p in self.panels)
@@ -182,16 +193,17 @@ class DirectState:
             if p.has_bars:
                 r_len, f_len = p.bar_lengths_m()
                 yr, yf = (rad(v) for v in p.tube_yaws_deg())
-                if f"act_slide_rear_{j}" in acts:
-                    data.actuator(f"act_slide_rear_{j}").ctrl = r_max - r_len
-                if f"act_slide_front_{j + 1}" in acts:
-                    data.actuator(f"act_slide_front_{j + 1}").ctrl = f_max - f_len
-                data.actuator(f"act_yaw_rear_{j}").ctrl = yr
-                data.actuator(f"act_yaw_front_{j + 1}").ctrl = yf
+                if p.bars_driven:                       # A5: fixed bar, passive yaw: nothing to drive here
+                    if f"act_slide_rear_{j}" in acts:
+                        data.actuator(f"act_slide_rear_{j}").ctrl = r_max - r_len
+                    if f"act_slide_front_{j + 1}" in acts:
+                        data.actuator(f"act_slide_front_{j + 1}").ctrl = f_max - f_len
+                    data.actuator(f"act_yaw_rear_{j}").ctrl = yr
+                    data.actuator(f"act_yaw_front_{j + 1}").ctrl = yf
                 if p.has_brace and f"act_pitch_rear_{j}" in acts:
                     data.actuator(f"act_pitch_rear_{j}").ctrl = rad(p.brace_deg)
-                if p.has_brace and f"act_pitch_front_{j + 1}" in acts:      # A5: the same slider drives the front brace too
-                    data.actuator(f"act_pitch_front_{j + 1}").ctrl = rad(p.brace_deg)
+                if p.has_brace and f"act_pitch_front_{j + 1}" in acts:      # A5: the front brace (the rear one's angle when combined)
+                    data.actuator(f"act_pitch_front_{j + 1}").ctrl = rad(p.brace_deg if p.brace_combined else p.brace_front_deg)
                 if p.has_cables:
                     for code, ys, zs in CODES:
                         data.actuator(f"cap_t{j}_t{j + 1}_{code}").ctrl = (

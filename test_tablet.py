@@ -35,7 +35,7 @@ def test_panels_name_real_controls():
         for ref in ([p["control"]] if p["type"] == "pads" else p["controls"]):
             assert kinds[ref.split(":")[0]] == want, ref
     for x in c["controls"]:
-        assert x["target"] in ("drive", "plate_tilt", "wheels", "hitch_len_yaw", "plate_height", "plate_friction", "hitch_len", "hitch_yaw", "brace",
+        assert x["target"] in ("drive", "plate_tilt", "wheels", "hitch_len_yaw", "plate_height", "plate_friction", "brace_front", "hitch_len", "hitch_yaw", "brace",
                                *tabletmap.CABLE_SLIDERS), x["target"]
 
 

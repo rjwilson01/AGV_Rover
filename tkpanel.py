@@ -344,7 +344,7 @@ class ControlWindow:
         self.plateswin = PlatesWindow(self.root, ctl, self.session, tk, self._changed, self.request_reload, sandbox)
         if sandbox is not None:
             from actuatorwin import ActuatorWindow
-            self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk, on_tune=self._tune)
+            self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk, on_tune=self._tune, on_flag=self._flag_to_param)
         self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin,
                     "actuators": self.actwin}
         for key, w in self.sub.items():
@@ -489,14 +489,34 @@ class ControlWindow:
         self.ctl.sel = i
         self.refresh(force=True)
 
-    def _tune(self, terms) -> None:
-        """The Actuators window's tune buttons: open the Parameters window showing only the constants of one algorithm."""
+    def _tune(self, name) -> None:
+        """The Actuators window's tune buttons: open the Parameters window as one small panel with this algorithm's description
+        and only its constants."""
         if self.paramwin is None:
             return
+        from algodocs import DOCS, TUNE
+        title, text, eq = DOCS.get(name, (name, "", []))
         self.paramwin.set_visible(True)
-        self.paramwin.filter.set(" ".join(terms))
+        self.paramwin.show_tune(title, text, eq, TUNE[name])
         if "params" in self.sub_vars:
             self.sub_vars["params"].set(True)
+
+    def _flag_to_param(self, name: str, value: bool) -> None:
+        """An algorithm tick in the Actuators window also sets the config parameter it mirrors, so the Parameters window agrees."""
+        if self.session is None:
+            return
+        from config import migrate_key
+        from manual import FLAGS
+        field = next((f for n, _, _, f in FLAGS if n == name), None)
+        if field is None or name == "ball_hold_ir":            # ball_hold_ir starts off (manual) whatever the config says
+            return
+        path = tuple(migrate_key("controller." + field).split("."))
+        try:
+            if self.session.params() and any(r.path == path for r in self.session.params()):
+                self.session.set_linked(path, bool(value))
+                self._changed()
+        except Exception:
+            pass
 
     def _set_flag(self, name: str) -> None:
         self.ctl.flags[name] = bool(self.flag_vars[name].get())
@@ -1077,13 +1097,25 @@ class ParamWindow(_SubWindow):
         tk.Button(top, text="Reload XML", command=on_reload).pack(side="right")
         self.banner = tk.Label(top, text="", fg="#b00000", anchor="e")
         self.banner.pack(side="right", padx=8)
+        self.tune_mode = False
+        self.desc = tk.Frame(self.win, bg="#f3f6fb", highlightthickness=1, highlightbackground="#b8c4d6")      # shown only while tuning one algorithm
+        self.desc_title = tk.Label(self.desc, text="", anchor="w", bg="#f3f6fb", font=("TkDefaultFont", 10, "bold"))
+        self.desc_title.pack(fill="x", padx=6, pady=(4, 0))
+        self.desc_text = tk.Label(self.desc, text="", anchor="w", justify="left", bg="#f3f6fb", wraplength=540)
+        self.desc_text.pack(fill="x", padx=6)
+        self.desc_eq = tk.Label(self.desc, text="", anchor="w", justify="left", bg="#f3f6fb", font=("Courier", 9), fg="#1d3d6e")
+        self.desc_eq.pack(fill="x", padx=6, pady=(2, 4))
+        tk.Button(self.desc, text="Show all parameters", command=self.clear_tune).pack(anchor="e", padx=6, pady=(0, 4))
         body = tk.Frame(self.win)
         body.pack(fill="both", expand=True, padx=6)
+        self.body = body
+        self.frames = {}
         self.panes = {}
         for col, (kind, title) in enumerate((("live", "LIVE parameters - take effect immediately"),
                                              ("xml", "XML-RELOAD parameters - change the model; press Reload XML"))):
             frame = tk.LabelFrame(body, text=title)
             frame.grid(row=0, column=col, sticky="nsew", padx=2)
+            self.frames[kind] = frame
             body.columnconfigure(col, weight=1)
             sc = _Scroll(frame, tk)
             sc.outer.pack(fill="both", expand=True)
@@ -1095,6 +1127,30 @@ class ParamWindow(_SubWindow):
         self.headers = []         # [(header widget, [keys of its rows], (pane, group))]
         self.collapsed = set()
         self._built = None
+        self.refresh(force=True)
+
+    # -- one algorithm's tuning: a single small panel with its description --------------------------------------------
+    def show_tune(self, title, text, eq, terms) -> None:
+        self.tune_mode = True
+        self.desc_title.config(text=title)
+        self.desc_text.config(text=text)
+        self.desc_eq.config(text="\n".join(eq))
+        self.desc.pack(fill="x", padx=6, pady=(0, 4), before=self.body)
+        self.frames["xml"].grid_remove()                      # one panel: the reload-needed ones join the live list, marked
+        self.frames["live"].config(text="constants (XML ones are marked: press Reload XML)")
+        self.win.geometry("620x600")
+        self._built = None
+        self.filter.set(" ".join(terms))
+        self.refresh(force=True)
+
+    def clear_tune(self) -> None:
+        self.tune_mode = False
+        self.desc.pack_forget()
+        self.frames["xml"].grid()
+        self.frames["live"].config(text="LIVE parameters - take effect immediately")
+        self.win.geometry("1380x720+60+60")
+        self._built = None
+        self.filter.set("")
         self.refresh(force=True)
 
     # -- building / refreshing --------------------------------------------------------------------------------------
@@ -1118,9 +1174,9 @@ class ParamWindow(_SubWindow):
         last = {"live": None, "xml": None}
         members_of: dict = {}                      # (pane, group) -> keys; the live and XML rows of one group interleave in `ordered`
         for r in ordered:
-            kind = "xml" if r.kind == "xml" else "live"
+            kind = "xml" if r.kind == "xml" and not self.tune_mode else "live"
             sc = self.panes[kind]
-            if last[kind] != group(r):
+            if not self.tune_mode and last[kind] != group(r):
                 last[kind] = group(r)
                 hdr = tk.Label(sc.inner, text=group(r), anchor="w", bg="#dde6f0", font=("TkDefaultFont", 9, "bold"), cursor="hand2")
                 hdr.grid(row=n[kind], column=0, columnspan=4, sticky="we", pady=(6, 0))
@@ -1131,9 +1187,10 @@ class ParamWindow(_SubWindow):
                 self.headers.append((hdr, members_of[hkey], hkey))
             i = n[kind]
             n[kind] += 1
-            members_of[(kind, group(r))].append(r.key)
+            if not self.tune_mode:
+                members_of[(kind, group(r))].append(r.key)
             wtype, opts = ui.widget(r.key, r.value, raw) if r.kind != "unused" else ("text", [])
-            lab = tk.Label(sc.inner, text=r.key, anchor="w", width=34)
+            lab = tk.Label(sc.inner, text=r.key + ("  [XML]" if self.tune_mode and r.kind == "xml" else ""), anchor="w", width=36)
             if wtype == "bool":
                 var = tk.BooleanVar(value=bool(r.value))
                 ent = tk.Checkbutton(sc.inner, variable=var, anchor="w", command=lambda k=r.path: self._commit(k))
@@ -1159,7 +1216,7 @@ class ParamWindow(_SubWindow):
 
     def _signature(self, rows, raw):
         ui = self.session.ui
-        return (tuple(r.key for r in rows), tuple((r.key, tuple(map(str, ui.widget(r.key, r.value, raw)[1]))) for r in rows
+        return (self.tune_mode, tuple(r.key for r in rows), tuple((r.key, tuple(map(str, ui.widget(r.key, r.value, raw)[1]))) for r in rows
                                                  if r.kind != "unused" and ui.widget(r.key, r.value, raw)[0] == "choice"))
 
     def refresh(self, force: bool = False) -> None:
@@ -1196,7 +1253,8 @@ class ParamWindow(_SubWindow):
         text = self.filter.get().strip().lower()
         shown = {}
         for key, w in self.rows.items():
-            show = not text or any(t in key.lower() for t in text.split())      # several words = any of them
+            show = not text or any((key.lower().startswith(t) or "." + t in key.lower()) if "." in t else t in key.lower()
+                                   for t in text.split())      # several words = any of them; a word with a dot matches whole key parts
             shown[key] = show
             for widget in w["widgets"]:
                 (widget.grid if show else widget.grid_remove)()

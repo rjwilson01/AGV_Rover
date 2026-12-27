@@ -72,7 +72,7 @@ def rotation_from_hinge_angles(a: float, phi: float, b: float) -> np.ndarray:
 
 def ball_ypr_from_joints(cfg: AGVConfig, data, n: int) -> tuple[float, float, float]:
     """(yaw, pitch, roll) of hitch n's ball / coupling part, from whichever joints the model has."""
-    if cfg.chassis_type == "A3":
+    if cfg.chassis_type in ("A3", "A5"):
         return 0.0, 0.0, 0.0          # rigid tip: the bars' pitch and roll joints are elsewhere (pitch_rear_, roll_front_)
     if cfg.coupling_pin_spacing_m > 0:
         a = float(data.joint(f"pitch_pin_{n}").qpos.item())

@@ -35,11 +35,15 @@ def _plates_xml(cfg: AGVConfig) -> str:
     if not cfg.view_plates:
         return ""
     gap = cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1]
-    hx, hy = cfg.chassis_half_len_m + 0.10, cfg.wheel_y_offset_m + cfg.wheel_half_width_m + 0.10
+    # Shortening the bars pulls each follower toward the one ahead (+x) by up to gap - (shortest bars): the plate is extended forward by that
+    # much (its pivot, where it tilts and where the chassis is tethered, stays at the centre of the original footprint). Wider for the yaw swing.
+    reach = max(0.0, gap - (cfg.rear_bar_range_m[0] + cfg.front_bar_range_m[0])) + 0.20
+    hx0, hy = cfg.chassis_half_len_m + 0.10, cfg.wheel_y_offset_m + cfg.wheel_half_width_m + 0.40
+    hx, shift = hx0 + reach / 2.0, reach / 2.0
     out = []
     for i in range(1, cfg.num_trailers + 1):
         out.append(f'\t\t<body name="plate_{i}" mocap="true" pos="{-(i - 1) * gap:.3f} 0 {cfg.view_plate_height_m:.3f}">\n'
-                   f'\t\t\t<geom name="plate_{i}_geom" type="box" size="{hx:.3f} {hy:.3f} 0.03" pos="0 0 -0.03" priority="1" '
+                   f'\t\t\t<geom name="plate_{i}_geom" type="box" size="{hx:.3f} {hy:.3f} 0.03" pos="{shift:.3f} 0 -0.03" priority="1" '
                    f'friction="{cfg.view_plate_friction:g} 0.005 0.0001" rgba="0.80 0.60 0.20 1"/>\n'
                    f'\t\t</body>')
     return "\n".join(out) + "\n"
@@ -304,6 +308,9 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         if has_front_slider:
             add(2, f'<joint name="slide_front_{idx}" type="slide" axis="1 0 0" '
                    f'limited="true" range="0 {f_max - f_min:.4f}" damping="{cfg.bar_slide_damping:g}"/>')
+        if cfg.chassis_type == "A5":      # A5: pitch hinge at the front bar's root too (brace servo act_pitch_front_), before the roll hinge
+            add(2, f'<joint name="pitch_front_{idx}" type="hinge" axis="0 1 0" damping="{cfg.bar_yaw_damping}" '
+                   f'limited="true" range="-{cfg.brace_pitch_range_deg:g} {cfg.brace_pitch_range_deg:g}"/>')
         if brace:        # the follower's front bar rolls about its own axis (c2fdbo): free, damped
             add(2, f'<joint name="roll_front_{idx}" type="hinge" axis="1 0 0" damping="{cfg.bar_roll_damping:g}" '
                    f'limited="true" range="-{cfg.bar_roll_range_deg:g} {cfg.bar_roll_range_deg:g}"/>')
@@ -492,6 +499,12 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
         if cfg.chassis_type in CHASSIS_NO_CABLES:
             slide_acts.append(
                 f'\t\t<position name="act_pitch_rear_{i}" joint="pitch_rear_{i}" kp="{cfg.brace_pitch_kp:g}" kv="{cfg.brace_pitch_kv:g}" '
+                f'forcerange="-{cfg.brace_pitch_max_torque_nm:g} {cfg.brace_pitch_max_torque_nm:g}"/>'
+            )
+
+        if cfg.chassis_type == "A5":
+            slide_acts.append(
+                f'\t\t<position name="act_pitch_front_{nxt}" joint="pitch_front_{nxt}" kp="{cfg.brace_pitch_kp:g}" kv="{cfg.brace_pitch_kv:g}" '
                 f'forcerange="-{cfg.brace_pitch_max_torque_nm:g} {cfg.brace_pitch_max_torque_nm:g}"/>'
             )
 

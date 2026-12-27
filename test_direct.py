@@ -4,7 +4,7 @@ import types
 import numpy as np
 
 import config
-from directstate import CABLE_MODES, DirectState
+from directstate import CABLE_MODES, DirectState, WHEEL_TORQUE_MAX_NM
 
 
 class _Act:
@@ -119,10 +119,47 @@ def test_bridge_keeps_direct():
     br.close()
 
 
+def test_wheel_torque_mode():
+    import config
+    from types import SimpleNamespace as NS
+    cfg = config.load_config("A2")
+    ds = DirectState(cfg)
+    p = ds.panels[0]
+    p.wheels_combined = False
+    p.torque_l, p.torque_r = 10.0, -10.0
+    assert p.wheel_torques_nm() == (10.0, -10.0)
+    p.wheels_combined = True
+    p.joy[:] = [0.0, 1.0]
+    assert p.wheel_torques_nm() == (WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM)
+
+
+def test_a5_model_text():
+    import re, config, xml_builder
+    cfg = config.load_config("A5")
+    x = xml_builder._generate_mujoco_xml(cfg)
+    assert cfg.rear_bar_range_m == cfg.front_bar_range_m and cfg.rear_bar_range_m[0] == cfg.rear_bar_range_m[1]
+    assert "slide_rear_" not in x and "slide_front_" not in x          # fixed length
+    for n in ("pitch_rear_1", "pitch_front_2", "roll_front_2", "yaw_rear_1", "yaw_front_2", "act_pitch_rear_1", "act_pitch_front_2"):
+        assert f'name="{n}"' in x, n
+    assert cfg.bar_yaw_kp == 0.0 and cfg.bar_yaw_kv == 0.0              # yaw is measured, not driven
+    ds = DirectState(cfg)
+    assert ds.panels[0].has_brace and ds.panels[0].two_braces and not ds.panels[0].bars_driven
+    ds.set_remote(1, {"hitch_on": True, "brace_frac": 0.5})
+    assert ds.panels[0].brace_combined and abs(ds.panels[0].brace_deg - 0.5 * cfg.brace_pitch_range_deg) < 1e-9
+    p = ds.panels[0]
+    p.brace_mm = 20.0                                                    # length mode: stroke through the lever arm
+    r, f = p.brace_degs(cfg)
+    assert abs(r - np.degrees(np.arcsin(0.02 / cfg.brace_lever_m))) < 1e-9 and f == r
+    ds.set_remote(1, {"brace_combined": False, "brace_front_frac": -1.0})
+    assert not ds.panels[0].brace_combined and abs(ds.panels[0].brace_front_deg + cfg.brace_pitch_range_deg) < 1e-9
+
+
 if __name__ == "__main__":
     test_mappings()
     test_apply_writes_only_direct_panels()
     test_window_builds_and_toggles()
     test_remote_setter_clips_and_maps()
     test_bridge_keeps_direct()
+    test_wheel_torque_mode()
+    test_a5_model_text()
     print("ok")

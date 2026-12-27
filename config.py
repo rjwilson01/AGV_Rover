@@ -14,11 +14,12 @@ CHASSIS_TYPES = {
     "A1": "fixed drawbars, passive 3-DOF ball joint (algorithm A1)",
     "A2": "telescoping drawbars with yaw tubes and four cables (algorithm A2)",
     "A3": "telescoping drawbars with yaw tubes, a pitch brace and a roll-free front bar, rigid tip, no cables (algorithm A3)",
+    "A5": "fixed-length drawbar with a pitch brace at both ends, measured (passive) yaw, roll-free centre joint, rigid tip, no cables (algorithm A5)",
     "A4": "A2's bars, tubes and cables on a hanging chassis: large wheels, axles on ascenders above the frame (algorithm A4)",
 }
 CHASSIS_NOT_MODELLED: dict[str, str] = {}
-CHASSIS_WITH_BARS = ("A2", "A3", "A4")  # chassis that have telescoping bars and yaw tubes (A2, A4: with cables; A3: brace bar, no cables)
-CHASSIS_NO_CABLES = ("A3",)             # the hitch is held by the bars alone: pitch by the brace, roll free, rigid tip, no cables
+CHASSIS_WITH_BARS = ("A2", "A3", "A4", "A5")  # chassis that have telescoping bars and yaw tubes (A2, A4: with cables; A3: brace bar, no cables)
+CHASSIS_NO_CABLES = ("A3", "A5")             # the hitch is held by the bars alone: pitch by the brace, roll free, rigid tip, no cables
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -124,6 +125,7 @@ class AGVConfig:
     brace_pitch_kp: float = 8000.0              # A3: pitch brace position actuator gain (N*m per rad at the pitch hinge)
     brace_pitch_kv: float = 400.0               # A3: brace damping (N*m per rad/s)
     brace_pitch_max_torque_nm: float = 1500.0   # A3: brace torque limit at the pitch hinge
+    brace_lever_m: float = 0.20                 # A5: brace actuator lever arm about its pitch hinge: stroke = lever * sin(pitch) (PLACEHOLDER)
     brace_pitch_range_deg: float = 20.0         # A3: pitch hinge travel either side of level
     bar_roll_range_deg: float = 30.0            # A3: roll freedom of the follower's front bar, either side of level
     bar_roll_damping: float = 2.0               # A3: passive damping on the roll freedom
@@ -164,7 +166,7 @@ class AGVConfig:
     view_pause_on_compression: bool = False    # --view: freeze the physics when a hitch goes into compression
     view_plates: bool = False                  # --view test rig: a tiltable plate under every chassis (mocap), each chassis tethered at its centre (horizontal + yaw only)
     view_plate_height_m: float = 0.12          # rig: plate surface height at its pivot (room for the tilt below the wheels)
-    view_plate_height_max_m: float = 2.0       # rig: top of the plate height sliders (a continuous slope needs spacing x tan(slope): about 1.4 m for A2 at 20 deg)
+    view_plate_height_max_m: float = 3.0       # rig: top of the plate height sliders (a continuous slope needs spacing x tan(slope): about 1.4 m for A2 at 20 deg)
     view_plate_height_rate_mps: float = 0.10   # rig: how fast a plate height follows its set-point (m/s)
     view_test_windows: bool = True              # runs (not --view): open the Forces and Levels windows (F2 / F6 hide or show)
     view_speed: float = 1.0                    # runs (not --view): speed against real time, 1 = real time, 0 = as fast as possible; the 3D view is then redrawn at ui_hz
@@ -476,7 +478,10 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
     imu = raw.get("imu", {})
     bars = raw.get("bars", {})
 
-    if bars.get("tube_outward_m") is not None:
+    if bars.get("fixed_bar_length_m") is not None:
+        # A5: one fixed bar length (chassis centre to the joint) for both bars: the range collapses to a point and the slide joints are not built
+        r_min = r_max = f_min = f_max = float(bars["fixed_bar_length_m"])
+    elif bars.get("tube_outward_m") is not None:
         # tube geometry decides the range: it replaces [drawbar] rear_bar_range_m / front_bar_range_m
         r_min, r_max = f_min, f_max = derived_bar_range_m(
             float(g["chassis_half_len_m"]), float(bars.get("pivot_inset_m", 0.05)),
@@ -557,7 +562,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         view_mesh_dir=str(v.get("mesh_dir", "")),
         view_plate_height_m=float(v.get("plate_height_m", 0.12)),
         view_plate_rate_dps=float(v.get("plate_rate_dps", 5.0)),
-        view_plate_height_max_m=float(v.get("plate_height_max_m", 2.0)),
+        view_plate_height_max_m=float(v.get("plate_height_max_m", 3.0)),
         view_plate_height_rate_mps=float(v.get("plate_height_rate_mps", 0.10)),
         view_speed=float(v.get("speed", 1.0)),
         view_test_windows=bool(v.get("test_windows", True)),
@@ -641,6 +646,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         brace_pitch_kv=float(bars.get("brace_pitch_kv", 400.0)),
         brace_pitch_max_torque_nm=float(bars.get("brace_pitch_max_torque_nm", 1500.0)),
         brace_pitch_range_deg=float(bars.get("brace_pitch_range_deg", 20.0)),
+        brace_lever_m=float(bars.get("brace_lever_m", 0.20)),
         bar_roll_range_deg=float(bars.get("roll_range_deg", 30.0)),
         bar_roll_damping=float(bars.get("roll_damping", 2.0)),
         joint_yaw_sign=float(raw["controller"].get("joint_yaw_sign", 1.0)),

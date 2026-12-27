@@ -1,0 +1,20 @@
+# Chassis A5 (same physics as A2 until the A5 chassis is drawn in FreeCAD; PLACEHOLDER geometry): what depends on the chassis physics (size, wheels, masses, cable anchors), merged between common.toml and the controller
+# file (configs/A2.toml, which names this chassis). Tuning constants matched to this chassis live in that controller file.
+[geometry]
+chassis_half_len_m = 0.45
+chassis_half_width_m = 0.325
+chassis_half_height_m = 0.12
+wheel_y_offset_m = 0.4285          # = chassis half width 0.325 + wheel half width 0.0635 + gap 0.040 (train_spec.py: CH_W/2 + WHEEL_W/2 + WHEEL_GAP)
+wheel_z_offset_m = -0.14
+wheel_radius_m = 0.15              # 13x5.00-6 tyre: rolling circumference 942 mm
+wheel_half_width_m = 0.0635        # 13x5.00-6: 127 mm section
+wheel_mass_kg = 8.0
+lead_dry_mass_kg = 133.0           # = trailer + 10 (as before). See trailer_dry_mass_kg
+trailer_dry_mass_kg = 123.0        # 43 kg without batteries or wheels (2 motors x 4, extrusion 20, electronics 5, axle sprockets 10; user 2026-12-22) + 80 kg batteries; the wheels (wheel_mass_kg) are extra
+cable_edge_gap_m = 0.03            # cable anchor is this far in from the chassis side edge (anchor y = half width - gap)
+cable_up_above_top_m = 0.25        # upper bracket: chassis top + 250 mm
+cable_low_rel_axle_m = 0.0         # lower descender end, relative to the axle height (0 = level with the axle; negative = lower). Keep well above the ground: a descender touching it digs in
+cable_preload_offset_m = 0.002
+
+[mass_layout]
+battery_mass_kg = 80.0             # four 54 V packs per chassis at 20 kg each (user, 2026-12-22); part of trailer_dry_mass_kg, at axle height (battery_z_m unset)

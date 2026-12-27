@@ -41,6 +41,10 @@ brace_pitch_kv = 400.0
 brace_pitch_max_torque_nm = 1500.0
 brace_pitch_range_deg = 20.0
 brace_lever_m = 0.20                  # PLACEHOLDER: brace stroke = lever * sin(pitch), to be set from the brace geometry
+brace_stroke_rate_mm_s = 8.0           # lead screw speed (PLACEHOLDER)
+brace_delay_s = 0.05                  # dead time before the screw moves (PLACEHOLDER)
+brace_backlash_mm = 0.5               # backlash, with the noise tick (PLACEHOLDER)
+brace_noise_mm = 0.2                  # rms stroke jitter, with the noise tick (PLACEHOLDER)
 roll_range_deg = 30.0                 # roll freedom of the follower's front bar (PLACEHOLDER)
 roll_damping = 2.0
 # Each drawbar sits in a tube that pivots (yaw) near the trailer edge. The simulation commands the tube

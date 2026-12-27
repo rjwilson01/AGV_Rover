@@ -56,6 +56,8 @@ class Sandbox:
         self._grace_until = 0.0
         self._cells = None                              # load-cell models, created on the first recorded sample
         self.states = []
+        from actuatordyn import BraceDynamics
+        self.brace_dyn = BraceDynamics(self.cfg, self.ctl.sensors)
         self._last_flags = self._sig()
         self.baseline = [None] * max(cfg.num_trailers - 1, 0)      # resting cable sum per hitch (tared at 0.5 s or by the button)
         self._cable_sum = [0.0] * max(cfg.num_trailers - 1, 0)
@@ -233,6 +235,7 @@ class Sandbox:
                         calc_cable_len(-y_cmd, -p_ball, r_ball, ys, zs, cfg, rear_bar_m=r_cmd, front_bar_m=f_cmd)
                         - cfg.cable_preload_offset_m)
         ctl.direct.apply(self, ctl.get("joy_speed_max"))          # Actuators window: hand-driven wheels / hitches override the laws
+        self.brace_dyn.step(self)                                 # brace targets become the lead screw's actual position (delay, speed limit)
         if self.rig:
             self._apply_plate_friction()
             self._rig_step()

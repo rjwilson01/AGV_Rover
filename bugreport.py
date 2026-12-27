@@ -76,3 +76,22 @@ def write(note: str, ctl, sandbox=None, session=None, readout: str = "", directo
     path = d / (time.strftime("%Y%m%d_%H%M%S") + ".md")
     path.write_text(collect(note, ctl, sandbox, session, readout), encoding="utf-8")
     return path
+
+
+def save_with_files(text: str, files, directory: Path | None = None) -> Path:
+    """Write the report and its attachments side by side: files is [(suggested name, bytes)]. Each is saved as <stamp>_<n><ext> and listed
+    under 'Screenshots and files' with an image link, so GitHub (and anything mirroring it) shows them."""
+    d = Path(directory) if directory else BUGS_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    lines = []
+    for n, (name, data) in enumerate(files, 1):
+        ext = Path(name).suffix.lower() or ".png"
+        fname = f"{stamp}_{n}{ext}"
+        (d / fname).write_bytes(data)
+        lines.append(f"![{name}]({fname})" if ext in (".png", ".jpg", ".jpeg", ".gif") else f"[{name}]({fname})")
+    if lines:
+        text = text.rstrip() + "\n\n## Screenshots and files\n\n" + "\n\n".join(lines) + "\n"
+    path = d / f"{stamp}.md"
+    path.write_text(text, encoding="utf-8")
+    return path

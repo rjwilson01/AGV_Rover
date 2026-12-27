@@ -98,6 +98,7 @@ def test_window_builds_and_toggles():
             p.set_cable_mode(CABLE_MODES[1])
             w._fill(p)
         w.refresh()
+        w._live_tune("level_wheels") if hasattr(ctl, "params") else None
         w.set_visible(False)
         w._all_off()
 

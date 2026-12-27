@@ -256,6 +256,18 @@ def test_every_tune_has_a_description():
     assert all(n in TUNE for _, n in PATH_PARTS)
 
 
+def test_bug_report_collects_state(tmp_path=None):
+    import tempfile, bugreport, config
+    from manual import ManualControls
+    cfg = config.load_config("A5")
+    ctl = ManualControls(cfg)
+    text = bugreport.collect("the L1 tick flips L2\nsecond line", ctl)
+    assert text.startswith("# Bug: the L1 tick flips L2") and "Algorithm switches" in text and "Control levels" in text and "pose_corr" in text
+    with tempfile.TemporaryDirectory() as d:
+        p = bugreport.write("x", ctl, directory=d)
+        assert p.exists() and p.read_text(encoding="utf-8").startswith("# Bug: x")
+
+
 def test_wheel_torque_mode():
     import config
     from types import SimpleNamespace as NS
@@ -301,6 +313,7 @@ if __name__ == "__main__":
     test_sensor_switches()
     test_tune_keys_exist()
     test_every_tune_has_a_description()
+    test_bug_report_collects_state()
     test_brace_dynamics()
     test_slide_dynamics()
     test_wheel_torque_mode()

@@ -23,16 +23,30 @@ LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085",
 SENSOR_USES = {"brace": [], "slide": [], "imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
                "enc": ["tube_geometry", "cable_measured"], "loadcell": []}
 # words that pick out one algorithm's tuning constants in the Parameters window (it shows every parameter whose name contains any of them)
-TUNE = {"wheel_law": ["follower_", "cross_track", "joint_angle", "lookahead", "curv_", "ref_", "start_ramp", "guard", "retension"],
-        "tube_geometry": ["tube_geometry", "tube"],
-        "level_wheels": ["level_"],
-        "pose_corr": ["pose_correction", "levels_"],
-        "bar_len_law": ["tight", "min_engagement", "bar_range", "bar_len"],
-        "bar_yaw_law": ["yaw_kp", "yaw_kv", "yaw_range", "bar_yaw"],
-        "pitch_limit": ["pitch_limit", "ground_margin"],
-        "cable_measured": ["cable_", "preload", "capstan"],
-        "ball_hold_ir": ["ir_camera", "use_ir", "ball_"],
-        "path": ["nav.", "gnss_in_loop", "planner", "active_path", "lookahead"]}
+TUNE = {
+    # Exact config keys, traced from the code (which cfg fields each law reads): see the comment on each line for the function.
+    # follower wheel speeds: A2Controller.step -> _ir_wheel_vels / _path_wheel_vels; motor gains in [actuators]
+    "wheel_law": ["controller.wheel_speed_from_ir", "controller.follower_", "controller.v_center_mps", "actuators.lead_wheel_kv", "actuators.trailer_wheel_kv"],
+    # _ir_wheel_vels: cfg.wheel_use_tube_geometry (nothing else)
+    "tube_geometry": ["controller.wheel_use_tube_geometry"],
+    # A2Controller.step tightness law: yaw_gain, the bar travel, the yaw ranges, the actuator lead offset, ref_dev_gain through _follow_curvature
+    "bar_len_law": ["controller.yaw_gain", "controller.actuator_lead_offset_m", "controller.ref_dev_gain", "drawbar.yaw_angle_range_deg",
+                    "bars.rear_yaw_range_deg", "bars.front_yaw_range_deg", "bars.tube_outward_m", "bars.min_engagement_m"],
+    # A2Controller.step raw_yaw / yaw_r / yaw_f: yaw_gain and the yaw ranges; the tube servo itself: bars.yaw_kp / yaw_kv
+    "bar_yaw_law": ["controller.yaw_gain", "drawbar.yaw_angle_range_deg", "bars.rear_yaw_range_deg", "bars.front_yaw_range_deg", "bars.yaw_kp",
+                    "bars.yaw_kv", "actuators.bar_slide_damping"],
+    # BaseSnakeController._ground_limited_bars: bar_pitch_limit, bar_ground_margin_m
+    "pitch_limit": ["controller.bar_pitch_limit", "controller.bar_ground_margin_m"],
+    # sandbox.step cable sizing: cable_use_measured_tubes, cable_preload_offset_m; the capstan servo and the cables themselves
+    "cable_measured": ["controller.cable_use_measured_tubes", "geometry.cable_preload_offset_m", "actuators.capstan_", "actuators.cable_"],
+    # sandbox.step ball hold: use_ir_camera_feedback; the camera's own model ir_camera.* (its noise is on the sensor row)
+    "ball_hold_ir": ["controller.use_ir_camera_feedback", "ir_camera.latency_s", "ir_camera.quantization_deg"],
+    # A2Controller._levels_step (control levels): levels_* and control_levels
+    "pose_corr": ["controller.control_levels", "controller.levels_"],
+    # the lead path: BaseSnakeController lookahead / curvature shaping / reference / planner, navfilter.LeadNav and the GNSS timing
+    "path": ["controller.lookahead_", "controller.goal_tol_m", "controller.curv_", "controller.max_curvature", "controller.ref_", "controller.planner_",
+             "controller.follow_ideal_path", "controller.v_center_mps", "nav.", "gnss.latency_s", "gnss.rate_hz"],
+}
 # an algorithm whose constants are live set-points of the sandbox (the main window's list), not config parameters: a small window of sliders
 TUNE_LIVE = {"level_wheels": ["level_kp", "level_kd", "level_pitch", "level_max"]}
 BOUNDARY = {3: "L3 from algorithm / path", 2: "L2 from L3", 1: "L1 from L2"}

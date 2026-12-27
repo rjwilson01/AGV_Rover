@@ -208,6 +208,29 @@ def test_brace_dynamics():
     assert np.std(outs[-200:]) > 0.0                        # jitter shows
 
 
+def test_slide_dynamics():
+    import types
+    from actuatordyn import SlideDynamics
+    from sensorstate import SensorState
+    cfg = config.load_config("A2")
+    sn = SensorState(cfg)
+    sd = SlideDynamics(cfg, sn)
+    sb = types.SimpleNamespace(cfg=cfg, data=types.SimpleNamespace(time=0.0, acts={}, actuator=None), actuators={"act_slide_rear_1"})
+    store = {"act_slide_rear_1": types.SimpleNamespace(ctrl=0.0)}
+    sb.data.actuator = lambda n: store[n]
+    for i in range(300):
+        sb.data.time = i * 0.01
+        store["act_slide_rear_1"].ctrl = 0.0 if i < 20 else 0.10          # retract 100 mm at step 20
+        sd.step(sb)
+    st = sd.state["act_slide_rear_1"]
+    assert st["target_mm"] == 100.0 and 0.0 < st["actual_mm"] <= cfg.slide_stroke_rate_mm_s * 2.8 + 1e-6      # about 2.8 s of travel so far
+    for i in range(300, 900):
+        sb.data.time = i * 0.01
+        store["act_slide_rear_1"].ctrl = 0.10
+        sd.step(sb)
+    assert abs(sd.state["act_slide_rear_1"]["actual_mm"] - 100.0) < 1e-6
+
+
 def test_wheel_torque_mode():
     import config
     from types import SimpleNamespace as NS
@@ -252,6 +275,7 @@ if __name__ == "__main__":
     test_levels_algo_snapshot_and_copy()
     test_sensor_switches()
     test_brace_dynamics()
+    test_slide_dynamics()
     test_wheel_torque_mode()
     test_a5_model_text()
     print("ok")

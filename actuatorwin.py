@@ -18,9 +18,9 @@ from directstate import CABLE_MODES, WHEEL_TORQUE_MAX_NM
 
 SMALL, MONO = ("TkDefaultFont", 8), ("Courier", 8)
 GREY, GREEN, BLUE, EDIT_BG = "#808080", "#1d5e1d", "#3070c0", "#fff2cc"
-LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085", "loadcell": "#7f8c8d", "brace": "#2c3e90"}   # one colour per sensor line
+LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085", "loadcell": "#7f8c8d", "brace": "#2c3e90", "slide": "#2c7090"}   # one colour per sensor line
 # which algorithm rows (flag names; "path" = the path follower) read each sensor
-SENSOR_USES = {"brace": [], "imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
+SENSOR_USES = {"brace": [], "slide": [], "imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
                "enc": ["tube_geometry", "cable_measured"], "loadcell": []}
 BOUNDARY = {3: "L3 from algorithm / path", 2: "L2 from L3", 1: "L1 from L2"}
 LEVEL_TAG = {3: "L3", 2: "L2", 1: "L1"}
@@ -542,6 +542,17 @@ class ActuatorWindow:
                 row(2, {2}, "brace front deg", -lim, lim, 0.5, lambda: p.brace_front_deg, lambda v: setattr(p, "brace_front_deg", v),
                     E(2, lambda: braces()[1], a_bf), a_bf, fmt=S)
                 n2 += 1
+        if driven:
+            def bar_screw():
+                st = getattr(self.sb, "slide_dyn", None)
+                st = st.state if st is not None else {}
+                out = []
+                for nm, lab in ((f"act_slide_rear_{p.index}", "rear "), (f"act_slide_front_{p.index + 1}", "front")):
+                    s = st.get(nm)
+                    out.append(f"{lab} target {s['target_mm']:+8.2f}  actual {s['actual_mm']:+8.2f} mm   err {s['actual_mm'] - s['target_mm']:+6.2f}"
+                               if s else f"{lab} target      --      actual      -- mm")
+                return "\n".join(out)
+            self._sensor(c, p, "slide", "bar screws", bar_screw, 2)
         if p.has_bars and not driven:
             self._info(c, p, lambda: "length fixed; yaw passive (measured, not driven)")
             n2 += 1

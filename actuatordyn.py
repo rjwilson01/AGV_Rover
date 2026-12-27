@@ -34,25 +34,8 @@ class BraceDynamics:
         """One actuator: target pitch (deg) in, actual pitch (deg) out."""
         cfg, sw = self.cfg, self.sn.sw["brace"]
         s_t = self._stroke(target_deg)
-        if not sw.exist:                                          # ideal screw: the servo gets the target at once
-            self._s[name] = s_t
-            actual = s_t
-        else:
-            q = self._q.setdefault(name, deque())
-            q.append((t, s_t))
-            while len(q) > 1 and q[1][0] <= t - cfg.brace_delay_s:    # the command that was current one dead time ago
-                q.popleft()
-            goal = q[0][1]
-            s = self._s.get(name, s_t)
-            if sw.noise:                                          # backlash: the screw only follows once the command leaves the dead band
-                half = 0.5 * cfg.brace_backlash_mm
-                last = self._hold.get(name, goal)
-                goal = last if abs(goal - last) <= half else goal - np.sign(goal - last) * half
-                self._hold[name] = goal
-            step = cfg.brace_stroke_rate_mm_s * dt
-            s += float(np.clip(goal - s, -step, step))
-            self._s[name] = s
-            actual = s + (float(self.rng.normal(0.0, cfg.brace_noise_mm)) if sw.noise else 0.0)
+        actual = screw_advance(self.rng, self._q, self._s, self._hold, name, s_t, t, dt, cfg.brace_stroke_rate_mm_s, cfg.brace_delay_s,
+                               cfg.brace_backlash_mm, cfg.brace_noise_mm, sw.exist, sw.noise)
         self.state[name] = dict(target_mm=s_t, actual_mm=actual, target_deg=target_deg, actual_deg=self._angle(actual))
         return self.state[name]["actual_deg"]
 
@@ -70,3 +53,54 @@ class BraceDynamics:
             for name, tgt in ((f"act_pitch_rear_{p.index}", tr), (f"act_pitch_front_{p.index + 1}", tf)):
                 if name in sb.actuators:
                     data.actuator(name).ctrl = float(np.radians(self.advance(name, tgt, t, dt)))
+
+
+def screw_advance(rng, q, state, hold, name, s_t, t, dt, rate, delay, backlash, noise_mm, exist, noisy):
+    """One lead screw: target stroke s_t (mm) in, actual stroke (mm) out. Dead time `delay`, speed limit `rate` mm/s; with `noisy` also backlash
+    and jitter. exist False = ideal (the target at once)."""
+    if not exist:
+        state[name] = s_t
+        return s_t
+    d = q.setdefault(name, deque())
+    d.append((t, s_t))
+    while len(d) > 1 and d[1][0] <= t - delay:
+        d.popleft()
+    goal = d[0][1]
+    s = state.get(name, s_t)
+    if noisy:
+        half = 0.5 * backlash
+        last = hold.get(name, goal)
+        goal = last if abs(goal - last) <= half else goal - np.sign(goal - last) * half
+        hold[name] = goal
+    step = rate * dt
+    s += float(np.clip(goal - s, -step, step))
+    state[name] = s
+    return s + (float(rng.normal(0.0, noise_mm)) if noisy else 0.0)
+
+
+class SlideDynamics:
+    """The telescoping bars' lead screws (A2, A3, A4, A5 with slides): the slide servo's command is a target, the servo gets the screw's actual
+    retraction. Switch 'slide' in SensorState (exist = dynamics on, noise = backlash + jitter)."""
+
+    def __init__(self, cfg, sensors):
+        self.cfg, self.sn = cfg, sensors
+        self.rng = np.random.default_rng(13)
+        self.t_prev = None
+        self.state: dict = {}          # name -> dict(target_mm, actual_mm)
+        self._q, self._s, self._hold = {}, {}, {}
+
+    def step(self, sb) -> None:
+        data, cfg = sb.data, sb.cfg
+        self.cfg = cfg
+        t = float(data.time)
+        dt = 0.0 if self.t_prev is None else max(0.0, min(t - self.t_prev, 0.1))
+        self.t_prev = t
+        sw = self.sn.sw["slide"]
+        for name in sb.actuators:
+            if not name.startswith("act_slide_"):
+                continue
+            tgt = float(data.actuator(name).ctrl) * 1000.0
+            act = screw_advance(self.rng, self._q, self._s, self._hold, name, tgt, t, dt, cfg.slide_stroke_rate_mm_s, cfg.slide_delay_s,
+                                cfg.slide_backlash_mm, cfg.slide_noise_mm, sw.exist, sw.noise)
+            self.state[name] = dict(target_mm=tgt, actual_mm=act)
+            data.actuator(name).ctrl = act / 1000.0

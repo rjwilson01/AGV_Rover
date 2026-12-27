@@ -1,40 +1,45 @@
 """Actuators window for the manual sandbox: one column per chassis with its wheels and the hitch behind it (state and mapping: directstate.py).
 
-Each column is a stack of LEVELS, top to bottom:
-    L3  combined geometric   joystick (speed, turn), total yaw / both bar lengths / three cable trims, one brace pitch
-    L2  geometric            left / right wheel speed (m/s), tube yaws (deg), bar lengths (m), rear / front brace pitch (deg)
-    L1  the actuator         wheel torque (N*m), the four cable lengths (mm), brace stroke (mm)
-Between the levels is a tick box: ticked = the level above (the algorithm, for L3) sets this level; unticked = you set it by hand. The lowest
-level you take over wins; everything below it is derived from it, everything above shows the algorithm's output only. Every row shows the
-algorithm's current output even when you are not using it, and 'copy algo' loads that output into your own set-points. The algorithm switches
-(wheel law, bar-length law ...) sit beside the boundary they act on, and the sensors beside the level they measure, each with 'exist' and
-'noise' ticks that apply live. The last chassis has no hitch behind it, so only wheels."""
+Read each column as a flow, bottom to top:  algorithm / path  ->  L3 combined  ->  L2 geometric  ->  L1 actuator.
+    L1  the actuator         wheel torque (N*m), the four cable lengths (mm), brace stroke (mm)            (top)
+    L2  geometric            left / right wheel speed (m/s), tube yaws (deg), bar lengths (m), brace pitch (deg)
+    L3  combined geometric   joystick (speed, turn), total yaw / both bar lengths / three cable trims, one brace pitch   (bottom)
+Under each level box is its boundary row: the tick says where that level's value comes from. Ticked = the level below (the algorithm, for L3)
+sets it and its widgets are greyed; unticked = you set it. The lowest level you take over wins: levels above it are derived from it and
+greyed, levels below it show the algorithm's output only. Every row shows the algorithm's current output at its right even when you are not
+using it, and COPY loads the algorithm's output for that level into your set-points. The layout never changes when you tick things: widgets
+are greyed, not removed. Algorithm switches sit on the boundary they act on; sensors (with exist / noise ticks) sit under the level they
+measure, angles always in the order yaw, pitch, roll. The last chassis has no hitch behind it, so only wheels."""
 from __future__ import annotations
 
 import numpy as np
 
 from directstate import CABLE_MODES, WHEEL_TORQUE_MAX_NM
 
-# algorithm switches (manual.FLAGS names) beside the boundary above the level they act on: {level: [(flag, short label)]}
-WHEEL_FLAGS = {3: [("pose_corr", "pose correction")], 2: [("wheel_law", "wheel law"), ("tube_geometry", "tube geometry"), ("level_wheels", "level wheels")]}
-HITCH_FLAGS = {3: [("bar_yaw_law", "tube-yaw law"), ("bar_len_law", "bar-length law")],
-               2: [("pitch_limit", "pitch limit"), ("cable_measured", "cables use measured"), ("ball_hold_ir", "ball held by IR")]}
-BOUNDARY = {3: "algorithm / path sets L3", 2: "L2 derived from L3", 1: "L1 derived from L2"}
-TITLE = {3: "L3  combined", 2: "L2  geometric", 1: "L1  actuator"}
+# algorithm switches (manual.FLAGS names) on the boundary under the level they act on: {level: [(flag, short label)]}
+WHEEL_FLAGS = {3: [("pose_corr", "pose corr")], 2: [("wheel_law", "wheel law"), ("tube_geometry", "tube geom"), ("level_wheels", "level")]}
+HITCH_FLAGS = {3: [("bar_yaw_law", "yaw law"), ("bar_len_law", "len law")],
+               2: [("pitch_limit", "pitch limit"), ("cable_measured", "cable meas"), ("ball_hold_ir", "ball IR")]}
+BOUNDARY = {3: "from algorithm / path", 2: "from L3", 1: "from L2"}
+TITLE = {3: "L3 combined", 2: "L2 geometric", 1: "L1 actuator"}
+SMALL = ("TkDefaultFont", 8)
+MONO = ("Courier", 8)
+GREY, GREEN, EDIT_BG = "#808080", "#1d5e1d", "#fff2cc"
 
 
 class ActuatorWindow:
-    PAD, KNOB = 120, 7
+    PAD, KNOB = 96, 6
 
     def __init__(self, parent, ctl, sandbox, tk):
         self.tk = tk
         self.visible = True
         self.win = tk.Toplevel(parent)
         self.win.title("AGV actuators: levels, algorithm switches and sensors, one column per chassis")
-        self.win.geometry("1320x860")
+        self.win.geometry("1180x800")
         self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
         self.ctl, self.sb = ctl, sandbox
         self._sv = {}
+        self._quiet = False
         self._build()
 
     def set_visible(self, on: bool) -> None:
@@ -46,7 +51,7 @@ class ActuatorWindow:
         self._build()
 
     def _sig(self, p):
-        return (p.wheel_level, p.hitch_level, p.cable_mode, p.joy_latch)
+        return (p.cable_mode,)            # only a change of widget set rebuilds a column; levels just grey and un-grey
 
     def _vmax(self) -> float:
         try:
@@ -59,7 +64,7 @@ class ActuatorWindow:
 
     # -- frame update ------------------------------------------------------------------------------------------------------
     def refresh(self) -> None:
-        """Every frame: redraw widgets whose state changed elsewhere (the tablet), update the numbers, the sensors and the cable readout."""
+        """Every frame: sensors, then every widget follows the state (greyed or not, value, algorithm text), then the cable readout."""
         if self.sb is not None:
             try:
                 self._sv = self.sb.sensor_view()
@@ -67,7 +72,7 @@ class ActuatorWindow:
                 self._sv = {}
         for p in self.ctl.direct.panels:
             if self.sigs.get(p.index) != self._sig(p):
-                self._fill(p)                           # a level changed from outside: the layout differs
+                self._fill(p)
             else:
                 for fn in self.syncs.get(p.index, ()):
                     fn()
@@ -90,7 +95,7 @@ class ActuatorWindow:
                 r = r_max - float(d.joint(f"slide_rear_{j}").qpos.item()) if f"slide_rear_{j}" in sb.joints else r_max
                 f = f_max - float(d.joint(f"slide_front_{j + 1}").qpos.item()) if f"slide_front_{j + 1}" in sb.joints else f_max
                 deg = lambda v: f"{np.degrees(v):+5.1f}"
-                lines = [f"measured: ball y {deg(yaw)} p {deg(pit)} r {deg(rol)} deg | tubes {deg(psi_r)} {deg(psi_f)} deg | bars {r:.3f} {f:.3f} m",
+                lines = [f"measured ball yaw {deg(yaw)} pitch {deg(pit)} roll {deg(rol)} | tubes {deg(psi_r)} {deg(psi_f)} deg | bars {r:.3f} {f:.3f} m",
                          "cable   just-tight   cmd-tight   real slack   tension"]
                 for code, ys, zs in (("tl", 1.0, 1.0), ("tr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, -1.0)):
                     name = f"t{j}_t{j + 1}_{code}"
@@ -110,12 +115,12 @@ class ActuatorWindow:
             w.destroy()
         bar = tk.Frame(self.win)
         bar.pack(fill="x")
-        tk.Button(bar, text="Everything back to the algorithms", command=self._all_off).pack(side="left", padx=4, pady=2)
-        tk.Label(bar, text="  tick between levels = the level above sets it; untick = you set it.  Lowest level you take over wins.",
-                 fg="#555").pack(side="left")
+        tk.Button(bar, text="Everything back to the algorithms", command=self._all_off).pack(side="left", padx=4, pady=1)
+        tk.Label(bar, text="flow runs upward: algorithm -> L3 -> L2 -> L1.  tick = that level comes from below; untick = you set it.", fg="#555",
+                 font=SMALL).pack(side="left")
         outer = tk.Frame(self.win)
         outer.pack(fill="both", expand=True)
-        cv = tk.Canvas(outer)
+        cv = tk.Canvas(outer, highlightthickness=0)
         sx = tk.Scrollbar(outer, orient="horizontal", command=cv.xview)
         sy = tk.Scrollbar(outer, orient="vertical", command=cv.yview)
         cv.configure(xscrollcommand=sx.set, yscrollcommand=sy.set)
@@ -125,18 +130,23 @@ class ActuatorWindow:
         self.body = tk.Frame(cv)
         cv.create_window((0, 0), window=self.body, anchor="nw")
         self.body.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+
+        def wheel(e):                                       # mouse wheel scrolls the page (shift: sideways)
+            d = -1 if (getattr(e, "num", 0) == 4 or getattr(e, "delta", 0) > 0) else 1
+            (cv.xview_scroll if (getattr(e, "state", 0) & 1) else cv.yview_scroll)(3 * d, "units")
+        for w in (cv, self.body):
+            w.bind("<Enter>", lambda e: (self.win.bind_all("<MouseWheel>", wheel), self.win.bind_all("<Button-4>", wheel), self.win.bind_all("<Button-5>", wheel)))
         self.cols, self.cable_lbls, self.syncs, self.sigs = {}, {}, {}, {}
         for p in self.ctl.direct.panels:
-            col = tk.LabelFrame(self.body, text=f"Chassis {p.index}" + (f" + hitch {p.index}-{p.index + 1}" if p.has_hitch else " (last: wheels only)"),
-                                padx=4, pady=2)
-            col.pack(side="left", fill="y", padx=4, pady=4, anchor="n")
+            col = tk.LabelFrame(self.body, text=f"Chassis {p.index}" + (f" + hitch {p.index}-{p.index + 1}" if p.has_hitch else " (last)"),
+                                padx=2, pady=0, font=("TkDefaultFont", 9, "bold"))
+            col.pack(side="left", fill="y", padx=2, pady=2, anchor="n")
             self.cols[p.index] = col
             self._fill(p)
 
     def _all_off(self) -> None:
         for p in self.ctl.direct.panels:
             p.wheels_on = p.hitch_on = False
-        self._build()
 
     def _fill(self, p) -> None:
         col = self.cols[p.index]
@@ -149,34 +159,9 @@ class ActuatorWindow:
         if p.has_hitch:
             self._hitch(col, p)
 
-    # -- small widgets -----------------------------------------------------------------------------------------------------
-    def _check(self, parent, text, obj, attr, owner, command=None, side=None):
-        tk = self.tk
-        var = tk.BooleanVar(value=bool(getattr(obj, attr)))
-
-        def cb():
-            setattr(obj, attr, bool(var.get()))
-            if command:
-                command()
-        w = tk.Checkbutton(parent, text=text, variable=var, command=cb)
-        if side:
-            w.pack(side=side, anchor="w")
-        else:
-            w.pack(anchor="w")
-        self.syncs[owner].append(lambda: var.get() != bool(getattr(obj, attr)) and var.set(bool(getattr(obj, attr))))
-
-    def _flag(self, parent, name, text, owner):
-        tk = self.tk
-        flags = self._flags()
-        if name not in flags:
-            return
-        var = tk.BooleanVar(value=bool(flags[name]))
-        tk.Checkbutton(parent, text=text, variable=var, command=lambda: flags.__setitem__(name, bool(var.get())), fg="#7a3a00",
-                       font=("TkDefaultFont", 8)).pack(side="left")
-        self.syncs[owner].append(lambda: var.get() != bool(flags.get(name)) and var.set(bool(flags.get(name))))
-
-    def _text(self, parent, fn, owner, color="#444", font=("Courier", 8)):
-        lbl = self.tk.Label(parent, text="", justify="left", anchor="w", font=font, fg=color)
+    # -- widgets -----------------------------------------------------------------------------------------------------------
+    def _text(self, parent, fn, owner, color=GREY, font=MONO, width=None):
+        lbl = self.tk.Label(parent, text="", justify="left", anchor="w", font=font, fg=color, **({"width": width} if width else {}))
         lbl.pack(anchor="w")
 
         def upd():
@@ -190,46 +175,91 @@ class ActuatorWindow:
         self.syncs[owner].append(upd)
         return lbl
 
-    def _slider(self, parent, text, obj, attr, lo, hi, res, owner, key=None):
+    def _check(self, parent, text, obj, attr, owner, side="left", fg=None):
         tk = self.tk
-        fr = tk.Frame(parent)
+        var = tk.BooleanVar(value=bool(getattr(obj, attr)))
+        tk.Checkbutton(parent, text=text, variable=var, font=SMALL, pady=0, **({"fg": fg} if fg else {}),
+                       command=lambda: setattr(obj, attr, bool(var.get()))).pack(side=side)
+        self.syncs[owner].append(lambda: var.get() != bool(getattr(obj, attr)) and var.set(bool(getattr(obj, attr))))
+
+    def _flag(self, parent, name, text, owner):
+        tk = self.tk
+        flags = self._flags()
+        if name not in flags:
+            return
+        var = tk.BooleanVar(value=bool(flags[name]))
+        tk.Checkbutton(parent, text=text, variable=var, fg="#7a3a00", font=SMALL, pady=0,
+                       command=lambda: flags.__setitem__(name, bool(var.get()))).pack(side="left")
+        self.syncs[owner].append(lambda: var.get() != bool(flags.get(name)) and var.set(bool(flags.get(name))))
+
+    def _row(self, box, p, home, edit, label, lo, hi, res, get, put, eff, algo, level, fmt="{:+.2f}"):
+        """One actuator row in a level box: label, slider, zero button, then the algorithm's value. The slider is live when the level you took
+        over is in `edit`; otherwise it is greyed and shows what this level currently is (eff())."""
+        tk = self.tk
+        fr = tk.Frame(box)
         fr.pack(fill="x")
-        tk.Label(fr, text=text, width=15, anchor="w").pack(side="left")
+        tk.Label(fr, text=label, width=12, anchor="w", font=SMALL).pack(side="left")
 
-        def get():
-            return getattr(obj, attr)[key] if key is not None else getattr(obj, attr)
-
-        def put(v):
-            if key is not None:
-                getattr(obj, attr)[key] = float(v)
-            else:
-                setattr(obj, attr, float(v))
-        sc = tk.Scale(fr, from_=lo, to=hi, resolution=res, orient="horizontal", length=170, command=put)
-        sc.set(get())
+        def moved(v):
+            if not self._quiet and level() in edit:
+                put(float(v))
+        sc = tk.Scale(fr, from_=lo, to=hi, resolution=res, orient="horizontal", length=118, width=9, sliderlength=12, font=("TkDefaultFont", 7),
+                      command=moved)
         sc.pack(side="left")
-        tk.Button(fr, text="0", width=2, command=lambda: sc.set(0.0 if lo <= 0.0 <= hi else lo)).pack(side="left")
-        self.syncs[owner].append(lambda: abs(float(sc.get()) - float(get())) > res / 2 and sc.set(get()))
+        zb = tk.Button(fr, text="0", width=1, font=SMALL, pady=0, command=lambda: level() in edit and (sc.set(0.0 if lo <= 0.0 <= hi else lo), put(float(sc.get()))))
+        zb.pack(side="left")
+        al = tk.Label(fr, text="", width=11, anchor="w", font=MONO, fg=GREY)
+        al.pack(side="left")
+        state = {"en": None}
 
-    def _pad(self, parent, p):
+        def upd():
+            en = level() in edit
+            want = get() if en else eff()
+            if state["en"] != en:
+                state["en"] = en
+                sc.config(state="normal" if en else "disabled", troughcolor=EDIT_BG if en else "#d9d9d9")
+                zb.config(state="normal" if en else "disabled")
+            if abs(float(sc.get()) - float(want)) > res / 2:
+                self._quiet = True
+                try:
+                    sc.config(state="normal")
+                    sc.set(want)
+                finally:
+                    sc.config(state="normal" if en else "disabled")
+                    self._quiet = False
+            t = "algo " + fmt.format(algo())
+            if al.cget("text") != t:
+                al.config(text=t)
+        upd()
+        self.syncs[p.index].append(upd)
+
+    def _pad(self, box, p, level):
         tk, S = self.tk, self.PAD
-        cv = tk.Canvas(parent, width=S, height=S, bg="#f4f4f4", highlightthickness=1)
-        cv.pack(pady=2)
+        cv = tk.Canvas(box, width=S, height=S, bg="#f4f4f4", highlightthickness=1)
+        cv.pack(side="left", pady=1)
         cv.create_line(S / 2, 0, S / 2, S, fill="#ccc")
         cv.create_line(0, S / 2, S, S / 2, fill="#ccc")
         knob = cv.create_oval(0, 0, 0, 0, fill="#3070c0")
+        vmax = self._vmax()
 
         def draw():
-            x, y = S / 2 + p.joy[0] * (S / 2 - self.KNOB), S / 2 - p.joy[1] * (S / 2 - self.KNOB)
-            cv.coords(knob, x - self.KNOB, y - self.KNOB, x + self.KNOB, y + self.KNOB)
+            en = level() == 3
+            x, y = (p.joy if en else p.algo_joy(vmax))
+            px, py = S / 2 + x * (S / 2 - self.KNOB), S / 2 - y * (S / 2 - self.KNOB)
+            cv.coords(knob, px - self.KNOB, py - self.KNOB, px + self.KNOB, py + self.KNOB)
+            cv.config(bg="#fff2cc" if en else "#f4f4f4")
+            cv.itemconfig(knob, fill="#3070c0" if en else "#a8b8cc")
 
         def move(e):
+            if level() != 3:
+                return
             half = S / 2 - self.KNOB
             p.joy[0] = max(-1.0, min(1.0, (e.x - S / 2) / half))
             p.joy[1] = max(-1.0, min(1.0, (S / 2 - e.y) / half))
             draw()
 
         def release(_e):
-            if not p.joy_latch:                 # latched: the stick stays where it was left
+            if level() == 3 and not p.joy_latch:
                 p.joy[0] = p.joy[1] = 0.0
             draw()
         cv.bind("<Button-1>", move)
@@ -237,44 +267,31 @@ class ActuatorWindow:
         cv.bind("<ButtonRelease-1>", release)
         draw()
         self.syncs[p.index].append(draw)
-        tk.Label(parent, text="up = forward, right = turn right", fg="#666", font=("TkDefaultFont", 8)).pack()
+        side = tk.Frame(box)
+        side.pack(side="left", anchor="n")
+        self._check(side, "latch", p, "joy_latch", p.index, side="top")
+        self._text(side, lambda: "algo fwd {1:+.2f}\n     turn {0:+.2f}".format(*p.algo_joy(vmax)), p.index)
 
-    # -- the level stack ---------------------------------------------------------------------------------------------------
-    def _stack(self, col, p, part, level, set_level, flags, rows, extras=None):
-        """rows: {k: (builder(frame), set-point text fn, algo text fn)}; flags: {k: [(flag, label)]}; extras: {k: builder(frame)} (sensors)."""
+    def _boundary(self, col, p, k, part, level, set_level, flags):
+        """The row under level box k: arrow, tick (where the level comes from), the algorithm switches that act on it, and COPY."""
         tk = self.tk
-        m = level()
-        for k in (3, 2, 1):
-            bd = tk.Frame(col)
-            bd.pack(fill="x", pady=(4, 0))
-            var = tk.BooleanVar(value=(m != k))
+        bd = tk.Frame(col)
+        bd.pack(fill="x")
+        var = tk.BooleanVar(value=(level() != k))
+        tk.Label(bd, text="\u25B2", font=SMALL, fg="#3070c0").pack(side="left")
 
-            def tick(k=k, var=var):
-                if var.get():
-                    if level() == k:
-                        set_level(0)
-                else:
-                    set_level(k)
-                self._fill(p)
-            tk.Checkbutton(bd, text="v  " + BOUNDARY[k], variable=var, command=tick, font=("TkDefaultFont", 8, "bold")).pack(side="left")
-            for name, label in flags.get(k, ()):
-                self._flag(bd, name, label, p.index)
-            fr = tk.LabelFrame(col, text=TITLE[k] + ("   [you]" if m == k else ""), padx=3)
-            if m == k:
-                fr.config(bg="#fff6dd")
-            fr.pack(fill="x")
-            builder, setpoint, algo = rows[k]
-            if m == k:
-                builder(fr)
+        def tick():
+            if var.get():
+                if level() == k:
+                    set_level(0)
             else:
-                self._text(fr, setpoint, p.index, color="#222")
-            self._text(fr, algo, p.index, color="#7a7a7a")
-            tk.Button(fr, text="copy algo -> mine", font=("TkDefaultFont", 8),
-                      command=lambda k=k: (self.ctl.direct.copy_algo(p.index, part, k, self._vmax()), self._fill(p))).pack(anchor="e")
-            if extras and k in extras:
-                extras[k](fr)
+                set_level(k)
+        tk.Checkbutton(bd, text=BOUNDARY[k], variable=var, command=tick, font=("TkDefaultFont", 8, "bold"), pady=0).pack(side="left")
+        for name, label in flags.get(k, ()):
+            self._flag(bd, name, label, p.index)
+        tk.Button(bd, text="COPY", font=SMALL, pady=0, command=lambda: self.ctl.direct.copy_algo(p.index, part, k, self._vmax())).pack(side="right")
+        self.syncs[p.index].append(lambda: var.get() != (level() != k) and var.set(level() != k))
 
-    # -- sensors -----------------------------------------------------------------------------------------------------------
     def _sensor(self, parent, key, label, owner, fn):
         tk = self.tk
         sn = getattr(self.ctl, "sensors", None)
@@ -282,226 +299,193 @@ class ActuatorWindow:
             return
         row = tk.Frame(parent)
         row.pack(fill="x")
-        tk.Label(row, text="sensor: " + label, font=("TkDefaultFont", 8, "bold"), fg="#1d5e1d").pack(side="left")
-        self._check(row, "exist", sn.sw[key], "exist", owner, side="left")
-        self._check(row, "noise", sn.sw[key], "noise", owner, side="left")
-        self._text(parent, fn, owner, color="#1d5e1d")
+        tk.Label(row, text=label, font=("TkDefaultFont", 8, "bold"), fg=GREEN).pack(side="left")
+        self._check(row, "exist", sn.sw[key], "exist", owner)
+        self._check(row, "noise", sn.sw[key], "noise", owner)
+        self._text(parent, fn, owner, color=GREEN)
 
     @staticmethod
-    def _deg(v) -> str:
-        return f"{np.degrees(v):+6.1f}"
+    def _ypr(y=None, pch=None, r=None) -> str:
+        """Yaw, pitch, roll in fixed columns, '    --' where the sensor has no such axis."""
+        f = lambda v: "    --" if v is None else f"{np.degrees(v):+6.1f}"
+        return f"{f(y)} {f(pch)} {f(r)}"
+
+    YPR_HEAD = "               yaw  pitch   roll deg"
+
+    def _box(self, col, title):
+        tk = self.tk
+        fr = tk.LabelFrame(col, text=title, padx=2, pady=0, font=SMALL)
+        fr.pack(fill="x")
+        return fr
 
     # -- wheels ------------------------------------------------------------------------------------------------------------
     def _wheels(self, col, p) -> None:
         tk = self.tk
         cfg = self.ctl.direct.cfg
         vmax = self._vmax()
+        level = lambda: p.wheel_level
+        tk.Label(col, text="WHEELS", font=("TkDefaultFont", 8, "bold"), bg="#dde6f0").pack(fill="x")
 
-        def mps_text(l, r):
-            return f"L {l:+6.2f}  R {r:+6.2f} m/s"
+        def speeds():
+            return p.wheel_speeds_mps(vmax)
+        eff2 = lambda i, a: (lambda: speeds()[i] if p.wheel_level == 3 else p.algo.get(a, 0.0))
+        b1 = self._box(col, TITLE[1] + "  torque")
+        self._row(b1, p, 1, {1}, "left N*m", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5, lambda: p.torque_l, lambda v: setattr(p, "torque_l", v),
+                  lambda: p.algo.get("torque_l", 0.0), lambda: p.algo.get("torque_l", 0.0), level, "{:+.1f}")
+        self._row(b1, p, 1, {1}, "right N*m", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5, lambda: p.torque_r, lambda v: setattr(p, "torque_r", v),
+                  lambda: p.algo.get("torque_r", 0.0), lambda: p.algo.get("torque_r", 0.0), level, "{:+.1f}")
+        self._boundary(col, p, 1, "wheels", level, p.set_wheel_level, WHEEL_FLAGS)
+        b2 = self._box(col, TITLE[2] + "  wheel speed")
+        self._row(b2, p, 2, {2}, "left m/s", -1.5, 1.5, 0.05, lambda: p.wheel_l, lambda v: setattr(p, "wheel_l", v), eff2(0, "wheel_l_mps"),
+                  lambda: p.algo.get("wheel_l_mps", 0.0), level)
+        self._row(b2, p, 2, {2}, "right m/s", -1.5, 1.5, 0.05, lambda: p.wheel_r, lambda v: setattr(p, "wheel_r", v), eff2(1, "wheel_r_mps"),
+                  lambda: p.algo.get("wheel_r_mps", 0.0), level)
 
-        def algo_l3():
-            x, y = p.algo_joy(vmax)
-            return f"algo stick  fwd {y:+.2f}  turn {x:+.2f}"
-
-        def algo_l2():
-            return "algo " + mps_text(p.algo.get("wheel_l_mps", 0.0), p.algo.get("wheel_r_mps", 0.0))
-
-        def set_l3():
-            return "set  (= algo)" if p.wheel_level == 0 else "set  (= algo; overridden below)"
-
-        def set_l2():
-            if p.wheel_level == 3:
-                return "set  " + mps_text(*p.wheel_speeds_mps(vmax))
-            return "set  (= algo)" if p.wheel_level == 0 else "set  (= algo; overridden below)"
-
-        def set_l1():
-            return f"set  servo force now  L {p.algo.get('torque_l', 0.0):+6.1f}  R {p.algo.get('torque_r', 0.0):+6.1f} N*m"
-
-        def build3(fr):
-            self._check(fr, "Latch the stick (keeps its deflection on release)", p, "joy_latch", p.index)
-            self._pad(fr, p)
-
-        def build2(fr):
-            self._slider(fr, "left wheel m/s", p, "wheel_l", -1.5, 1.5, 0.05, p.index)
-            self._slider(fr, "right wheel m/s", p, "wheel_r", -1.5, 1.5, 0.05, p.index)
-
-        def build1(fr):
-            tk.Label(fr, text="a force at the wheel whatever its speed", fg="#666", font=("TkDefaultFont", 8)).pack(anchor="w")
-            self._slider(fr, "left wheel N*m", p, "torque_l", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5, p.index)
-            self._slider(fr, "right wheel N*m", p, "torque_r", -WHEEL_TORQUE_MAX_NM, WHEEL_TORQUE_MAX_NM, 0.5, p.index)
-
-        def imu():
-            c = (self._sv.get("chassis") or {}).get(p.index)
-            return "absent" if c is None else f"pitch {self._deg(c[0])} deg   rate {self._deg(c[1])} deg/s"
-
-        def gnss():
-            g = self._sv.get("gnss")
-            return "absent" if g is None else f"x {g[0]:8.3f}  y {g[1]:8.3f} m   speed {g[2]:.2f} m/s   {'fix' if g[3] else 'NO FIX'}"
-
-        def extras3(fr):
-            if p.index == 1:
-                self._sensor(fr, "gnss", "GNSS (lead position)", p.index, gnss)
-            self._sensor(fr, "imu", "IMU (chassis pitch)", p.index, imu)
-
-        def wheel_speed_text():
+        def measured():
             sb = self.sb
             if sb is None:
                 return ""
             r = cfg.wheel_radius_m
-            l = float(sb.data.joint(f"j_t{p.index}_l").qvel.item()) * r
-            rr = float(sb.data.joint(f"j_t{p.index}_r").qvel.item()) * r
-            return "measured " + mps_text(l, rr)
+            return "measured L {:+.2f} R {:+.2f} m/s".format(float(sb.data.joint(f"j_t{p.index}_l").qvel.item()) * r,
+                                                            float(sb.data.joint(f"j_t{p.index}_r").qvel.item()) * r)
+        self._text(b2, measured, p.index, color=GREEN)
+        self._boundary(col, p, 2, "wheels", level, p.set_wheel_level, WHEEL_FLAGS)
+        b3 = self._box(col, TITLE[3] + "  joystick")
+        self._pad(b3, p, level)
 
-        def extras2(fr):
-            self._text(fr, wheel_speed_text, p.index, color="#1d5e1d")
+        def imu():
+            c = (self._sv.get("chassis") or {}).get(p.index)
+            return "absent" if c is None else f"chassis  yaw     -- pitch {np.degrees(c[0]):+5.1f}  roll    -- deg   rate {np.degrees(c[1]):+5.1f}/s"
 
-        rows = {3: (build3, set_l3, algo_l3), 2: (build2, set_l2, algo_l2), 1: (build1, set_l1, lambda: "")}
-        self._stack(col, p, "wheels", lambda: p.wheel_level, p.set_wheel_level, WHEEL_FLAGS, rows, {3: extras3, 2: extras2})
+        def gnss():
+            g = self._sv.get("gnss")
+            return "absent" if g is None else f"x {g[0]:.3f} y {g[1]:.3f} m  {g[2]:.2f} m/s  {'fix' if g[3] else 'NO FIX'}"
+        if p.index == 1:
+            self._sensor(b3, "gnss", "GNSS", p.index, gnss)
+        self._sensor(b3, "imu", "IMU", p.index, imu)
+        self._boundary(col, p, 3, "wheels", level, p.set_wheel_level, WHEEL_FLAGS)
 
     # -- hitch -------------------------------------------------------------------------------------------------------------
     def _hitch(self, col, p) -> None:
         tk, cfg = self.tk, self.ctl.direct.cfg
-        tk.Label(col, text=f"Hitch {p.index}-{p.index + 1}", font=("TkDefaultFont", 9, "bold"), bg="#dde6f0").pack(fill="x", pady=(8, 0))
+        tk.Label(col, text=f"HITCH {p.index}-{p.index + 1}", font=("TkDefaultFont", 8, "bold"), bg="#dde6f0").pack(fill="x", pady=(6, 0))
         a = p.algo
+        level = lambda: p.hitch_level
         lim = cfg.brace_pitch_range_deg
+        lev = cfg.brace_lever_m * 1000.0
         r_min, r_max = cfg.rear_bar_range_m
         f_min, f_max = cfg.front_bar_range_m
         rl, rh = cfg.rear_bar_yaw_range_deg
         fl, fh = cfg.front_bar_yaw_range_deg
-        fmt = lambda v: f"{v:+6.1f}"
         driven = p.has_bars and p.bars_driven
+        flags = {k: [f for f in v if f[0] not in ("bar_yaw_law", "bar_len_law") or driven] for k, v in HITCH_FLAGS.items()}
+        S = "{:+.1f}"
 
-        def manual_vals():
-            yr, yf = p.tube_yaws_deg()
-            lr, lf = p.bar_lengths_m()
-            br, bf = p.brace_degs(cfg)
-            return yr, yf, lr, lf, br, bf
+        def E(home, manual, algo):
+            """What this row's level currently is: derived from your level when you have taken over a level below it, else the algorithm's."""
+            return lambda: manual() if p.hitch_level > home else algo()
 
-        def algo_vals():
-            return (a.get("yaw_rear_deg", 0.0), a.get("yaw_front_deg", 0.0), a.get("len_rear", r_max), a.get("len_front", f_max),
-                    a.get("brace_rear_deg", 0.0), a.get("brace_front_deg", 0.0))
+        yaws = lambda: p.tube_yaws_deg()
+        lens = lambda: p.bar_lengths_m()
+        braces = lambda: p.brace_degs(cfg)
+        cm_man = lambda: {c: v * 1000.0 for c, v in p.cable_delta_m().items()}
+        cm_alg = lambda: a.get("cable_mm", {c: 0.0 for c in ("tl", "tr", "bl", "br")})
+        a_yr, a_yf = (lambda: a.get("yaw_rear_deg", 0.0)), (lambda: a.get("yaw_front_deg", 0.0))
+        a_lr, a_lf = (lambda: a.get("len_rear", r_max)), (lambda: a.get("len_front", f_max))
+        a_br, a_bf = (lambda: a.get("brace_rear_deg", 0.0)), (lambda: a.get("brace_front_deg", 0.0))
+        row = lambda box, home, edit, *args, **kw: self._row(box, p, home, edit, *args, level, **kw)
 
-        def cables_mm(manual):
-            if manual:
-                return {c: v * 1000.0 for c, v in p.cable_delta_m().items()}
-            return a.get("cable_mm", {})
-
-        def lines(k, vals, cm):
-            yr, yf, lr, lf, br, bf = vals
-            out = []
-            if k == 3:
-                if driven:
-                    out.append(f"yaw total {fmt(yr + yf)} deg   both bars {0.5 * (lr + lf):.3f} m")
-                if p.has_brace:
-                    out.append(f"brace pitch {fmt(0.5 * (br + bf))} deg")
-                if p.has_cables and cm:
-                    out.append("cable trims top {:+.0f} bottom {:+.0f} yaw {:+.0f} mm".format(
-                        0.5 * (cm["tl"] + cm["tr"]), 0.5 * (cm["bl"] + cm["br"]), 0.5 * (cm["tl"] - cm["tr"])))
-            elif k == 2:
-                if driven:
-                    out.append(f"tube yaw R {fmt(yr)} F {fmt(yf)} deg   bars R {lr:.3f} F {lf:.3f} m")
-                if p.has_brace:
-                    out.append(f"brace pitch R {fmt(br)} F {fmt(bf)} deg")
-            else:
-                lev = cfg.brace_lever_m * 1000.0
-                if p.has_brace and p.two_braces:
-                    out.append(f"brace stroke R {lev * np.sin(np.radians(br)):+6.1f} F {lev * np.sin(np.radians(bf)):+6.1f} mm")
-                if p.has_cables and cm:
-                    out.append("cables mm  tl {tl:+.0f} tr {tr:+.0f} bl {bl:+.0f} br {br:+.0f}".format(**{c: cm.get(c, 0.0) for c in ("tl", "tr", "bl", "br")}))
-            return "\n".join(out)
-
-        def setpoint(k):
-            def f():
-                lvl = p.hitch_level
-                if lvl == 0:
-                    return "set  (= algo)"
-                if lvl > k:
-                    return "set  " + lines(k, manual_vals(), cables_mm(True)).replace("\n", "\n     ")
-                return "set  (= algo; overridden below)"
-            return f
-
-        def algo(k):
-            return lambda: "algo " + lines(k, algo_vals(), cables_mm(False)).replace("\n", "\n     ")
-
-        def cable_combo(fr):
-            mv = tk.StringVar(value=p.cable_mode)
-            tk.OptionMenu(fr, mv, *CABLE_MODES, command=lambda m: (p.set_cable_mode(m), self._fill(p))).pack(anchor="w")
-            names = ("top", "bottom", "yaw (+ port, - stbd)") if p.cable_mode == CABLE_MODES[0] else ("port", "starboard", "pitch (+ top, - bottom)")
-            for i, n in enumerate(names):
-                self._slider(fr, n, p, "combo_mm", -150.0, 150.0, 1.0, p.index, key=i)
-
-        def cable_four(fr):
-            for code, label in (("tl", "top port"), ("tr", "top stbd"), ("bl", "bottom port"), ("br", "bottom stbd")):
-                self._slider(fr, label, p, "cable_mm", -150.0, 150.0, 1.0, p.index, key=code)
-
-        def build3(fr):
-            if driven:
-                self._slider(fr, "total yaw deg", p, "yaw_total", rl + fl, rh + fh, 0.5, p.index)
-                self._slider(fr, "both bars m", p, "len_rear", r_min, r_max, 0.01, p.index)
-            if p.has_brace:
-                self._slider(fr, "both braces deg" if p.two_braces else "brace pitch deg", p, "brace_deg", -lim, lim, 0.5, p.index)
-            if p.has_cables:
-                cable_combo(fr)
-
-        def build2(fr):
-            if driven:
-                self._slider(fr, "rear tube deg", p, "yaw_rear", rl, rh, 0.5, p.index)
-                self._slider(fr, "front tube deg", p, "yaw_front", fl, fh, 0.5, p.index)
-                self._slider(fr, "rear bar m", p, "len_rear", r_min, r_max, 0.01, p.index)
-                self._slider(fr, "front bar m", p, "len_front", f_min, f_max, 0.01, p.index)
-            if p.has_brace:
-                self._slider(fr, "rear brace deg" if p.two_braces else "brace pitch deg", p, "brace_deg", -lim, lim, 0.5, p.index)
-                if p.two_braces:
-                    self._slider(fr, "front brace deg", p, "brace_front_deg", -lim, lim, 0.5, p.index)
-            if p.has_cables:
-                cable_combo(fr)
-
-        def build1(fr):
-            if p.has_brace and p.two_braces:
-                mm = cfg.brace_lever_m * 1000.0 * float(np.sin(np.radians(lim)))
-                self._slider(fr, "rear brace mm", p, "brace_mm", -mm, mm, 1.0, p.index)
-                self._slider(fr, "front brace mm", p, "brace_front_mm", -mm, mm, 1.0, p.index)
-            elif p.has_brace:
-                self._slider(fr, "brace pitch deg", p, "brace_deg", -lim, lim, 0.5, p.index)
-            if driven:
-                tk.Label(fr, text="tube yaws and bar lengths are held at:", fg="#666", font=("TkDefaultFont", 8)).pack(anchor="w")
-                self._slider(fr, "rear tube deg", p, "yaw_rear", rl, rh, 0.5, p.index)
-                self._slider(fr, "front tube deg", p, "yaw_front", fl, fh, 0.5, p.index)
-                self._slider(fr, "rear bar m", p, "len_rear", r_min, r_max, 0.01, p.index)
-                self._slider(fr, "front bar m", p, "len_front", f_min, f_max, 0.01, p.index)
-            if p.has_cables:
-                cable_four(fr)
-
-        def encoders():
-            h = (self._sv.get("hitch") or {}).get(p.index)
-            keys = (("yaw R", "yaw_rear"), ("yaw F", "yaw_front"), ("pitch R", "pitch_rear"), ("pitch F", "pitch_front"), ("roll", "roll"))
-            if not h or not any(k in h for _, k in keys):
-                return "absent"
-            return "  ".join(f"{n} {self._deg(h[k])}" for n, k in keys if k in h) + " deg"
-
-        def ir():
-            h = (self._sv.get("hitch") or {}).get(p.index)
-            v = h.get("ir") if h else None
-            return "absent" if v is None else f"yaw {self._deg(v[0])}  pitch {self._deg(v[1])}  roll {self._deg(v[2])} deg"
+        # ---- L1 actuator
+        b1 = self._box(col, TITLE[1])
+        if p.two_braces:
+            row(b1, 1, {1}, "rear brace mm", -lev * np.sin(np.radians(lim)), lev * np.sin(np.radians(lim)), 1.0, lambda: p.brace_mm,
+                lambda v: setattr(p, "brace_mm", v), E(1, lambda: lev * np.sin(np.radians(braces()[0])), lambda: lev * np.sin(np.radians(a_br()))),
+                lambda: lev * np.sin(np.radians(a_br())), fmt=S)
+            row(b1, 1, {1}, "front brace mm", -lev * np.sin(np.radians(lim)), lev * np.sin(np.radians(lim)), 1.0, lambda: p.brace_front_mm,
+                lambda v: setattr(p, "brace_front_mm", v), E(1, lambda: lev * np.sin(np.radians(braces()[1])), lambda: lev * np.sin(np.radians(a_bf()))),
+                lambda: lev * np.sin(np.radians(a_bf())), fmt=S)
+        if p.has_cables:
+            for code, label in (("tl", "cable top port"), ("tr", "cable top stbd"), ("bl", "cable bot port"), ("br", "cable bot stbd")):
+                row(b1, 1, {1}, label + " mm", -150.0, 150.0, 1.0, lambda c=code: p.cable_mm[c], lambda v, c=code: p.cable_mm.__setitem__(c, v),
+                    E(1, lambda c=code: cm_man()[c], lambda c=code: cm_alg().get(c, 0.0)), lambda c=code: cm_alg().get(c, 0.0), fmt="{:+.0f}")
+        if not p.two_braces and not p.has_cables:
+            tk.Label(b1, text="-", font=SMALL).pack()
 
         def loadcells():
             h = (self._sv.get("hitch") or {}).get(p.index)
             c = h.get("loadcell") if h else None
-            return "absent" if not c else "  ".join(f"{code} {v:7.1f}" for code, v in c) + " N"
+            return "absent" if not c else " ".join(f"{code} {v:6.1f}" for code, v in c) + " N"
+        if p.has_cables:
+            self._sensor(b1, "loadcell", "load cells", p.index, loadcells)
+            self.cable_lbls[p.index] = tk.Label(b1, text="", justify="left", anchor="w", font=MONO, fg="#444")
+            self.cable_lbls[p.index].pack(anchor="w")
+        self._boundary(col, p, 1, "hitch", level, p.set_hitch_level, flags)
 
-        def extras2(fr):
-            self._sensor(fr, "enc", "hinge encoders", p.index, encoders)
-            self._sensor(fr, "ir", "IR camera", p.index, ir)
+        # ---- L2 geometric
+        b2 = self._box(col, TITLE[2])
+        if driven:
+            row(b2, 2, {2, 1}, "tube yaw rear", rl, rh, 0.5, lambda: p.yaw_rear, lambda v: setattr(p, "yaw_rear", v), E(2, lambda: yaws()[0], a_yr), a_yr, fmt=S)
+            row(b2, 2, {2, 1}, "tube yaw front", fl, fh, 0.5, lambda: p.yaw_front, lambda v: setattr(p, "yaw_front", v), E(2, lambda: yaws()[1], a_yf), a_yf, fmt=S)
+            row(b2, 2, {2, 1}, "bar rear m", r_min, r_max, 0.01, lambda: p.len_rear, lambda v: setattr(p, "len_rear", v), E(2, lambda: lens()[0], a_lr), a_lr,
+                fmt="{:.3f}")
+            row(b2, 2, {2, 1}, "bar front m", f_min, f_max, 0.01, lambda: p.len_front, lambda v: setattr(p, "len_front", v), E(2, lambda: lens()[1], a_lf), a_lf,
+                fmt="{:.3f}")
+        if p.has_brace:
+            ed = {2, 1} if not p.two_braces else {2}
+            row(b2, 2, ed | ({3} if not p.two_braces else set()), "brace rear deg" if p.two_braces else "brace deg", -lim, lim, 0.5, lambda: p.brace_deg,
+                lambda v: setattr(p, "brace_deg", v), E(2, lambda: braces()[0], a_br), a_br, fmt=S)
+            if p.two_braces:
+                row(b2, 2, {2}, "brace front deg", -lim, lim, 0.5, lambda: p.brace_front_deg, lambda v: setattr(p, "brace_front_deg", v),
+                    E(2, lambda: braces()[1], a_bf), a_bf, fmt=S)
+        if not driven and not p.has_brace:
+            tk.Label(b2, text="-", font=SMALL).pack()
+        if p.has_bars and not driven:
+            tk.Label(b2, text="length fixed; yaw passive (measured)", font=SMALL, fg=GREY).pack(anchor="w")
 
-        def extras1(fr):
-            if p.has_cables:
-                self._sensor(fr, "loadcell", "cable load cells", p.index, loadcells)
-                self.cable_lbls[p.index] = tk.Label(fr, text="", justify="left", anchor="w", font=("Courier", 8), fg="#444")
-                self.cable_lbls[p.index].pack(anchor="w")
+        def encoders():
+            h = (self._sv.get("hitch") or {}).get(p.index)
+            if not h:
+                return "absent"
+            y = lambda k: h.get(k)
+            lines = [self.YPR_HEAD,
+                     "rear bar    " + self._ypr(y("yaw_rear"), y("pitch_rear"), None),
+                     "front bar   " + self._ypr(y("yaw_front"), y("pitch_front"), None),
+                     "centre      " + self._ypr(None, None, y("roll"))]
+            return "\n".join(lines) if any(k in h for k in ("yaw_rear", "yaw_front", "pitch_rear", "pitch_front", "roll")) else "absent"
 
-        rows = {3: (build3, setpoint(3), algo(3)), 2: (build2, setpoint(2), algo(2)), 1: (build1, setpoint(1), algo(1))}
-        if p.has_bars and not p.bars_driven:
-            tk.Label(col, text="Length fixed; yaw passive (measured, not driven)", fg="#666", font=("TkDefaultFont", 8)).pack(anchor="w")
-        flags = {k: [f for f in v if f[0] not in ("bar_yaw_law", "bar_len_law") or driven] for k, v in HITCH_FLAGS.items()}
-        self._stack(col, p, "hitch", lambda: p.hitch_level, p.set_hitch_level, flags, rows, {2: extras2, 1: extras1})
+        def ir():
+            h = (self._sv.get("hitch") or {}).get(p.index)
+            v = h.get("ir") if h else None
+            return "absent" if v is None else "hitch       " + self._ypr(*v)
+        self._sensor(b2, "enc", "hinge encoders", p.index, encoders)
+        self._sensor(b2, "ir", "IR camera", p.index, ir)
+        self._boundary(col, p, 2, "hitch", level, p.set_hitch_level, flags)
+
+        # ---- L3 combined
+        b3 = self._box(col, TITLE[3])
+        if driven:
+            row(b3, 3, {3}, "total yaw", rl + fl, rh + fh, 0.5, lambda: p.yaw_total, lambda v: setattr(p, "yaw_total", v),
+                E(3, lambda: sum(yaws()), lambda: a_yr() + a_yf()), lambda: a_yr() + a_yf(), fmt=S)
+            row(b3, 3, {3}, "both bars m", r_min, r_max, 0.01, lambda: p.len_rear, lambda v: setattr(p, "len_rear", v),
+                E(3, lambda: 0.5 * sum(lens()), lambda: 0.5 * (a_lr() + a_lf())), lambda: 0.5 * (a_lr() + a_lf()), fmt="{:.3f}")
+        if p.two_braces:
+            row(b3, 3, {3}, "both braces deg", -lim, lim, 0.5, lambda: p.brace_deg, lambda v: setattr(p, "brace_deg", v),
+                E(3, lambda: 0.5 * sum(braces()), lambda: 0.5 * (a_br() + a_bf())), lambda: 0.5 * (a_br() + a_bf()), fmt=S)
+        if p.has_cables:
+            mv = tk.StringVar(value=p.cable_mode)
+            tk.OptionMenu(b3, mv, *CABLE_MODES, command=lambda m: p.set_cable_mode(m)).pack(anchor="w")
+            names = ("top mm", "bottom mm", "yaw mm") if p.cable_mode == CABLE_MODES[0] else ("port mm", "starboard mm", "pitch mm")
+
+            def combo(i):
+                cm = cm_alg()
+                if not cm:
+                    return 0.0
+                if p.cable_mode == CABLE_MODES[0]:
+                    return (0.5 * (cm["tl"] + cm["tr"]), 0.5 * (cm["bl"] + cm["br"]), 0.5 * (cm["tl"] - cm["tr"]))[i]
+                return (0.5 * (cm["tl"] + cm["bl"]), 0.5 * (cm["tr"] + cm["br"]), 0.5 * (cm["tl"] - cm["bl"]))[i]
+            for i, n in enumerate(names):
+                row(b3, 3, {3, 2}, n, -150.0, 150.0, 1.0, lambda i=i: p.combo_mm[i], lambda v, i=i: p.combo_mm.__setitem__(i, v),
+                    lambda i=i: p.combo_mm[i] if p.hitch_level > 3 else combo(i), lambda i=i: combo(i), fmt="{:+.0f}")
+        if not driven and not p.two_braces and not p.has_cables:
+            tk.Label(b3, text="-", font=SMALL).pack()
+        self._boundary(col, p, 3, "hitch", level, p.set_hitch_level, flags)

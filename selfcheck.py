@@ -32,6 +32,7 @@ class _Rig:
         self.model = mujoco.MjModel.from_xml_string(generate_mujoco_xml(cfg))
         self.data = mujoco.MjData(self.model)
         self.n = cfg.num_trailers
+        self.joints = {self.model.joint(i).name for i in range(self.model.njnt)}
         self.caps = [f"cap_t{j}_t{j + 1}_{c}" for j in range(1, self.n) for c, _, _ in CORNERS]
         self.t = 0.0
         self.rows = []
@@ -62,8 +63,8 @@ class _Rig:
         for j in range(1, self.n):
             pr = float(d.joint(f"yaw_rear_{j}").qpos[0])
             pf = float(d.joint(f"yaw_front_{j + 1}").qpos[0])
-            r_cab = r_max - float(d.joint(f"slide_rear_{j}").qpos[0]) if cfg.cable_use_measured_tubes else r_max
-            f_cab = f_max - float(d.joint(f"slide_front_{j + 1}").qpos[0]) if cfg.cable_use_measured_tubes else f_max
+            r_cab = r_max - float(d.joint(f"slide_rear_{j}").qpos[0]) if (cfg.cable_use_measured_tubes and f"slide_rear_{j}" in self.joints) else r_max
+            f_cab = f_max - float(d.joint(f"slide_front_{j + 1}").qpos[0]) if (cfg.cable_use_measured_tubes and f"slide_front_{j + 1}" in self.joints) else f_max
             if not cfg.cable_use_measured_tubes:
                 pr, pf = 0.5 * psi_total, 0.5 * psi_total
             ir = ir_readings[j - 1]

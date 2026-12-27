@@ -493,6 +493,7 @@ class ControlWindow:
     def _bug_report(self) -> None:
         """Ask what went wrong, then save it with the state of the simulator as bugs/<time>.md (the state is read now, not when you save)."""
         import bugreport
+        from pathlib import Path
         tk = self.tk
         try:
             readout = self.text.get("1.0", "end")
@@ -511,17 +512,70 @@ class ControlWindow:
         box.pack(padx=6)
         msg = tk.Label(win, text="", anchor="w", fg="#005a00")
         msg.pack(fill="x", padx=6)
+        files: list = []                                          # [(name, bytes)] screenshots and files to save beside the report
+        att = tk.Label(win, text="no screenshots attached", anchor="w", fg="#555555")
+        att.pack(fill="x", padx=6)
+
+        def added(name, data):
+            files.append((name, data))
+            att.config(text=f"{len(files)} attached: " + ", ".join(n for n, _ in files))
+
+        def png_bytes(img):
+            import io
+            buf = io.BytesIO()
+            img.save(buf, "PNG")
+            return buf.getvalue()
+
+        def grab_screen():
+            try:
+                from PIL import ImageGrab
+            except ImportError:
+                msg.config(text="needs Pillow: pip install pillow (or use Paste / Attach file)", fg="#b00000")
+                return
+            win.withdraw()                                        # keep this dialog out of the picture
+
+            def snap():
+                try:
+                    added("screen.png", png_bytes(ImageGrab.grab(all_screens=True)))
+                except Exception as exc:
+                    msg.config(text=f"screen grab failed: {exc}", fg="#b00000")
+                win.deiconify()
+            win.after(400, snap)
+
+        def paste():
+            try:
+                from PIL import ImageGrab
+                img = ImageGrab.grabclipboard()
+            except Exception as exc:
+                msg.config(text=f"cannot read the clipboard: {exc} (needs Pillow; Windows or macOS)", fg="#b00000")
+                return
+            if img is None:
+                msg.config(text="the clipboard holds no picture: take one with the Snipping Tool first", fg="#b00000")
+            elif isinstance(img, list):                           # files copied in Explorer
+                for f in img:
+                    try:
+                        added(Path(f).name, Path(f).read_bytes())
+                    except Exception as exc:
+                        msg.config(text=f"{f}: {exc}", fg="#b00000")
+            else:
+                added("clipboard.png", png_bytes(img))
+
+        def attach():
+            from tkinter import filedialog
+            for f in filedialog.askopenfilenames(parent=win, title="Attach screenshots or files"):
+                added(Path(f).name, Path(f).read_bytes())
+        row = tk.Frame(win)
+        row.pack(fill="x", padx=6)
+        tk.Button(row, text="Grab screen", command=grab_screen).pack(side="left")
+        tk.Button(row, text="Paste screenshot from clipboard", command=paste).pack(side="left", padx=4)
+        tk.Button(row, text="Attach file...", command=attach).pack(side="left")
 
         def save():
             note = box.get("1.0", "end").strip()
             first = (note.splitlines() or ["(no note)"])[0][:80]
             text = frozen.replace("# Bug: @@NOTE@@", f"# Bug: {first or '(no note)'}", 1).replace("@@NOTE@@", note or "(no note)")
-            BUGS = bugreport.BUGS_DIR
-            BUGS.mkdir(parents=True, exist_ok=True)
-            import time as _t
-            path = BUGS / (_t.strftime("%Y%m%d_%H%M%S") + ".md")
-            path.write_text(text, encoding="utf-8")
-            msg.config(text=f"saved {path.name} in the bugs folder - commit and push it so Claude can read it")
+            path = bugreport.save_with_files(text, files)
+            msg.config(text=f"saved {path.name} (+{len(files)} file(s)) in the bugs folder - commit and push it so Claude can read it", fg="#005a00")
         tk.Button(win, text="Save report", command=save).pack(side="left", padx=6, pady=6)
         tk.Button(win, text="Close", command=win.destroy).pack(side="right", padx=6, pady=6)
 

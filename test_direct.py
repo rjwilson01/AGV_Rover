@@ -266,6 +266,9 @@ def test_bug_report_collects_state(tmp_path=None):
     with tempfile.TemporaryDirectory() as d:
         p = bugreport.write("x", ctl, directory=d)
         assert p.exists() and p.read_text(encoding="utf-8").startswith("# Bug: x")
+        q = bugreport.save_with_files("# Bug: y\n", [("a.png", b"\x89PNG"), ("log.txt", b"hi")], directory=d)
+        body = q.read_text(encoding="utf-8")
+        assert "![a.png](" in body and "[log.txt](" in body and len(list(__import__("pathlib").Path(d).glob(q.stem + "_*"))) == 2
 
 
 def test_wheel_torque_mode():

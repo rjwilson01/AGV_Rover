@@ -35,6 +35,7 @@ class UISchema:
     choices: dict[str, dict] = field(default_factory=dict)
     links: list[Link] = field(default_factory=list)
     requires: list[Require] = field(default_factory=list)
+    hidden: list[str] = field(default_factory=list)       # patterns of parameters shown elsewhere (the Actuators window)
 
     @classmethod
     def load(cls, path: Path = UI_PATH) -> "UISchema":
@@ -46,6 +47,7 @@ class UISchema:
             groups=[(g["name"], list(g.get("match", []))) for g in d.get("group", [])],
             choices={k: dict(v) for k, v in d.get("choice", {}).items()},
             links=[Link(l["name"], list(l["members"]), [list(r) for r in l["rows"]]) for l in d.get("link", [])],
+            hidden=list(d.get("hide", {}).get("match", [])),
             requires=[Require(dict(r["when"]), dict(r["then"]), r.get("why", "")) for r in d.get("require", [])],
         )
 
@@ -55,6 +57,9 @@ class UISchema:
             if any(fnmatch.fnmatchcase(key, p) for p in patterns):
                 return name
         return OTHER
+
+    def is_hidden(self, key: str) -> bool:
+        return any(fnmatch.fnmatchcase(key, p) for p in self.hidden)
 
     def group_order(self) -> list[str]:
         return [n for n, _ in self.groups] + [OTHER]

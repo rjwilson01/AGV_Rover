@@ -56,7 +56,7 @@ class Sandbox:
         self._grace_until = 0.0
         self._cells = None                              # load-cell models, created on the first recorded sample
         self.states = []
-        self._last_flags = dict(self.ctl.flags)
+        self._last_flags = self._sig()
         self.baseline = [None] * max(cfg.num_trailers - 1, 0)      # resting cable sum per hitch (tared at 0.5 s or by the button)
         self._cable_sum = [0.0] * max(cfg.num_trailers - 1, 0)
 
@@ -80,9 +80,13 @@ class Sandbox:
             self.controller = self._make_controller()
             self.ir = IRCameraModel(self.cfg)
 
+    def _sig(self):
+        """What a config rebuild depends on: the algorithm flags and the sensor exist / noise switches."""
+        return (dict(self.ctl.flags), self.ctl.sensors.sig())
+
     def _sync_cfg(self) -> None:
-        if self.ctl.flags != self._last_flags:
-            self._last_flags = dict(self.ctl.flags)
+        if self._sig() != self._last_flags:
+            self._last_flags = self._sig()
             self.cfg = replace(self.base_cfg, **self.ctl.cfg_overrides())
             self.controller.cfg = self._own_cfg()
             self.ir = IRCameraModel(self.cfg)
@@ -92,13 +96,14 @@ class Sandbox:
         Parameters that change the model itself need a reload (configsession.py keeps those at their built values)."""
         from manual import FLAGS
         self.base_cfg = cfg
+        self.ctl.sensors.base = cfg
         for name, _, _, field in FLAGS:                       # a switch that mirrors a config field follows the config
             if field is not None and name != "ball_hold_ir" and hasattr(cfg, field):
                 self.ctl.flags[name] = bool(getattr(cfg, field))
         self.cfg = replace(cfg, **self.ctl.cfg_overrides())
         self.controller = self._make_controller()
         self.ir = IRCameraModel(self.cfg)
-        self._last_flags = dict(self.ctl.flags)
+        self._last_flags = self._sig()
 
     # -- one frame ------------------------------------------------------------------------------------------------
     def reset_controller(self) -> None:
@@ -134,6 +139,8 @@ class Sandbox:
         mujoco.mj_kinematics(model, data)
         quats = [data.body(f"trailer_{i}").xquat for i in range(1, cfg.num_trailers + 1)]
         ir = self.ir.measure(t, quats)
+        if not self.ctl.sensors.exist("ir"):                      # no camera: the controller reads zero relative angles
+            ir = [type(r)(0.0, 0.0, 0.0) for r in ir]
         self._last_ir = ir
         pos_xy = np.array(data.body("trailer_1").xpos[:2], dtype=float)
         hdg = self._ground_pose(1)[2]                            # trailer 1: what telemetry logs, whoever leads (ground-projected: roll and pitch do not leak in)
@@ -198,8 +205,9 @@ class Sandbox:
             if front_act in self.actuators:
                 data.actuator(front_act).ctrl = f_max - f_cmd
             if self.ctl.bars:
-                psi_r_m = float(data.joint(f"yaw_rear_{j}").qpos.item())
-                psi_f_m = float(data.joint(f"yaw_front_{j + 1}").qpos.item())
+                enc = ctl.sensors.encoder
+                psi_r_m = enc(float(data.joint(f"yaw_rear_{j}").qpos.item()))
+                psi_f_m = enc(float(data.joint(f"yaw_front_{j + 1}").qpos.item()))
                 psi_r_c, psi_f_c = (psi_r_m, psi_f_m) if cfg.cable_use_measured_tubes else (psi_r, psi_f)
                 r_c, f_c = r_cmd, f_cmd
                 if cfg.cable_use_measured_tubes:
@@ -449,6 +457,49 @@ class Sandbox:
             yaw = float(self._last_ir[j - 1].yaw)
         return make_snapshot(j, cable, bar, thrust(j), thrust(j + 1), self.baseline[j - 1], cfg.retension_thresh_n, yaw)
 
+    def sensor_view(self) -> dict:
+        """Everything the Actuators window shows for the sensors, from the live model through the exist / noise switches
+        (None = the sensor does not exist). Called once per frame by the window."""
+        from loadcell import LoadCell
+        cfg, data, sn = self.cfg, self.data, self.ctl.sensors
+        out: dict = {"hitch": {}, "chassis": {}, "gnss": None}
+        if not hasattr(self, "_lc_view") or self._lc_cfg is not cfg:
+            self._lc_view, self._lc_cfg = {}, cfg
+        last_ir = getattr(self, "_last_ir", None)
+        for j in range(1, cfg.num_trailers):
+            h = {"ir": tuple(float(v) for v in last_ir[j - 1]) if (sn.exist("ir") and last_ir and j - 1 < len(last_ir)) else None}
+            if sn.exist("enc"):
+                for key, joint in (("yaw_rear", f"yaw_rear_{j}"), ("yaw_front", f"yaw_front_{j + 1}"), ("pitch_rear", f"pitch_rear_{j}"),
+                                   ("pitch_front", f"pitch_front_{j + 1}"), ("roll", f"roll_front_{j + 1}")):
+                    if joint in self.joints:
+                        h[key] = sn.encoder(float(data.joint(joint).qpos.item()))
+            if sn.exist("loadcell"):
+                cells = []
+                for k, (code, _, _) in enumerate(CORNER_SIGNS):
+                    nm = f"cap_t{j}_t{j + 1}_{code}"
+                    if nm not in self.actuators:
+                        continue
+                    lc = self._lc_view.setdefault(nm, LoadCell(cfg, 1000 * j + k))
+                    cells.append((code, lc.measure(float(data.time), abs(float(data.actuator(nm).force.item())))))
+                if cells:
+                    h["loadcell"] = cells
+            out["hitch"][j] = h
+        for i in range(1, cfg.num_trailers + 1):
+            p, r = self.chassis_pitch(i)
+            out["chassis"][i] = (p, r) if sn.exist("imu") else None
+        if sn.exist("gnss"):
+            from gnss import GNSSModel
+            if not hasattr(self, "_gnss_view") or self._gnss_cfg is not cfg:
+                self._gnss_view, self._gnss_cfg, self._gnss_prev = GNSSModel(cfg), cfg, None
+            xy = np.array(data.body("trailer_1").xpos[:2], dtype=float)
+            t = float(data.time)
+            prev = self._gnss_prev
+            vel = (xy - prev[1]) / (t - prev[0]) if prev and t > prev[0] else np.zeros(2)
+            self._gnss_prev = (t, xy)
+            g = self._gnss_view.measure(t, xy, vel)
+            out["gnss"] = (g.x, g.y, g.speed, g.valid)
+        return out
+
     def tare(self) -> None:
         """Take the current cable sums as the resting values (do this with the hitch relaxed)."""
         self.baseline = list(self._cable_sum)
@@ -460,7 +511,7 @@ class Sandbox:
         pitch = float(np.arcsin(np.clip(data.xmat[b.id].reshape(3, 3)[2, 0], -1.0, 1.0)))
         vel = np.zeros(6)
         mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, b.id, vel, 1)      # local axes: [rot; lin]
-        return pitch, float(-vel[1])                                                       # rotation about +y is nose DOWN
+        return self.ctl.sensors.imu_pitch(pitch, float(-vel[1]))                           # rotation about +y is nose DOWN; the IMU switches apply
 
     def _level_wheels(self) -> list:
         """EXPERIMENTAL, Segway-style: each chassis is an inverted pendulum about its axle (centre of gravity above it), so its wheels

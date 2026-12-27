@@ -96,6 +96,8 @@ class ManualControls:
         self.params: list[Param] = []
         self.sel = 0
         self.flags = {name: default for name, default, _, _ in FLAGS}
+        from sensorstate import SensorState
+        self.sensors = SensorState(cfg)                       # live exist / noise switches per sensor (the Actuators window)
         for name, _, _, field in FLAGS:                      # a flag that mirrors a config field starts from the config
             if field is not None and hasattr(cfg, field):
                 self.flags[name] = bool(getattr(cfg, field)) if name != "ball_hold_ir" else False
@@ -167,6 +169,7 @@ class ManualControls:
             self.level_manual, self.level_poses = old.level_manual, list(old.level_poses)
         self.pause_on_compression = old.pause_on_compression
         self.direct.copy_state_from(old.direct)
+        self.sensors.copy_from(old.sensors)
         self.sel = min(old.sel, len(self.params) - 1)
 
     # -- values ---------------------------------------------------------------------------------------------------
@@ -254,7 +257,9 @@ class ManualControls:
 
     def cfg_overrides(self) -> dict:
         """Config fields implied by the switches (applied by the sandbox with dataclasses.replace)."""
-        return {field: self.flags[name] for name, _, _, field in FLAGS if field is not None}
+        out = {field: self.flags[name] for name, _, _, field in FLAGS if field is not None}
+        out.update(self.sensors.cfg_overrides())
+        return out
 
     # -- keys -----------------------------------------------------------------------------------------------------
     def key(self, code: int) -> bool:

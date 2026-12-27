@@ -57,14 +57,16 @@ class ControlWindow:
         top = tk.Frame(self.root)
         top.pack(fill="x", padx=6, pady=4)
         sw = tk.LabelFrame(top, text="Algorithms (checked = the controller's output is used, unchecked = your set-point)")
-        sw.pack(side="left", fill="both", expand=True)
         self._build_steering(top)
         self.flag_vars = {}
         for name, _, label, _ in M.FLAGS:
             var = tk.BooleanVar(value=ctl.flags[name])
             self.flag_vars[name] = var
-            tk.Checkbutton(sw, text=label, variable=var, anchor="w",
-                           command=lambda n=name: self._set_flag(n)).pack(fill="x")
+            if sandbox is None:                       # in the sandbox they live in the Actuators window, beside the level they act on
+                tk.Checkbutton(sw, text=label, variable=var, anchor="w",
+                               command=lambda n=name: self._set_flag(n)).pack(fill="x")
+        if sandbox is None:
+            sw.pack(side="left", fill="both", expand=True)
 
         # --- sub-windows and model reload
         wf = tk.LabelFrame(self.root, text="Windows")
@@ -1101,6 +1103,7 @@ class ParamWindow(_SubWindow):
         def group(r):
             return unused if r.kind == "unused" else ui.group_of(r.key)
 
+        rows = [r for r in rows if r.kind == "unused" or not ui.is_hidden(r.key)]
         ordered = sorted(rows, key=lambda r: 999 if r.kind == "unused" else order[group(r)])       # stable inside a group
         n = {"live": 0, "xml": 0}
         last = {"live": None, "xml": None}

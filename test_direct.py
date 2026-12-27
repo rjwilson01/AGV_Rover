@@ -180,6 +180,34 @@ def test_levels_algo_snapshot_and_copy():
     assert not p.wheels_on
 
 
+def test_brace_dynamics():
+    from actuatordyn import BraceDynamics
+    from sensorstate import SensorState
+    cfg = config.load_config("A5")
+    sn = SensorState(cfg)
+    d = BraceDynamics(cfg, sn)
+    lev = cfg.brace_lever_m * 1000.0
+    t, dt, deg = 0.0, 0.01, 0.0
+    for _ in range(20):                                    # settled level, then the target steps to 10 deg
+        d.advance("b", 0.0, t, dt); t += dt
+    for _ in range(int(0.04 / dt)):                       # inside the dead time nothing moves
+        deg = d.advance("b", 10.0, t, dt); t += dt
+    assert abs(deg) < 1e-6
+    for _ in range(100):                                   # 1 s after the dead time: the screw is rate limited
+        deg = d.advance("b", 10.0, t, dt); t += dt
+    s = d.state["b"]
+    assert 0.0 < s["actual_mm"] < s["target_mm"] and s["actual_mm"] <= cfg.brace_stroke_rate_mm_s * 1.1
+    for _ in range(3000):
+        deg = d.advance("b", 10.0, t, dt); t += dt
+    assert abs(deg - 10.0) < 1e-3                          # arrives
+    sn.sw["brace"].exist = False                           # ideal: instant
+    assert abs(d.advance("b", -5.0, t, dt) + 5.0) < 1e-9
+    sn.sw["brace"].exist, sn.sw["brace"].noise = True, True
+    d2 = BraceDynamics(cfg, sn)
+    outs = [d2.advance("c", 4.0, i * dt, dt) for i in range(3000)]
+    assert np.std(outs[-200:]) > 0.0                        # jitter shows
+
+
 def test_wheel_torque_mode():
     import config
     from types import SimpleNamespace as NS
@@ -223,6 +251,7 @@ if __name__ == "__main__":
     test_bridge_keeps_direct()
     test_levels_algo_snapshot_and_copy()
     test_sensor_switches()
+    test_brace_dynamics()
     test_wheel_torque_mode()
     test_a5_model_text()
     print("ok")

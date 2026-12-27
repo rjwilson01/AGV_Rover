@@ -18,9 +18,9 @@ from directstate import CABLE_MODES, WHEEL_TORQUE_MAX_NM
 
 SMALL, MONO = ("TkDefaultFont", 8), ("Courier", 8)
 GREY, GREEN, BLUE, EDIT_BG = "#808080", "#1d5e1d", "#3070c0", "#fff2cc"
-LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085", "loadcell": "#7f8c8d"}   # one colour per sensor line
+LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085", "loadcell": "#7f8c8d", "brace": "#2c3e90"}   # one colour per sensor line
 # which algorithm rows (flag names; "path" = the path follower) read each sensor
-SENSOR_USES = {"imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
+SENSOR_USES = {"brace": [], "imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
                "enc": ["tube_geometry", "cable_measured"], "loadcell": []}
 BOUNDARY = {3: "L3 from algorithm / path", 2: "L2 from L3", 1: "L1 from L2"}
 LEVEL_TAG = {3: "L3", 2: "L2", 1: "L1"}
@@ -508,6 +508,17 @@ class ActuatorWindow:
             self._put(c, lbl)
             self.cable_lbls[p.index] = lbl
             c.y += 6 * 13 + 4
+        if p.two_braces:
+            def screw():
+                st = getattr(self.sb, "brace_dyn", None)
+                st = st.state if st is not None else {}
+                out = []
+                for nm, lab in ((f"act_pitch_rear_{p.index}", "rear "), (f"act_pitch_front_{p.index + 1}", "front")):
+                    s = st.get(nm)
+                    out.append(f"{lab} target {s['target_mm']:+7.2f}  actual {s['actual_mm']:+7.2f} mm   err {s['actual_mm'] - s['target_mm']:+6.2f}"
+                               if s else f"{lab} target     --      actual     -- mm")
+                return "\n".join(out)
+            self._sensor(c, p, "brace", "brace screw", screw, 2)
         if n1 == 0:
             c.cv.create_text(X0, c.y + 8, text="(no L1 actuators on this chassis)", anchor="w", font=SMALL, fill=GREY)
             c.y += ROW_H

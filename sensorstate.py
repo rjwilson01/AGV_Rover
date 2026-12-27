@@ -17,6 +17,7 @@ SENSORS = (
     ("imu", "IMU (chassis pitch, pitch rate)"),
     ("loadcell", "Cable load cells"),
     ("gnss", "GNSS (lead position)"),
+    ("brace", "Brace lead screw (delay, speed limit; noise = backlash + jitter)"),
 )
 IR_NOISE_DEFAULT_DEG = 0.3          # PLACEHOLDER: used when 'noise' is ticked but the config says the camera is perfect (ir_camera.noise_std_deg = 0)
 ENC_NOISE_DEFAULT_DEG = 0.1         # PLACEHOLDER: hinge encoder noise (there is no encoder model in the config yet)
@@ -37,6 +38,7 @@ class SensorState:
             "imu": Switch(bool(cfg.imu_enabled), True),
             "loadcell": Switch(bool(cfg.loadcell_enabled), cfg.loadcell_noise_n > 0.0),
             "gnss": Switch(bool(cfg.gnss_enabled), cfg.gnss_pos_noise_m > 0.0),
+            "brace": Switch(True, False),
         }
         self.rng = np.random.default_rng(7)
 

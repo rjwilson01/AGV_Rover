@@ -52,7 +52,7 @@ class A1Controller(BaseSnakeController):
 
         wheel_vels = []
         eff_len = 0.5 * seg_pitch
-        if self.cfg.wheel_speed_from_ir and ir_readings is not None:
+        if self.cfg.wheel_use_ir_yaw and ir_readings is not None:
             wheel_vels = self._ir_wheel_vels(v_cmd, kappa, self.last_bar_lengths, self._ref_curvature(0.0) if self._use_ref() else None)
             axle_yaws = []
         for psi in axle_yaws:

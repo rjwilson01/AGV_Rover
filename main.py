@@ -59,7 +59,7 @@ def main():
     if args.speed is not None:
         args.set.append(f"viewer.steps_per_frame={max(int(args.speed), 0)}" if args.view else f"viewer.speed={args.speed}")
     if args.ir_camera:
-        args.set.append("controller.use_ir_camera_feedback=true")  # appended last, so it beats test files and earlier --set
+        args.set.append("controller.ball_hold_ir.enabled=true")  # appended last, so it beats test files and earlier --set
 
     base_dir = Path(__file__).resolve().parent
 

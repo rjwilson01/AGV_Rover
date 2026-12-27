@@ -2,4 +2,6 @@
 [test]
 duration_s = 30
 [controller]
-cable_use_measured_tubes = false
+
+[controller.cable_measured]
+enabled = false

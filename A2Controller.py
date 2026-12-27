@@ -89,7 +89,7 @@ class A2Controller(BaseSnakeController):
             cum_dist_m += (r_cmd + f_cmd)
 
         wheel_vels = []
-        use_ir_wheels = self.cfg.wheel_speed_from_ir and ir_readings is not None
+        use_ir_wheels = self.cfg.wheel_use_ir_yaw and ir_readings is not None
         if use_ir_wheels:
             if self.cfg.follower_wheel_law == "path":
                 wheel_vels = self._path_wheel_vels(pos_xy, lead_hdg_rad, v_cmd, kappa, bar_lengths)

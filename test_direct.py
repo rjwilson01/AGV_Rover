@@ -248,6 +248,14 @@ def test_tune_keys_exist():
             assert any(w in k for k in keys), (name, w)
 
 
+def test_every_tune_has_a_description():
+    from algodocs import DOCS, PATH_PARTS, TUNE, TUNE_LIVE
+    for name in list(TUNE) + list(TUNE_LIVE):
+        title, text, eq = DOCS[name]
+        assert title and text and eq, name
+    assert all(n in TUNE for _, n in PATH_PARTS)
+
+
 def test_wheel_torque_mode():
     import config
     from types import SimpleNamespace as NS
@@ -292,6 +300,7 @@ if __name__ == "__main__":
     test_levels_algo_snapshot_and_copy()
     test_sensor_switches()
     test_tune_keys_exist()
+    test_every_tune_has_a_description()
     test_brace_dynamics()
     test_slide_dynamics()
     test_wheel_torque_mode()

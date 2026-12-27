@@ -4,12 +4,22 @@ import types
 import numpy as np
 
 import config
-from directstate import CABLE_MODES, DirectState, WHEEL_TORQUE_MAX_NM
+from directstate import CABLE_MODES, DirectState, WHEEL_MODES, WHEEL_TORQUE_MAX_NM
 
 
 class _Act:
-    def __init__(self):
-        self.ctrl = 0.0
+    """An actuator that only counts as present in Data.acts once its ctrl is WRITTEN (reads, like the algo snapshot's, leave no trace)."""
+    def __init__(self, data, name):
+        self._d, self._n = data, name
+        self.force = 0.0
+
+    @property
+    def ctrl(self):
+        return self._d.acts.get(self._n, types.SimpleNamespace(ctrl=0.0)).ctrl
+
+    @ctrl.setter
+    def ctrl(self, v):
+        self._d.acts[self._n] = types.SimpleNamespace(ctrl=v)
 
 
 class _Data:
@@ -17,7 +27,7 @@ class _Data:
         self.acts = {}
 
     def actuator(self, name):
-        return self.acts.setdefault(name, _Act())
+        return _Act(self, name)
 
 
 def _sb(cfg, names):
@@ -75,18 +85,36 @@ def test_apply_writes_only_direct_panels():
 def test_window_builds_and_toggles():
     from unittest.mock import MagicMock
     from actuatorwin import ActuatorWindow
-    for chassis in ("A1", "A2", "A3"):
+    from sensorstate import SensorState
+    for chassis in ("A1", "A2", "A3", "A4", "A5"):
         cfg = config.load_config(chassis)
-        ctl = types.SimpleNamespace(direct=DirectState(cfg))
+        ctl = types.SimpleNamespace(direct=DirectState(cfg), sensors=SensorState(cfg), flags={"wheel_law": True, "bar_len_law": True})
         w = ActuatorWindow(MagicMock(), ctl, None, MagicMock())
-        for p in ctl.direct.panels:                    # rebuild each column with every combine state
-            for attr in ("wheels_combined", "len_combined", "yaw_combined", "cables_combined"):
-                setattr(p, attr, False)
-            w._fill(p)
+        for p in ctl.direct.panels:                    # rebuild each column at every level of both parts
+            for lev in (0, 3, 2, 1):
+                p.set_wheel_level(lev)
+                p.set_hitch_level(lev)
+                w._fill(p)
             p.set_cable_mode(CABLE_MODES[1])
             w._fill(p)
+        w.refresh()
         w.set_visible(False)
         w._all_off()
+
+
+def test_sensor_switches():
+    from sensorstate import SensorState
+    cfg = config.load_config("A2")
+    s = SensorState(cfg)
+    assert "imu_enabled" in s.cfg_overrides() and s.cfg_overrides()["ir_noise_std_deg"] == 0.0
+    s.sw["ir"].noise = True
+    assert s.cfg_overrides()["ir_noise_std_deg"] > 0.0
+    s.sw["gnss"].noise = False
+    assert s.cfg_overrides()["gnss_pos_noise_m"] == 0.0
+    s.sw["imu"].exist = False
+    assert s.imu_pitch(0.1, 0.2) == (0.0, 0.0) and s.cfg_overrides()["imu_enabled"] is False
+    s.sw["enc"].exist = False
+    assert s.encoder(0.3) == 0.0
 
 
 def test_remote_setter_clips_and_maps():
@@ -117,6 +145,39 @@ def test_bridge_keeps_direct():
     br.poll()
     assert br.direct == {"1": {"wheels_on": True}}
     br.close()
+
+
+def test_levels_algo_snapshot_and_copy():
+    cfg = config.load_config("A2")
+    ds = DirectState(cfg)
+    names = [f"m_t{i}_{s}" for i in range(1, cfg.num_trailers + 1) for s in "lr"] + ["act_yaw_rear_1", "act_yaw_front_2", "act_slide_rear_1", "act_slide_front_2"]
+    names += [f"cap_t1_t2_{c}" for c in ("tl", "tr", "bl", "br")]
+    sb = _sb(cfg, names)
+    sb.data.actuator("m_t1_l").ctrl = 2.0 / cfg.wheel_radius_m          # the law asks 2.0 and 1.0 m/s
+    sb.data.actuator("m_t1_r").ctrl = 1.0 / cfg.wheel_radius_m
+    sb.data.actuator("act_yaw_rear_1").ctrl = np.radians(10.0)
+    sb.data.actuator("act_yaw_front_2").ctrl = np.radians(6.0)
+    ds.apply(sb, 2.0)
+    p = ds.panels[0]
+    assert np.isclose(p.algo["wheel_l_mps"], 2.0) and np.isclose(p.algo["wheel_r_mps"], 1.0)
+    assert np.isclose(p.algo["yaw_rear_deg"], 10.0) and np.isclose(p.algo["yaw_front_deg"], 6.0)
+    assert p.wheel_level == 0 and p.hitch_level == 0
+    x, y = p.algo_joy(2.0)
+    assert np.isclose(y, 0.75) and np.isclose(x, 0.5)                    # the stick that reproduces 2.0 / 1.0
+    ds.copy_algo(1, "wheels", 3, 2.0)
+    assert p.wheel_level == 3 and np.allclose(p.wheel_speeds_mps(2.0), (2.0, 1.0))
+    ds.copy_algo(1, "wheels", 2, 2.0)
+    assert p.wheel_level == 2 and (p.wheel_l, p.wheel_r) == (p.algo["wheel_l_mps"], p.algo["wheel_r_mps"])
+    ds.copy_algo(1, "hitch", 2, 2.0)
+    assert p.hitch_level == 2 and np.allclose(p.tube_yaws_deg(), (10.0, 6.0))
+    ds.copy_algo(1, "hitch", 3, 2.0)
+    assert p.hitch_level == 3 and np.isclose(p.yaw_total, 16.0)
+    p.set_hitch_level(1)
+    assert p.hitch_level == 1 and not p.cables_combined
+    p.set_wheel_level(1)
+    assert p.wheel_level == 1 and p.wheel_mode == WHEEL_MODES[0]
+    p.set_wheel_level(0)
+    assert not p.wheels_on
 
 
 def test_wheel_torque_mode():
@@ -160,6 +221,8 @@ if __name__ == "__main__":
     test_window_builds_and_toggles()
     test_remote_setter_clips_and_maps()
     test_bridge_keeps_direct()
+    test_levels_algo_snapshot_and_copy()
+    test_sensor_switches()
     test_wheel_torque_mode()
     test_a5_model_text()
     print("ok")

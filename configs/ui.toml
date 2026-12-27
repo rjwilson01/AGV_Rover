@@ -3,6 +3,11 @@
 # that matches nothing lands in "Other", so a new parameter can never go missing. Booleans always get a tick box; a parameter with a
 # [choice] gets a drop-down; everything else is a text box. `uv run uischema.py` checks this file against the real parameter list.
 
+# Shown in the Actuators window instead (exist / noise ticks beside each sensor): not listed in the Parameters window.
+[hide]
+match = ["imu.enabled", "imu.acc_noise_ug_rthz", "imu.gyro_noise_dps_rthz", "gnss.enabled", "gnss.pos_noise_m", "gnss.vel_noise_mps",
+         "loadcell.enabled", "loadcell.noise_n", "ir_camera.noise_std_deg"]
+
 [[group]]
 name = "Program control"
 match = ["simulation.*", "viewer.*", "drawbar.controller_class", "drawbar.chassis"]

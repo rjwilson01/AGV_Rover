@@ -56,6 +56,7 @@ class Panel:
     cable_mode: str = CABLE_MODES[0]
     cable_mm: dict = field(default_factory=lambda: {"tl": 0.0, "tr": 0.0, "bl": 0.0, "br": 0.0})
     combo_mm: list = field(default_factory=lambda: [0.0, 0.0, 0.0])     # first, second, third control of the current mode
+    algo: dict = field(default_factory=dict)   # what the algorithm commanded last step (even when you override it): wheel_l_mps, yaw_rear_deg, ...
     brace_deg: float = 0.0           # A3: the brace; A5: the rear brace (both braces when brace_combined)
     brace_front_deg: float = 0.0     # A5: the front brace (used when not brace_combined)
     brace_combined: bool = True      # A5: one pitch control for both braces
@@ -64,6 +65,54 @@ class Panel:
     brace_front_mm: float = 0.0
     two_braces: bool = False         # A5: a pitch brace at each end of the bar
     bars_driven: bool = True         # False on A5: fixed length and passive yaw, so no length or yaw actuators to drive
+
+    # -- levels ------------------------------------------------------------------------------------------------------------
+    # 0 = the algorithm drives it; otherwise the LOWEST level you edit by hand: 3 combined geometric (joystick, total yaw, pitch of both braces),
+    # 2 geometric (left / right wheel speed m/s, tube yaws deg, bar lengths m, brace pitch deg), 1 the actuator itself (wheel torque N*m,
+    # brace stroke mm, the four cable lengths mm). Everything below the level you edit is derived from it; everything above is shown as the
+    # algorithm's value only.
+    @property
+    def wheel_level(self) -> int:
+        if not self.wheels_on:
+            return 0
+        if self.wheel_mode == WHEEL_MODES[0]:
+            return 1
+        return 3 if self.wheels_combined else 2
+
+    def set_wheel_level(self, level: int) -> None:
+        self.wheels_on = level != 0
+        if level == 1:
+            self.wheel_mode, self.wheels_combined = WHEEL_MODES[0], False
+        elif level in (2, 3):
+            self.wheel_mode, self.wheels_combined = WHEEL_MODES[1], level == 3
+
+    @property
+    def hitch_level(self) -> int:
+        if not self.hitch_on:
+            return 0
+        if self.two_braces:                                           # A5: brace stroke / separate pitches / one pitch for both
+            return 1 if self.brace_mode == BRACE_MODES[0] else (3 if self.brace_combined else 2)
+        flags = [self.len_combined, self.yaw_combined] + ([self.cables_combined] if self.has_cables else [])
+        if self.has_cables and not self.cables_combined:
+            return 1
+        return 3 if all(flags) else 2
+
+    def set_hitch_level(self, level: int) -> None:
+        self.hitch_on = level != 0
+        if level == 0:
+            return
+        self.brace_mode = BRACE_MODES[0] if level == 1 else BRACE_MODES[1]
+        self.brace_combined = level == 3
+        self.len_combined = self.yaw_combined = level == 3
+        self.cables_combined = level != 1
+
+    def algo_joy(self, vmax: float) -> tuple[float, float]:
+        """The algorithm's wheel speeds as a stick (x = turn right, y = forward), the inverse of wheel_speeds_mps."""
+        a = self.algo
+        if not a or "wheel_l_mps" not in a or vmax <= 0:
+            return 0.0, 0.0
+        l, r = a["wheel_l_mps"], a["wheel_r_mps"]
+        return float(np.clip((l - r) / vmax, -1, 1)), float(np.clip((l + r) / (2 * vmax), -1, 1))
 
     # -- mapping -------------------------------------------------------------------------------------------------------
     def wheel_torques_nm(self) -> tuple[float, float]:
@@ -199,6 +248,89 @@ class DirectState:
             fresh.len_rear, fresh.len_front = self.cfg.rear_bar_range_m[1], self.cfg.front_bar_range_m[1]
             p.__dict__.update(fresh.__dict__)
 
+    # -- what the algorithm says, and copying it into the manual widgets ----------------------------------------------------
+    def snapshot(self, sb) -> None:
+        """Record every panel's algorithm outputs from the actuator set-points the laws just wrote (call it BEFORE the direct commands go in)."""
+        from bar_geometry import trailer_cable_len
+        from BaseSnakeController import calc_cable_len
+        cfg, data, acts = sb.cfg, sb.data, sb.actuators
+        r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
+        deg = np.degrees
+
+        def ctrl(name, default=0.0):
+            if name not in acts:
+                return default
+            try:
+                return float(data.actuator(name).ctrl)
+            except (TypeError, ValueError):
+                return default
+
+        for p in self.panels:
+            i, j = p.index, p.index
+            a = {}
+            if not p.wheels_on or p.wheel_mode != WHEEL_MODES[0]:
+                a["wheel_l_mps"] = ctrl(f"m_t{i}_l") * cfg.wheel_radius_m      # when wheels are overridden in torque mode the law is not written: keep the last
+                a["wheel_r_mps"] = ctrl(f"m_t{i}_r") * cfg.wheel_radius_m
+            else:
+                a["wheel_l_mps"], a["wheel_r_mps"] = p.algo.get("wheel_l_mps", 0.0), p.algo.get("wheel_r_mps", 0.0)
+            for side in ("l", "r"):
+                try:
+                    a[f"torque_{side}"] = float(data.actuator(f"m_t{i}_{side}").force) if f"m_t{i}_{side}" in acts else 0.0
+                except (TypeError, ValueError, AttributeError):
+                    a[f"torque_{side}"] = 0.0
+            if p.has_hitch and p.has_bars:
+                if p.hitch_on:
+                    a.update({k: v for k, v in p.algo.items() if k.startswith(("yaw", "len", "brace", "cable"))})    # laws may not be running: hold
+                else:
+                    yr, yf = ctrl(f"act_yaw_rear_{j}"), ctrl(f"act_yaw_front_{j + 1}")
+                    rl = r_max - ctrl(f"act_slide_rear_{j}") if f"act_slide_rear_{j}" in acts else r_max
+                    fl = f_max - ctrl(f"act_slide_front_{j + 1}") if f"act_slide_front_{j + 1}" in acts else f_max
+                    a.update(yaw_rear_deg=float(deg(yr)), yaw_front_deg=float(deg(yf)), len_rear=rl, len_front=fl,
+                             brace_rear_deg=0.0, brace_front_deg=0.0)            # no pitch law yet: the algorithm holds the braces level
+                    if p.has_cables:
+                        a["cable_mm"] = {c: (ctrl(f"cap_t{j}_t{j + 1}_{c}") - (trailer_cable_len(yr, yf, (0.0, 0.0, 0.0), ys, zs, cfg, rl, fl)
+                                              - cfg.cable_preload_offset_m)) * 1000.0 for c, ys, zs in CODES}
+            elif p.has_hitch and p.has_cables and not p.hitch_on:
+                a["cable_mm"] = {c: (ctrl(f"cap_t{j}_t{j + 1}_{c}") - (calc_cable_len(0.0, 0.0, 0.0, ys, zs, cfg) - cfg.cable_preload_offset_m)) * 1000.0
+                                 for c, ys, zs in CODES}
+            p.algo = a
+
+    def copy_algo(self, index: int, part: str, level: int, vmax: float) -> None:
+        """Load the algorithm's current output into the manual widgets of one level (part = 'wheels' or 'hitch') and switch that part to the level."""
+        p, cfg = self.panels[index - 1], self.cfg
+        a = p.algo
+        if part == "wheels":
+            if level == 3:
+                p.joy[:] = list(p.algo_joy(vmax))
+            elif level == 2:
+                p.wheel_l, p.wheel_r = a.get("wheel_l_mps", 0.0), a.get("wheel_r_mps", 0.0)
+            elif level == 1:
+                p.torque_l, p.torque_r = a.get("torque_l", 0.0), a.get("torque_r", 0.0)
+            p.set_wheel_level(level)
+            return
+        if not p.has_hitch or not a:
+            return
+        rl, fl = a.get("len_rear", cfg.rear_bar_range_m[1]), a.get("len_front", cfg.front_bar_range_m[1])
+        yr, yf = a.get("yaw_rear_deg", 0.0), a.get("yaw_front_deg", 0.0)
+        br, bf = a.get("brace_rear_deg", 0.0), a.get("brace_front_deg", 0.0)
+        if level == 3:
+            p.len_rear, p.yaw_total, p.brace_deg = 0.5 * (rl + fl), yr + yf, 0.5 * (br + bf)
+            cm = a.get("cable_mm")
+            if cm:
+                if p.cable_mode == CABLE_MODES[0]:
+                    p.combo_mm = [0.5 * (cm["tl"] + cm["tr"]), 0.5 * (cm["bl"] + cm["br"]), 0.5 * (cm["tl"] - cm["tr"])]
+                else:
+                    p.combo_mm = [0.5 * (cm["tl"] + cm["bl"]), 0.5 * (cm["tr"] + cm["br"]), 0.5 * (cm["tl"] - cm["bl"])]
+        elif level == 2:
+            p.len_rear, p.len_front, p.yaw_rear, p.yaw_front, p.brace_deg, p.brace_front_deg = rl, fl, yr, yf, br, bf
+        elif level == 1:
+            if a.get("cable_mm"):
+                p.cable_mm.update(a["cable_mm"])
+            p.len_rear, p.len_front, p.yaw_rear, p.yaw_front = rl, fl, yr, yf
+            lev = cfg.brace_lever_m * 1000.0
+            p.brace_mm, p.brace_front_mm = lev * float(np.sin(np.radians(br))), lev * float(np.sin(np.radians(bf)))
+        p.set_hitch_level(level)
+
     # -- apply to the model ------------------------------------------------------------------------------------------------
     def apply(self, sb, vmax: float) -> None:
         """Write the direct commands into the actuators, after the laws have written theirs."""
@@ -207,6 +339,7 @@ class DirectState:
         cfg, data, acts = sb.cfg, sb.data, sb.actuators
         rad = np.deg2rad
         r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
+        self.snapshot(sb)
         for p in self.panels:
             i = p.index
             torque = p.wheels_on and p.wheel_mode == WHEEL_MODES[0]

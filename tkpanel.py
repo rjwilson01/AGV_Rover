@@ -344,7 +344,7 @@ class ControlWindow:
         self.plateswin = PlatesWindow(self.root, ctl, self.session, tk, self._changed, self.request_reload, sandbox)
         if sandbox is not None:
             from actuatorwin import ActuatorWindow
-            self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk)
+            self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk, on_tune=self._tune)
         self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin,
                     "actuators": self.actwin}
         for key, w in self.sub.items():
@@ -488,6 +488,15 @@ class ControlWindow:
     def _select(self, i: int) -> None:
         self.ctl.sel = i
         self.refresh(force=True)
+
+    def _tune(self, terms) -> None:
+        """The Actuators window's tune buttons: open the Parameters window showing only the constants of one algorithm."""
+        if self.paramwin is None:
+            return
+        self.paramwin.set_visible(True)
+        self.paramwin.filter.set(" ".join(terms))
+        if "params" in self.sub_vars:
+            self.sub_vars["params"].set(True)
 
     def _set_flag(self, name: str) -> None:
         self.ctl.flags[name] = bool(self.flag_vars[name].get())
@@ -1187,7 +1196,7 @@ class ParamWindow(_SubWindow):
         text = self.filter.get().strip().lower()
         shown = {}
         for key, w in self.rows.items():
-            show = not text or text in key.lower()
+            show = not text or any(t in key.lower() for t in text.split())      # several words = any of them
             shown[key] = show
             for widget in w["widgets"]:
                 (widget.grid if show else widget.grid_remove)()

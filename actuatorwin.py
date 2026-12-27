@@ -22,6 +22,19 @@ LANES = {"imu": "#c0392b", "gnss": "#8e44ad", "ir": "#d35400", "enc": "#16a085",
 # which algorithm rows (flag names; "path" = the path follower) read each sensor
 SENSOR_USES = {"brace": [], "slide": [], "imu": ["level_wheels"], "gnss": ["path"], "ir": ["wheel_law", "pitch_limit", "ball_hold_ir"],
                "enc": ["tube_geometry", "cable_measured"], "loadcell": []}
+# words that pick out one algorithm's tuning constants in the Parameters window (it shows every parameter whose name contains any of them)
+TUNE = {"wheel_law": ["follower_", "cross_track", "joint_angle", "lookahead", "curv_", "ref_", "start_ramp", "guard", "retension"],
+        "tube_geometry": ["tube_geometry", "tube"],
+        "level_wheels": ["level_"],
+        "pose_corr": ["pose_correction", "levels_"],
+        "bar_len_law": ["tight", "min_engagement", "bar_range", "bar_len"],
+        "bar_yaw_law": ["yaw_kp", "yaw_kv", "yaw_range", "bar_yaw"],
+        "pitch_limit": ["pitch_limit", "ground_margin"],
+        "cable_measured": ["cable_", "preload", "capstan"],
+        "ball_hold_ir": ["ir_camera", "use_ir", "ball_"],
+        "path": ["nav.", "gnss_in_loop", "planner", "active_path", "lookahead"]}
+# an algorithm whose constants are live set-points of the sandbox (the main window's list), not config parameters: a small window of sliders
+TUNE_LIVE = {"level_wheels": ["level_kp", "level_kd", "level_pitch", "level_max"]}
 BOUNDARY = {3: "L3 from algorithm / path", 2: "L2 from L3", 1: "L1 from L2"}
 LEVEL_TAG = {3: "L3", 2: "L2", 1: "L1"}
 X0, ROW_H, BUS_H, BX = 46, 25, 30, 14        # cells start at X0; the arrows run up the left gutter at BX
@@ -47,8 +60,9 @@ class _Col:
 class ActuatorWindow:
     PAD, KNOB = 90, 6
 
-    def __init__(self, parent, ctl, sandbox, tk):
+    def __init__(self, parent, ctl, sandbox, tk, on_tune=None):
         self.tk = tk
+        self.on_tune = on_tune
         self.visible = True
         self.win = tk.Toplevel(parent)
         self.win.title("AGV actuators: flow of levels, algorithms and sensors, one column per chassis")
@@ -222,6 +236,32 @@ class ActuatorWindow:
         tk.Checkbutton(parent, text=text, variable=var, fg="#7a3a00", font=("TkDefaultFont", 8, "bold"), pady=0,
                        command=lambda: flags.__setitem__(name, bool(var.get()))).pack(side="left")
         self.syncs[owner].append(lambda: var.get() != bool(flags.get(name)) and var.set(bool(flags.get(name))))
+        self._tune_button(parent, name)
+
+    def _tune_button(self, parent, name):
+        """A small 'tune' button: shows only this algorithm's constants in the Parameters window."""
+        if name in TUNE_LIVE:
+            self.tk.Button(parent, text="tune", font=("TkDefaultFont", 7), pady=0, padx=2, command=lambda: self._live_tune(name)).pack(side="left")
+        elif self.on_tune is not None and name in TUNE:
+            self.tk.Button(parent, text="tune", font=("TkDefaultFont", 7), pady=0, padx=2, command=lambda: self.on_tune(TUNE[name])).pack(side="left")
+
+    def _live_tune(self, name):
+        """A little window of sliders for an algorithm whose constants are live sandbox parameters."""
+        tk = self.tk
+        win = tk.Toplevel(self.win)
+        win.title(f"tune: {name}")
+        for key in TUNE_LIVE[name]:
+            prm = next((q for q in self.ctl.params if q.key == key), None)
+            if prm is None:
+                continue
+            fr = tk.Frame(win)
+            fr.pack(fill="x", padx=4)
+            tk.Label(fr, text=f"{prm.label} [{prm.unit}]", width=52, anchor="w", font=SMALL).pack(side="left")
+            sc = tk.Scale(fr, from_=prm.lo, to=prm.hi, resolution=prm.step, orient="horizontal", length=200,
+                          command=lambda v, q=prm: setattr(q, "value", float(v)))
+            sc.set(prm.value)
+            sc.pack(side="left")
+            tk.Button(fr, text="reset", font=SMALL, command=lambda s=sc, q=prm: s.set(q.default)).pack(side="left")
 
     def _level_tag(self, c, k):
         c.cv.create_text(BX + 12, c.y + 11, text=LEVEL_TAG[k], anchor="w", font=("TkDefaultFont", 8, "bold"), fill=BLUE)
@@ -318,6 +358,8 @@ class ActuatorWindow:
         self.syncs[p.index].append(lambda: var.get() != (level() != k) and var.set(level() != k))
         if k == 3 and part == "wheels":
             c.flag_y["path"] = y0 + BUS_H // 2
+            if p.index == 1:
+                self._tune_button(fr, "path")                         # the path planner / follower and the GNSS + gyro nav filter
         c.y += BUS_H
 
     def _sensor(self, c, p, key, label, fn, lines):

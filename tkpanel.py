@@ -330,6 +330,7 @@ class ControlWindow:
         self.pause_btn.pack(side="left")
         tk.Button(bar, text="Step bigger (PgUp)", command=lambda: self._key(M.KEY_PAGE_UP)).pack(side="left")
         tk.Button(bar, text="Step smaller (PgDn)", command=lambda: self._key(M.KEY_PAGE_DOWN)).pack(side="left")
+        tk.Button(bar, text="Report bug...", fg="#a00000", command=self._bug_report).pack(side="right")
 
         # --- live readout
         self.text = tk.Text(self.root, height=22, width=100, font=("Courier", 9))
@@ -488,6 +489,41 @@ class ControlWindow:
     def _select(self, i: int) -> None:
         self.ctl.sel = i
         self.refresh(force=True)
+
+    def _bug_report(self) -> None:
+        """Ask what went wrong, then save it with the state of the simulator as bugs/<time>.md (the state is read now, not when you save)."""
+        import bugreport
+        tk = self.tk
+        try:
+            readout = self.text.get("1.0", "end")
+        except Exception:
+            readout = ""
+        state = {"ctl": self.ctl, "sandbox": self.sandbox, "session": self.session, "readout": readout}
+        try:                                                      # capture now: the text is built from this moment's state
+            frozen = bugreport.collect("@@NOTE@@", **state)
+        except Exception as exc:
+            frozen = f"@@NOTE@@\n\n(state could not be read: {exc})"
+        win = tk.Toplevel(self.root)
+        win.title("Report a bug")
+        tk.Label(win, text="What happened, and what did you expect? (the settings, switches, levels and readout are added for you)",
+                 anchor="w").pack(fill="x", padx=6, pady=4)
+        box = tk.Text(win, height=8, width=80)
+        box.pack(padx=6)
+        msg = tk.Label(win, text="", anchor="w", fg="#005a00")
+        msg.pack(fill="x", padx=6)
+
+        def save():
+            note = box.get("1.0", "end").strip()
+            first = (note.splitlines() or ["(no note)"])[0][:80]
+            text = frozen.replace("# Bug: @@NOTE@@", f"# Bug: {first or '(no note)'}", 1).replace("@@NOTE@@", note or "(no note)")
+            BUGS = bugreport.BUGS_DIR
+            BUGS.mkdir(parents=True, exist_ok=True)
+            import time as _t
+            path = BUGS / (_t.strftime("%Y%m%d_%H%M%S") + ".md")
+            path.write_text(text, encoding="utf-8")
+            msg.config(text=f"saved {path.name} in the bugs folder - commit and push it so Claude can read it")
+        tk.Button(win, text="Save report", command=save).pack(side="left", padx=6, pady=6)
+        tk.Button(win, text="Close", command=win.destroy).pack(side="right", padx=6, pady=6)
 
     def _tune(self, name) -> None:
         """The Actuators window's tune buttons: open the Parameters window as one small panel with this algorithm's description

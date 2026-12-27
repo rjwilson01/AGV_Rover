@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
                              "(replaces path following; followers run their normal algorithm)")
     parser.add_argument("--ir-camera", action="store_true",
                         help="close the cable pitch/roll trim on the simulated IR camera readings "
-                             "(same as --set controller.use_ir_camera_feedback=true); the sensor model itself is set in [ir_camera]")
+                             "(same as --set controller.ball_hold_ir.enabled=true); the sensor model itself is set in [ir_camera]")
     parser.add_argument("--speed", type=float, default=None, metavar="X",
                         help="speed up: runs (--tests, normal) go X times real time (0 = as fast as possible, the 3D view redrawn at [viewer] ui_hz); "
                              "with --view it is the physics steps per frame (0 = automatic). Same as --set viewer.speed=X / viewer.steps_per_frame=X")

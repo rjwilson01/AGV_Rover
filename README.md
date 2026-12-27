@@ -152,7 +152,7 @@ Example: `20-20+t_wide_uturn`.
   own steering history. The lead's position matters only through that progress, so a wiggling lead does not wiggle the
   train. Before the start and after the end the reference is straight, so a stationary train holds a stable, defined
   posture. `t_follow_lead_history` restores the old behaviour.
-* **Follower wheel speeds** (`wheel_speed_from_ir`): from the hitch kinematics and the measured IR yaw; followers never drop
+* **Follower wheel speeds** (`controller.wheel_law.use_ir_yaw`): from the hitch kinematics and the measured IR yaw; followers never drop
   below `follower_min_speed_frac` of the lead's speed.
 * **Follower stall guard:** followers stop if the lead is commanded to move but (by GNSS speed) is not.
 * **Sensors (simulated):** IR camera (relative RPY of each trailer; perfect by default), BMI088 IMU per trailer, ZED-F9P-class
@@ -176,7 +176,7 @@ Example: `20-20+t_wide_uturn`.
 | `--no-friction` | with --view: frictionless floor (floor friction 0 and condim=1 on all geoms) |
 | `--dump-xml FILE` | with --view: also write the generated MJCF to FILE |
 | `--drive SPEC` | open-loop lead profile for impulse/step-response tests: start:end:speed:curvature,... (replaces path following; followers run their normal algorithm) |
-| `--ir-camera` | close the cable pitch/roll trim on the simulated IR camera readings (same as --set controller.use_ir_camera_feedback=true); the sensor model itself is set in [ir_camera] |
+| `--ir-camera` | close the cable pitch/roll trim on the simulated IR camera readings (same as --set controller.ball_hold_ir.enabled=true); the sensor model itself is set in [ir_camera] |
 | `--speed X` | speed up: runs (--tests, normal) go X times real time (0 = as fast as possible, the 3D view redrawn at [viewer] ui_hz); with --view it is the physics steps per frame (0 = automatic). Same as --set viewer.speed=X / viewer.steps_per_frame=X |
 | `--no-viewer` | run headless, faster than real time |
 <!-- END:cli -->
@@ -233,9 +233,6 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `lookahead_gain_s` | 2.0 |  |  | lookahead = max(lookahead_dist_m, gain x speed): keeps the steering loop stable |
 | `curv_filter_m` | 0.5 |  |  | low-pass on the curvature command, in metres travelled (0 = off) |
 | `curv_rate_limit_per_m` | 0.6 |  |  | max curvature change per metre travelled (0 = off) |
-| `follower_min_speed_frac` | 0.3 |  |  | followers never stall below this fraction of the lead's speed |
-| `follower_max_speed_frac` | 2.0 |  |  | ... nor exceed this multiple of it |
-| `follower_max_yaw_rate` | 3.0 |  |  | rad/s limit on the yaw rate the  follower wheel law may ask for |
 | `planner_enabled` | true |  |  | Round waypoint corners with arcs and cap curvature at what the hitches can follow |
 | `planner_margin` | 0.85 |  |  | fraction of the hitch yaw range the planner may use |
 | `planner_hitch_model` | "legacy" |  |  | "legacy" = hitch_angle formula; "three_part" = tube / yaw pin / tube model (tracking + chassis clearance), yaw-tube build only |
@@ -244,10 +241,6 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `ref_dev_gain` | 1.0 |  |  | share of the lead's deviation from the ideal path passed to followers (0 = pure ideal path) |
 | `ref_dev_filter_m` | 2.0 |  |  | distance low-pass on that deviation, m |
 | `ref_dev_max` | 0.35 |  |  | clip on the deviation curvature, 1/m |
-| `wheel_use_tube_geometry` | true |  |  | yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths |
-| `cable_use_measured_tubes` | true |  |  | yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour) |
-| `bar_pitch_limit` | true |  |  | chassis B (A2): shorten the bars when hitch pitch would put a bar end on the ground |
-| `bar_ground_margin_m` | 0.06 |  |  | clearance kept under the bars, m |
 | `planner_runout_m` | 3.0 |  |  | straight extension past the goal so the lookahead never collapses onto it; the train still stops at the real goal |
 | `guard_enabled` | true |  |  | Followers stop if the lead is commanded to move but isn't (blocked/collided) |
 | `guard_stall_ratio` | 0.3 |  |  | stalled when measured lead speed < this x commanded ... |
@@ -262,22 +255,53 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `retension_release_s` | 1.0 |  |  | recovery time from the minimum scale back to 1 |
 | `guard_ramp_s` | 0.5 |  |  | follower speed ramps to/from zero over this long |
 | `start_ramp_s` | 2.0 |  |  | Wheel speed ramps 0 -> full over this long (0 = step). Avoids a launch torque kick. |
-| `use_ir_camera_feedback` | false |  |  | true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero |
 | `cross_track_gain` | 0.55 |  |  | Pulls trailing axles onto the path (rad per meter of lateral error) |
 | `joint_angle_kp` | 0.35 |  |  | IR-camera joint angle P-trim against cable/tire scrub |
 | `joint_yaw_sign` | – | 1.0 |  | follower yaw relative to its leader is negative in a left turn |
-| `levels_pose_correction` | – | true |  | L3: also null the measured-vs-desired pose error (needs measured poses: --view sandbox only so far; always on while the Levels window is in manual mode) |
 | `levels_trail` | – | "measured" |  | the followers' path: "measured" = where the lead really went (breadcrumbs), "commanded" = its commanded-curvature history |
 | `levels_kx` | – | 1.0 |  | L3 along-track gain (1/s) |
 | `levels_ky` | – | 1.0 |  | L3 cross-track gain (1/m^2) |
 | `levels_kth` | – | 1.0 |  | L3 heading gain (1/s) |
 | `control_levels` | – | true |  | layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law |
-| `wheel_speed_from_ir` | – | true |  | follower wheel speeds from the measured (IR) joint yaw and hitch kinematics |
 | `v_center_mps` | – | 1.05 | 1.15 |  |
 | `lookahead_dist_m` | – | 1.60 | 1.65 |  |
 | `max_curvature` | – | 0.55 | 0.42 |  |
 | `yaw_gain` | – | -1.00 | -1.35 |  |
 | `actuator_lead_offset_m` | – | 0.35 | 0.40 |  |
+
+### `[controller.wheel_law]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `min_speed_frac` | 0.3 |  |  | followers never stall below this fraction of the lead's speed |
+| `max_speed_frac` | 2.0 |  |  | ... nor exceed this multiple of it |
+| `max_yaw_rate` | 3.0 |  |  | rad/s limit on the yaw rate the  follower wheel law may ask for |
+| `use_ir_yaw` | – | true |  | follower wheel speeds from the measured (IR) joint yaw and hitch kinematics |
+
+### `[controller.tube_geometry]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `enabled` | true |  |  | yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths |
+
+### `[controller.cable_measured]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `enabled` | true |  |  | yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour) |
+
+### `[controller.pitch_limit]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `enabled` | true |  |  | chassis B (A2): shorten the bars when hitch pitch would put a bar end on the ground |
+| `ground_margin_m` | 0.06 |  |  | clearance kept under the bars, m |
+
+### `[controller.ball_hold_ir]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `enabled` | false |  |  | true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero |
 
 ### `[simulation]`
 
@@ -312,7 +336,7 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `mesh_dir` | "" |  |  | folder of the STL files (blank = the 'meshes' folder next to the FreeCAD binaries) |
 | `plates` | false |  |  | --view TEST RIG: a tiltable frictionless plate under each chassis, each chassis tethered at its centre. Needs a model reload. Sets the open-loop switches (wheel/bar laws off) |
 | `plate_height_m` | 0.12 |  |  | rig: plate surface height at its pivot (the chassis start this much higher) |
-| `plate_height_max_m` | 2.0 |  |  | rig: top of the plate height sliders (spacing x tan(slope) for a continuous slope: about 1.4 m for A2 at 20 deg) |
+| `plate_height_max_m` | 3.0 |  |  | rig: top of the plate height sliders (spacing x tan(slope) for a continuous slope: about 1.4 m for A2 at 20 deg) |
 | `plate_height_rate_mps` | 0.10 |  |  | rig: how fast a plate height follows its set-point (m/s) |
 | `test_windows` | true |  |  | runs (--tests, normal): open the Forces and Levels windows (F2 / F6 hide or show them) |
 | `speed` | 1.0 |  |  | runs (--tests, normal; not --view): speed against real time, 1 = real time, 0 = as fast as possible (3D view redrawn at ui_hz). Set with --speed |
@@ -443,6 +467,12 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | `rear_bar_range_m` | – |  | [0.80, 0.80] |  |
 | `front_bar_range_m` | – |  | [0.80, 0.80] |  |
 
+### `[controller.pose_corr]`
+
+| Key | Default | A2 | A1 | Description |
+|---|---|---|---|---|
+| `enabled` | – | true |  | L3: also null the measured-vs-desired pose error (needs measured poses: --view sandbox only so far; always on while the Levels window is in manual mode) |
+
 <!-- END:params -->
 
 Parameters that exist only in `[mass_layout]` when set: `battery_z_m` (battery height; unset = axle height) and
@@ -454,7 +484,7 @@ Parameters that exist only in `[mass_layout]` when set: `battery_z_m` (battery h
 | File | What it does | Overrides |
 |---|---|---|
 | `example_softstart_off` | Hard launch (no soft start).  | controller.start_ramp_s=0.0 |
-| `example_stationary` | Stationary, level cables. Example test file: any section/key from common.toml or the controller toml can be overridden here. [test] is special: TestName is written to the CSV header; duration_s is how long to run (an explicit seconds value in --tests, e.g. 200-example_stationary, takes precedence). | controller.v_center_mps=0.0, controller.use_ir_camera_feedback=false |
+| `example_stationary` | Stationary, level cables. Example test file: any section/key from common.toml or the controller toml can be overridden here. [test] is special: TestName is written to the CSV header; duration_s is how long to run (an explicit seconds value in --tests, e.g. 200-example_stationary, takes precedence). | controller.v_center_mps=0.0, controller.ball_hold_ir.enabled=false |
 | `soft_start_on` | Soft start on (2 s ramp). Wheel speed ramps from 0 to full over 2 s instead of stepping (avoids the launch torque kick). Compare against example_softstart_off. If it works it is already the default in common.toml. | controller.start_ramp_s=2.0 |
 | `t_axle_above_cg` | Axle above CG (+0.06).  | geometry.wheel_z_offset_m=0.06 |
 | `t_axle_at_cg` | Axle at chassis centre. Axle at chassis-centre height instead of 0.14 m below it (CG above the axle is pitch-unstable per cart). The trailer body height follows automatically. Try +0.06 for CG below the axle (pendulum-stable). | geometry.wheel_z_offset_m=0.0 |
@@ -473,7 +503,7 @@ Parameters that exist only in `[mass_layout]` when set: `battery_z_m` (battery h
 | `t_ideal_sensors` | Stage 1: perfect instruments. Any steering/path-following problem seen with this file is a control or physics problem, not a sensor problem. | ir_camera.noise_std_deg=0.0, ir_camera.latency_s=0.0, ir_camera.quantization_deg=0.0, imu.acc_noise_ug_rthz=[0.0, 0.0, 0.0], imu.acc_offset… |
 | `t_no_dev` | Return-leg experiment: followers follow the pure ideal path (no share of the lead's deviation from it). | controller.ref_dev_gain=0.0 |
 | `t_no_slosh` | Slosh cut 60x. Is the sloshing water driving the pitch mode? The moving mass is cut 60x (72 kg -> 1.2 kg) and its stiffness/damping are cut by the same factor, so the pendulum keeps its time constants (a tiny mass with the default damping is numerically unstable at a 2 ms step) but barely pushes on the carts. The water is not removed: the other 98% becomes fixed mass. | tank_slosh.slosh_mass_fraction=0.01, tank_slosh.slosh_roll_stiffness=1.08, tank_slosh.slosh_pitch_stiffness=0.58, tank_slosh.slosh_damping=… |
-| `t_old_cables` | Return-leg experiment: size the hitch cables for the COMMANDED tube angles (behaviour before 24bcc2e). | controller.cable_use_measured_tubes=false |
+| `t_old_cables` | Return-leg experiment: size the hitch cables for the COMMANDED tube angles (behaviour before 24bcc2e). | controller.cable_measured.enabled=false |
 | `t_planner_off` | Old behaviour: raw waypoint polyline, curvature clipped only by max_curvature. | controller.planner_enabled=false |
 | `t_real_layout` | Real mass layout (batt at axle, water mid). Real mass layout, per cart: 110 kg dry INCLUDING a ~65 kg battery (10 kWh Li, 54 V) in a layer at axle height; 100 L of water spread over the full chassis footprint, so its centre is about the chassis centre. Water is nearly a full tank, so only 30% is modelled as slosh, hanging from a pivot at +0.12 m (bob at the centre). stiffness/damping scaled with the smaller slosh mass (30 kg vs 72 kg) so the pendulum stays well-conditioned | geometry.trailer_dry_mass_kg=110.0, mass_layout.battery_mass_kg=65.0, mass_layout.water_rigid_z_m=0.0, mass_layout.slosh_pivot_z_m=0.12, ta… |
 | `t_real_sensors` | Stage 2: realistic instruments (IR camera noise, delay and quantisation; BMI088 and ZED-F9P figures are the defaults). Compare against t_ideal_sensors: the difference is what the sensors cost you. | ir_camera.noise_std_deg=0.3, ir_camera.latency_s=0.05, ir_camera.quantization_deg=0.1 |
@@ -481,12 +511,12 @@ Parameters that exist only in `[mass_layout]` when set: `battery_z_m` (battery h
 | `t_short_bars` | short tube 0.40 m. Shorter telescoping bars: a shorter tube (TOx 0.40 m instead of 0.60 m). The range is derived from the tube geometry (config.derived_bar_range_m): pivot 0.40 m from the centre, so bars 0.80 .. 1.50 m from the chassis centre. Needs a rebuild: set at startup only. | bars.tube_outward_m=0.40 |
 | `t_slow_unwind` | Return-leg experiment: slower and with gentler curvature changes, so the chain has time to unwind after the U. | controller.v_center_mps=0.7, controller.curv_rate_limit_per_m=0.3 |
 | `t_stiff_cables` | Stiff + preloaded cables. Stiffer cables and ~900 N preload so top AND bottom cables stay taut (currently ~4 N, top cables go slack). | geometry.cable_preload_offset_m=0.015, actuators.capstan_kp=60000.0 |
-| `t_twitchy_old` | Old steering: fixed 1.6 m lookahead, raw curvature, followers may stall. For A/B against the smoothed default. | controller.lookahead_gain_s=0.0, controller.curv_filter_m=0.0, controller.curv_rate_limit_per_m=0.0, controller.follower_min_speed_frac=0.0 |
+| `t_twitchy_old` | Old steering: fixed 1.6 m lookahead, raw curvature, followers may stall. For A/B against the smoothed default. | controller.lookahead_gain_s=0.0, controller.curv_filter_m=0.0, controller.curv_rate_limit_per_m=0.0, controller.wheel_law.min_speed_frac=0.0 |
 | `t_two_trailers` | Two-trailer train: the simplest set-up for impulse / step-response studies (use with --drive). | geometry.num_trailers=2 |
 | `t_w30_p03` | Wheels 0.30 m, axle +0.03 (clearance 0.15). Wheels 0.30 m, axle 0.03 m ABOVE the chassis centre (batteries ride with the axle): body height 0.27 m, chassis clearance 0.15 m. Use together with t_real_layout. | geometry.wheel_radius_m=0.30, geometry.wheel_z_offset_m=0.03 |
 | `t_w35_p03` | Wheels 0.35 m, axle +0.03 (clearance 0.20). Wheels 0.35 m, axle 0.03 m ABOVE the chassis centre: body height 0.32 m, chassis clearance 0.20 m (= original). | geometry.wheel_radius_m=0.35, geometry.wheel_z_offset_m=0.03 |
 | `t_walk_cable_load` | Walking pace 4.4 km/h, cable sizing (anchors 200/150 mm, bar load logged). Cable-actuator sizing run: walking pace plus 10 % (4.4 km/h = 1.22 m/s) round the orchard U-turn, with the cable anchors at the planned hitch dimensions (200 mm either side of the bar, +-150 mm above/below it) and the bar axial load logged. Read the result with:  uv run cable_sizing.py sim_test_log.csv Logs per hitch: joint<N>/bar_axial_true_N (noise-free) and bar_axial_N (through the load cell), the four cable tensions (joint<N>/tension_<corner>_N, loadcell_<corner>_N) and the cable lengths (joint<N>/cable_<corner>_meas_m). | controller.v_center_mps=1.22, geometry.cable_anchor_y_m=0.20, geometry.cable_anchor_z_m=0.15, loadcell.bar_enabled=true |
-| `t_wheel_ir` | Wheel speeds from IR yaw. Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, instead of from the commanded yaw. Lead follows the pure-pursuit curvature. | controller.wheel_speed_from_ir=true |
+| `t_wheel_ir` | Wheel speeds from IR yaw. Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, instead of from the commanded yaw. Lead follows the pure-pursuit curvature. | controller.wheel_law.use_ir_yaw=true |
 | `t_wide_uturn` | Wider U-turn (radius >= ~3.4 m) that the hitch-limited planner can follow without saturating. | controller.active_path="u_turn_wide" |
 | `t_yaw_cables_only` | yaw-only cables (anchors at bar height). Cables at bar height: the top and bottom anchors coincide (z = 0), so the four cables become two yaw-only pairs. Cable length then barely depends on ball pitch/roll (about 4 mm and 1 mm per 10 deg instead of ~30 mm for pitch), but the cables no longer restrain pitch or roll at all. Compare the return leg and cable tensions against t_real_layout. | geometry.cable_anchor_z_m=0.0, geometry.cable_anchor_z_low_m=0.0 |
 | `t_yaw_flip` | Yaw command sign flipped. Flip the sign of the commanded hinge/ball yaw. The planar kinematics say a follower's yaw relative to its leader is NEGATIVE in a left turn, but the controller yaw is positive for a left turn and was sent to the hinges unchanged, bending the hitch the wrong way. | controller.joint_yaw_sign=-1.0 |

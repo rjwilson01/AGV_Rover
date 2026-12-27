@@ -4,4 +4,6 @@
 TestName = "Wheel speeds from IR yaw"
 
 [controller]
-wheel_speed_from_ir = true
+
+[controller.wheel_law]
+use_ir_yaw = true

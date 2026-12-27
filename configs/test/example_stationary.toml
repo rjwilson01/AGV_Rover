@@ -7,4 +7,6 @@ duration_s = 10.0
 
 [controller]
 v_center_mps = 0.0
-use_ir_camera_feedback = false
+
+[controller.ball_hold_ir]
+enabled = false

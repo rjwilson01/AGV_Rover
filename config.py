@@ -139,7 +139,7 @@ class AGVConfig:
     bar_roll_damping: float = 2.0               # A3: passive damping on the roll freedom
 
     # Follower wheel speeds from the MEASURED joint yaw (IR camera) via the hitch kinematics, not the commanded yaw
-    wheel_speed_from_ir: bool = False
+    wheel_use_ir_yaw: bool = False
     hitch_joint: str = "ball"                    # chassis A: 'ball' (passive 3-DOF) or 'yaw_roll' (yaw hinge c1rdby, rigid bar, roll hinge c2fdbo)
     control_levels: bool = False                # A2: layered control (snake_levels.py): wheels turn the path, bars from the desired chassis poses
     levels_pose_correction: bool = False        # A2 levels: L3 also nulls each chassis's measured-vs-desired pose error (needs measured poses: sandbox only so far)
@@ -331,6 +331,45 @@ def resolve_test_path(name: str) -> Path:
     return p if p.is_absolute() else base_dir / p
 
 
+# Algorithm settings live in a sub-table named for the algorithm (controller.wheel_law.use_ir_yaw), the same names the Actuators window
+# and the manual flags use. Old flat names still work in any TOML file and in --set: they are moved here as each file is read.
+KEY_MOVES = {
+    "controller.wheel_speed_from_ir": "controller.wheel_law.use_ir_yaw",       # a switch (true/false), not a speed or a factor
+    "controller.follower_wheel_law": "controller.wheel_law.law",
+    "controller.follower_lookahead_m": "controller.wheel_law.lookahead_m",
+    "controller.follower_long_gain": "controller.wheel_law.long_gain",
+    "controller.follower_min_speed_frac": "controller.wheel_law.min_speed_frac",
+    "controller.follower_max_speed_frac": "controller.wheel_law.max_speed_frac",
+    "controller.follower_max_yaw_rate": "controller.wheel_law.max_yaw_rate",
+    "controller.wheel_use_tube_geometry": "controller.tube_geometry.enabled",
+    "controller.bar_pitch_limit": "controller.pitch_limit.enabled",
+    "controller.bar_ground_margin_m": "controller.pitch_limit.ground_margin_m",
+    "controller.cable_use_measured_tubes": "controller.cable_measured.enabled",
+    "controller.use_ir_camera_feedback": "controller.ball_hold_ir.enabled",
+    "controller.levels_pose_correction": "controller.pose_corr.enabled",
+}
+
+
+def migrate_key(dotted_key: str) -> str:
+    return KEY_MOVES.get(dotted_key, dotted_key)
+
+
+def migrate_raw(raw: dict) -> dict:
+    """Move any old flat algorithm keys of one TOML file's dict into their algorithm sub-table (new names win if both are present)."""
+    out = {sec: (dict(tab) if isinstance(tab, dict) else tab) for sec, tab in raw.items()}
+    for old, new in KEY_MOVES.items():
+        osec, okey = old.split(".")
+        tab = out.get(osec)
+        if isinstance(tab, dict) and okey in tab:
+            val = tab.pop(okey)
+            *path, key = new.split(".")
+            node = out
+            for p in path:
+                node = node.setdefault(p, {})
+            node.setdefault(key, val)
+    return out
+
+
 def _parse_set(item: str) -> tuple[list[str], object]:
     """'section.key=value' -> (['section','key'], parsed value). Value is TOML (1.05, true, [1,2], "x")."""
     if "=" not in item:
@@ -340,7 +379,7 @@ def _parse_set(item: str) -> tuple[list[str], object]:
         parsed = tomllib.loads(f"v = {val.strip()}")["v"]
     except tomllib.TOMLDecodeError:
         parsed = val.strip()
-    return key.strip().split("."), parsed
+    return migrate_key(key.strip()).split("."), parsed
 
 
 def read_raw_config(
@@ -370,9 +409,9 @@ def read_raw_config(
             impl_path = base_dir / impl_path
 
     with open(common_path, "rb") as f:
-        common_raw = tomllib.load(f)
+        common_raw = migrate_raw(tomllib.load(f))
     with open(impl_path, "rb") as f:
-        impl_raw = tomllib.load(f)
+        impl_raw = migrate_raw(tomllib.load(f))
 
     # Chassis layer: configs/chassis/<id>.toml holds what depends on the chassis physics (size, wheels, masses, cable anchors and the
     # tuning constants matched to them). It sits between common and the controller file, which names the chassis.
@@ -382,7 +421,7 @@ def read_raw_config(
         chassis_path = base_dir / "configs" / "chassis" / f"{normalise_chassis(chassis_name)}.toml"
         if chassis_path.exists():
             with open(chassis_path, "rb") as f:
-                raw = _deep_merge(raw, tomllib.load(f))
+                raw = _deep_merge(raw, migrate_raw(tomllib.load(f)))
     raw = _deep_merge(raw, impl_raw)
 
     infos = []
@@ -391,7 +430,7 @@ def read_raw_config(
         if not tpath.exists():
             raise FileNotFoundError(f"test file not found: {tpath} (from {name!r})")
         with open(tpath, "rb") as f:
-            t_raw = tomllib.load(f)
+            t_raw = migrate_raw(tomllib.load(f))
         meta = t_raw.pop("test", {})      # [test] holds TestName / duration_s, not simulation parameters
         infos.append({
             "file": Path(name).stem,
@@ -557,8 +596,8 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         cable_damping=float(a.get("cable_damping", 200.0)),
         cable_strength=float(a.get("cable_strength", 1.0)),
         cable_width_m=float(a.get("cable_width_m", 0.005)),
-        follower_max_speed_frac=float(raw["controller"].get("follower_max_speed_frac", 2.0)),
-        follower_max_yaw_rate=float(raw["controller"].get("follower_max_yaw_rate", 3.0)),
+        follower_max_speed_frac=float(raw["controller"].get("wheel_law", {}).get("max_speed_frac", 2.0)),
+        follower_max_yaw_rate=float(raw["controller"].get("wheel_law", {}).get("max_yaw_rate", 3.0)),
         nav_gnss_in_loop=bool(raw.get("nav", {}).get("gnss_in_loop", False)),
         nav_use_gyro=bool(raw.get("nav", {}).get("use_gyro", True)),
         nav_min_course_speed_mps=float(raw.get("nav", {}).get("min_course_speed_mps", 0.15)),
@@ -593,17 +632,17 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         lookahead_gain_s=float(raw["controller"].get("lookahead_gain_s", 2.0)),
         curv_filter_m=float(raw["controller"].get("curv_filter_m", 0.5)),
         curv_rate_limit_per_m=float(raw["controller"].get("curv_rate_limit_per_m", 0.6)),
-        follower_min_speed_frac=float(raw["controller"].get("follower_min_speed_frac", 0.3)),
+        follower_min_speed_frac=float(raw["controller"].get("wheel_law", {}).get("min_speed_frac", 0.3)),
         planner_enabled=bool(c.get("planner_enabled", True)),
         planner_margin=float(c.get("planner_margin", 0.85)),
         planner_hitch_model=str(c.get("planner_hitch_model", "legacy")),
         planner_spacing_m=float(c.get("planner_spacing_m", 0.05)),
         planner_radius_cap_m=float(c.get("planner_radius_cap_m", 8.0)),
         planner_runout_m=float(c.get("planner_runout_m", 3.0)),
-        bar_pitch_limit=bool(c.get("bar_pitch_limit", True)),
-        wheel_use_tube_geometry=bool(c.get("wheel_use_tube_geometry", True)),
-        cable_use_measured_tubes=bool(c.get("cable_use_measured_tubes", True)),
-        bar_ground_margin_m=float(c.get("bar_ground_margin_m", 0.06)),
+        bar_pitch_limit=bool(c.get("pitch_limit", {}).get("enabled", True)),
+        wheel_use_tube_geometry=bool(c.get("tube_geometry", {}).get("enabled", True)),
+        cable_use_measured_tubes=bool(c.get("cable_measured", {}).get("enabled", True)),
+        bar_ground_margin_m=float(c.get("pitch_limit", {}).get("ground_margin_m", 0.06)),
         ref_dev_gain=float(c.get("ref_dev_gain", 1.0)),
         ref_dev_filter_m=float(c.get("ref_dev_filter_m", 2.0)),
         ref_dev_max=float(c.get("ref_dev_max", 0.35)),
@@ -624,7 +663,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         max_curvature=float(c["max_curvature"]),
         yaw_gain=float(c["yaw_gain"]),
         actuator_lead_offset_m=float(c["actuator_lead_offset_m"]),
-        use_ir_camera_feedback=bool(c["use_ir_camera_feedback"]),
+        use_ir_camera_feedback=bool(c.get("ball_hold_ir", {}).get("enabled", False)),
         waypoints=waypoints,
         udp_host=str(sim["udp_host"]),
         udp_port=int(sim["udp_port"]),
@@ -696,17 +735,17 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         imu_gyro_range_dps=float(imu.get("gyro_range_dps", 500.0)),
         imu_vibration_g_rms=float(imu.get("vibration_g_rms", 0.0)),
         imu_seed=int(imu.get("seed", 1)),
-        wheel_speed_from_ir=bool(raw["controller"].get("wheel_speed_from_ir", False)),
+        wheel_use_ir_yaw=bool(raw["controller"].get("wheel_law", {}).get("use_ir_yaw", False)),
         hitch_joint=str(raw["drawbar"].get("hitch_joint", "ball")),
         control_levels=bool(raw["controller"].get("control_levels", False)),
-        levels_pose_correction=bool(raw["controller"].get("levels_pose_correction", False)),
+        levels_pose_correction=bool(raw["controller"].get("pose_corr", {}).get("enabled", False)),
         levels_trail=str(raw["controller"].get("levels_trail", "measured")),
         levels_kx=float(raw["controller"].get("levels_kx", 1.0)),
         levels_ky=float(raw["controller"].get("levels_ky", 1.0)),
         levels_kth=float(raw["controller"].get("levels_kth", 1.0)),
-        follower_wheel_law=str(raw["controller"].get("follower_wheel_law", "hitch")),
-        follower_lookahead_m=float(raw["controller"].get("follower_lookahead_m", 0.6)),
-        follower_long_gain=float(raw["controller"].get("follower_long_gain", 1.0)),
+        follower_wheel_law=str(raw["controller"].get("wheel_law", {}).get("law", "hitch")),
+        follower_lookahead_m=float(raw["controller"].get("wheel_law", {}).get("lookahead_m", 0.6)),
+        follower_long_gain=float(raw["controller"].get("wheel_law", {}).get("long_gain", 1.0)),
         battery_mass_kg=float(raw.get("mass_layout", {}).get("battery_mass_kg", 0.0)),
         battery_z_m=raw.get("mass_layout", {}).get("battery_z_m"),
         water_rigid_z_m=float(raw.get("mass_layout", {}).get("water_rigid_z_m", 0.06)),

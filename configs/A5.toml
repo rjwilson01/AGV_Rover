@@ -17,19 +17,23 @@ ball_joint_limit_deg = 55.0
 # (measured yaw rate was -1x commanded, so the lead steered away from its path). With that mapping fixed the
 # physical convention applies: yaw_gain < 0 already makes the follower yaw negative in a left turn.
 joint_yaw_sign = 1.0           # follower yaw relative to its leader is negative in a left turn
-levels_pose_correction = true       # L3: also null the measured-vs-desired pose error (needs measured poses: --view sandbox only so far; always on while the Levels window is in manual mode)
 levels_trail = "measured"           # the followers' path: "measured" = where the lead really went (breadcrumbs), "commanded" = its commanded-curvature history
 levels_kx = 1.0                     # L3 along-track gain (1/s)
 levels_ky = 1.0                     # L3 cross-track gain (1/m^2)
 levels_kth = 1.0                    # L3 heading gain (1/s)
 control_levels = true           # layered control (snake_levels.py): wheels turn the path, bars from the desired poses; false = old law
-wheel_speed_from_ir = true     # follower wheel speeds from the measured (IR) joint yaw and hitch kinematics
 active_path = "u_turn_orchard"
 v_center_mps = 1.05
 lookahead_dist_m = 1.60
 max_curvature = 0.55
 yaw_gain = -1.00
 actuator_lead_offset_m = 0.35
+
+[controller.pose_corr]
+enabled = true       # L3: also null the measured-vs-desired pose error (needs measured poses: --view sandbox only so far; always on while the Levels window is in manual mode)
+
+[controller.wheel_law]
+use_ir_yaw = true     # follower wheel speeds from the measured (IR) joint yaw and hitch kinematics
 
 [bars]
 fixed_bar_length_m = 1.60            # A5: fixed drawbar length, chassis centre to the centre joint (PLACEHOLDER; two bars of this length meet at the roll joint)

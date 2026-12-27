@@ -3,4 +3,6 @@
 lookahead_gain_s = 0.0
 curv_filter_m = 0.0
 curv_rate_limit_per_m = 0.0
-follower_min_speed_frac = 0.0
+
+[controller.wheel_law]
+min_speed_frac = 0.0

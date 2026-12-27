@@ -36,9 +36,6 @@ ref_progress_gain = 1.5            # reference progress is limited to this x the
 lookahead_gain_s = 2.0             # lookahead = max(lookahead_dist_m, gain x speed): keeps the steering loop stable
 curv_filter_m = 0.5                # low-pass on the curvature command, in metres travelled (0 = off)
 curv_rate_limit_per_m = 0.6        # max curvature change per metre travelled (0 = off)
-follower_min_speed_frac = 0.3      # followers never stall below this fraction of the lead's speed
-follower_max_speed_frac = 2.0      # ... nor exceed this multiple of it
-follower_max_yaw_rate = 3.0        # rad/s limit on the yaw rate the  follower wheel law may ask for
 planner_enabled = true             # Round waypoint corners with arcs and cap curvature at what the hitches can follow
 planner_margin = 0.85              # fraction of the hitch yaw range the planner may use
 planner_hitch_model = "legacy"     # "legacy" = hitch_angle formula; "three_part" = tube / yaw pin / tube model (tracking + chassis clearance), yaw-tube build only
@@ -47,10 +44,6 @@ planner_radius_cap_m = 8.0
 ref_dev_gain = 1.0                 # share of the lead's deviation from the ideal path passed to followers (0 = pure ideal path)
 ref_dev_filter_m = 2.0             # distance low-pass on that deviation, m
 ref_dev_max = 0.35                 # clip on the deviation curvature, 1/m
-wheel_use_tube_geometry = true     # yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths
-cable_use_measured_tubes = true    # yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour)
-bar_pitch_limit = true             # chassis B (A2): shorten the bars when hitch pitch would put a bar end on the ground
-bar_ground_margin_m = 0.06         # clearance kept under the bars, m
 planner_runout_m = 3.0             # straight extension past the goal so the lookahead never collapses onto it; the train still stops at the real goal
 guard_enabled = true               # Followers stop if the lead is commanded to move but isn't (blocked/collided)
 guard_stall_ratio = 0.3            # stalled when measured lead speed < this x commanded ...
@@ -65,9 +58,26 @@ retension_min_scale = 0.5
 retension_release_s = 1.0          # recovery time from the minimum scale back to 1
 guard_ramp_s = 0.5                 # follower speed ramps to/from zero over this long
 start_ramp_s = 2.0                  # Wheel speed ramps 0 -> full over this long (0 = step). Avoids a launch torque kick.
-use_ir_camera_feedback = false      # true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero
 cross_track_gain = 0.55             # Pulls trailing axles onto the path (rad per meter of lateral error)
 joint_angle_kp = 0.35               # IR-camera joint angle P-trim against cable/tire scrub
+
+[controller.wheel_law]
+min_speed_frac = 0.3      # followers never stall below this fraction of the lead's speed
+max_speed_frac = 2.0      # ... nor exceed this multiple of it
+max_yaw_rate = 3.0        # rad/s limit on the yaw rate the  follower wheel law may ask for
+
+[controller.tube_geometry]
+enabled = true     # yaw-tube build: follower wheel speeds use the ball's true (off-axis) position from the tube yaws and bar lengths
+
+[controller.cable_measured]
+enabled = true    # yaw-tube build: size the hitch cables for the MEASURED tube angles (false = commanded, the old behaviour)
+
+[controller.pitch_limit]
+enabled = true             # chassis B (A2): shorten the bars when hitch pitch would put a bar end on the ground
+ground_margin_m = 0.06         # clearance kept under the bars, m
+
+[controller.ball_hold_ir]
+enabled = false      # true (or --ir-camera) trims cable pitch/roll from the IR camera readings; false = held at zero
 
 
 [simulation]

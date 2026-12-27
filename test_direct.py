@@ -232,6 +232,22 @@ def test_slide_dynamics():
     assert abs(sd.state["act_slide_rear_1"]["actual_mm"] - 100.0) < 1e-6
 
 
+def test_tune_keys_exist():
+    """Every tune word in the Actuators window picks out at least one real config key (guards against a rename leaving a dead button)."""
+    import glob, tomllib
+    from actuatorwin import TUNE
+    keys = set()
+
+    def flat(d, p=""):
+        for k, v in d.items():
+            flat(v, p + k + ".") if isinstance(v, dict) else keys.add(p + k)
+    for f in ["configs/common.toml"] + glob.glob("configs/A*.toml") + glob.glob("configs/chassis/*.toml"):
+        flat(tomllib.load(open(f, "rb")))
+    for name, words in TUNE.items():
+        for w in words:
+            assert any(w in k for k in keys), (name, w)
+
+
 def test_wheel_torque_mode():
     import config
     from types import SimpleNamespace as NS
@@ -275,6 +291,7 @@ if __name__ == "__main__":
     test_bridge_keeps_direct()
     test_levels_algo_snapshot_and_copy()
     test_sensor_switches()
+    test_tune_keys_exist()
     test_brace_dynamics()
     test_slide_dynamics()
     test_wheel_torque_mode()

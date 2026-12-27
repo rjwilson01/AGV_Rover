@@ -78,6 +78,19 @@ view: compile selfcheck $(FC_DEP)  ## open the manual sandbox
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) --base $(LEADFIX)
 
+.PHONY: endview
+endview: ## Close MuJoCo cleanly for Sunshine Undo Command, force-killing after 2s
+	@powershell -NoProfile -Command "\
+	  Get-Process | Where-Object { $$_.MainWindowTitle -like 'MuJoCo :*' } | ForEach-Object { \
+	    $$null = $$_.CloseMainWindow(); \
+	    if (-not $$_.WaitForExit(2000)) { \
+	      $$_.Kill(); \
+	      $$_.WaitForExit(); \
+	    } \
+	  }"
+
+
+
 .PHONY: cycle
 cycle: abandon_csv patch git
 

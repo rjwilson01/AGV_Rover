@@ -7,7 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
-BUGS_DIR = Path(__file__).resolve().parent / "bugs"
+import bugstore
+from bugstore import BUGS_DIR
 
 
 def _section(title: str, fn) -> str:
@@ -70,20 +71,22 @@ def collect(note: str, ctl, sandbox=None, session=None, readout: str = "") -> st
     return "\n".join(parts)
 
 
-def write(note: str, ctl, sandbox=None, session=None, readout: str = "", directory: Path | None = None) -> Path:
-    d = Path(directory) if directory else BUGS_DIR
-    d.mkdir(parents=True, exist_ok=True)
-    path = d / (time.strftime("%Y%m%d_%H%M%S") + ".md")
-    path.write_text(collect(note, ctl, sandbox, session, readout), encoding="utf-8")
-    return path
+def write(note: str, ctl, sandbox=None, session=None, readout: str = "", directory: Path | None = None,
+          priority: str = "medium", owner: str = "") -> Path:
+    return save_with_files(collect(note, ctl, sandbox, session, readout), [], directory, priority, owner)
 
 
-def save_with_files(text: str, files, directory: Path | None = None) -> Path:
+def save_with_files(text: str, files, directory: Path | None = None, priority: str = "medium", owner: str = "") -> Path:
     """Write the report and its attachments side by side: files is [(suggested name, bytes)]. Each is saved as <stamp>_<n><ext> and listed
-    under 'Screenshots and files' with an image link, so GitHub (and anything mirroring it) shows them."""
+    under 'Screenshots and files' with an image link, so GitHub (and anything mirroring it) shows them.  The frontmatter is added here
+    and bugs/README.md is rebuilt."""
     d = Path(directory) if directory else BUGS_DIR
     d.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d_%H%M%S")
+    stamp = base = time.strftime("%Y%m%d_%H%M%S")
+    k = 1
+    while (d / f"{stamp}.md").exists():            # two reports within a second must not overwrite each other
+        k += 1
+        stamp = f"{base}_{k}"
     lines = []
     for n, (name, data) in enumerate(files, 1):
         ext = Path(name).suffix.lower() or ".png"
@@ -92,6 +95,8 @@ def save_with_files(text: str, files, directory: Path | None = None) -> Path:
         lines.append(f"![{name}]({fname})" if ext in (".png", ".jpg", ".jpeg", ".gif") else f"[{name}]({fname})")
     if lines:
         text = text.rstrip() + "\n\n## Screenshots and files\n\n" + "\n\n".join(lines) + "\n"
+    meta = bugstore.parse(text)[0]
+    meta.update(id=stamp, status="open", priority=priority, owner=owner)
     path = d / f"{stamp}.md"
-    path.write_text(text, encoding="utf-8")
+    bugstore.save(path, meta, text)
     return path

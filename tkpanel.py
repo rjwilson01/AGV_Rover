@@ -602,11 +602,17 @@ class ControlWindow:
             return
         path = tuple(migrate_key("controller." + field).split("."))
         try:
-            if self.session.params() and any(r.path == path for r in self.session.params()):
-                self.session.set_linked(path, bool(value))
-                self._changed()
+            # The flag already took effect live, so only the stored setting needs the new value. Do NOT run the full _changed() chain
+            # (it reloads the whole config several times: a pause of seconds). Refresh the Parameters window once, later, if it is open.
+            self.session.set_linked(path, bool(value))
         except Exception:
-            pass
+            return
+        pw = self.paramwin
+        if pw is not None:
+            pw.stale = True
+            if pw.visible and not getattr(pw, "_refresh_queued", False):
+                pw._refresh_queued = True
+                self.root.after(300, pw.refresh_if_stale)
 
     def _set_flag(self, name: str) -> None:
         self.ctl.flags[name] = bool(self.flag_vars[name].get())
@@ -1188,6 +1194,7 @@ class ParamWindow(_SubWindow):
         self.banner = tk.Label(top, text="", fg="#b00000", anchor="e")
         self.banner.pack(side="right", padx=8)
         self.tune_mode = False
+        self.tune_words = []
         self.desc = tk.Frame(self.win, bg="#f3f6fb", highlightthickness=1, highlightbackground="#b8c4d6")      # shown only while tuning one algorithm
         self.desc_title = tk.Label(self.desc, text="", anchor="w", bg="#f3f6fb", font=("TkDefaultFont", 10, "bold"))
         self.desc_title.pack(fill="x", padx=6, pady=(4, 0))
@@ -1220,7 +1227,26 @@ class ParamWindow(_SubWindow):
         self.refresh(force=True)
 
     # -- one algorithm's tuning: a single small panel with its description --------------------------------------------
+    stale = False
+
+    def set_visible(self, on: bool) -> None:
+        super().set_visible(on)
+        if on:
+            self.refresh_if_stale()
+
+    def refresh_if_stale(self) -> None:
+        self._refresh_queued = False
+        if self.stale and self.visible:
+            self.stale = False
+            self.refresh(force=True)
+
+    @staticmethod
+    def _words_match(key: str, words) -> bool:
+        k = key.lower()
+        return any((k.startswith(t) or "." + t in k) if "." in t else t in k for t in words)
+
     def show_tune(self, title, text, eq, terms) -> None:
+        self.tune_words = [w.lower() for w in terms]
         self.tune_mode = True
         self.desc_title.config(text=title)
         self.desc_text.config(text=text)
@@ -1259,6 +1285,8 @@ class ParamWindow(_SubWindow):
             return unused if r.kind == "unused" else ui.group_of(r.key)
 
         rows = [r for r in rows if r.kind == "unused" or not ui.is_hidden(r.key)]
+        if self.tune_mode:                         # one algorithm: build only its few rows (building all of them is what made it slow)
+            rows = [r for r in rows if self._words_match(r.key, self.tune_words)]
         ordered = sorted(rows, key=lambda r: 999 if r.kind == "unused" else order[group(r)])       # stable inside a group
         n = {"live": 0, "xml": 0}
         last = {"live": None, "xml": None}
@@ -1306,7 +1334,7 @@ class ParamWindow(_SubWindow):
 
     def _signature(self, rows, raw):
         ui = self.session.ui
-        return (self.tune_mode, tuple(r.key for r in rows), tuple((r.key, tuple(map(str, ui.widget(r.key, r.value, raw)[1]))) for r in rows
+        return (self.tune_mode, tuple(self.tune_words) if self.tune_mode else (), tuple(r.key for r in rows), tuple((r.key, tuple(map(str, ui.widget(r.key, r.value, raw)[1]))) for r in rows
                                                  if r.kind != "unused" and ui.widget(r.key, r.value, raw)[0] == "choice"))
 
     def refresh(self, force: bool = False) -> None:
@@ -1343,8 +1371,7 @@ class ParamWindow(_SubWindow):
         text = self.filter.get().strip().lower()
         shown = {}
         for key, w in self.rows.items():
-            show = not text or any((key.lower().startswith(t) or "." + t in key.lower()) if "." in t else t in key.lower()
-                                   for t in text.split())      # several words = any of them; a word with a dot matches whole key parts
+            show = not text or self._words_match(key, text.split())      # several words = any of them; a word with a dot matches whole key parts
             shown[key] = show
             for widget in w["widgets"]:
                 (widget.grid if show else widget.grid_remove)()

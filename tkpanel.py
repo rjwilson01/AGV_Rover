@@ -331,6 +331,7 @@ class ControlWindow:
         tk.Button(bar, text="Step bigger (PgUp)", command=lambda: self._key(M.KEY_PAGE_UP)).pack(side="left")
         tk.Button(bar, text="Step smaller (PgDn)", command=lambda: self._key(M.KEY_PAGE_DOWN)).pack(side="left")
         tk.Button(bar, text="Report bug...", fg="#a00000", command=self._bug_report).pack(side="right")
+        tk.Button(bar, text="Bugs...", command=self._bug_list).pack(side="right", padx=4)
 
         # --- live readout
         self.text = tk.Text(self.root, height=22, width=100, font=("Courier", 9))
@@ -490,6 +491,15 @@ class ControlWindow:
         self.ctl.sel = i
         self.refresh(force=True)
 
+    def _bug_list(self) -> None:
+        """The list of bug files, with an editor for their fields and text."""
+        from bugwin import BugWindow
+        win = getattr(self, "bugwin", None)
+        if win is not None and win.alive():
+            win.show()
+        else:
+            self.bugwin = BugWindow(self.root, self.tk, on_new=self._bug_report)
+
     def _bug_report(self) -> None:
         """Ask what went wrong, then save it with the state of the simulator as bugs/<time>.md (the state is read now, not when you save)."""
         import bugreport
@@ -510,6 +520,15 @@ class ControlWindow:
                  anchor="w").pack(fill="x", padx=6, pady=4)
         box = tk.Text(win, height=8, width=80)
         box.pack(padx=6)
+        import bugstore
+        who = tk.Frame(win)
+        who.pack(fill="x", padx=6, pady=2)
+        priority = tk.StringVar(master=win, value="medium")
+        owner = tk.StringVar(master=win, value=bugstore.git_user())
+        tk.Label(who, text="Priority").pack(side="left")
+        tk.OptionMenu(who, priority, *bugstore.PRIORITIES).pack(side="left")
+        tk.Label(who, text="Owner").pack(side="left", padx=(8, 0))
+        tk.Entry(who, textvariable=owner, width=20).pack(side="left")
         msg = tk.Label(win, text="", anchor="w", fg="#005a00")
         msg.pack(fill="x", padx=6)
         files: list = []                                          # [(name, bytes)] screenshots and files to save beside the report
@@ -574,7 +593,10 @@ class ControlWindow:
             note = box.get("1.0", "end").strip()
             first = (note.splitlines() or ["(no note)"])[0][:80]
             text = frozen.replace("# Bug: @@NOTE@@", f"# Bug: {first or '(no note)'}", 1).replace("@@NOTE@@", note or "(no note)")
-            path = bugreport.save_with_files(text, files)
+            path = bugreport.save_with_files(text, files, priority=priority.get(), owner=owner.get().strip())
+            listing = getattr(self, "bugwin", None)
+            if listing is not None and listing.alive():
+                listing.refresh()
             msg.config(text=f"saved {path.name} (+{len(files)} file(s)) in the bugs folder - commit and push it so Claude can read it", fg="#005a00")
         tk.Button(win, text="Save report", command=save).pack(side="left", padx=6, pady=6)
         tk.Button(win, text="Close", command=win.destroy).pack(side="right", padx=6, pady=6)

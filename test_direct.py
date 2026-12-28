@@ -257,7 +257,7 @@ def test_every_tune_has_a_description():
 
 
 def test_bug_report_collects_state(tmp_path=None):
-    import tempfile, bugreport, bugstore, config
+    import tempfile, bugreport, issuestore, config
     from manual import ManualControls
     cfg = config.load_config("A5")
     ctl = ManualControls(cfg)
@@ -265,7 +265,7 @@ def test_bug_report_collects_state(tmp_path=None):
     assert text.startswith("# Bug: the L1 tick flips L2") and "Algorithm switches" in text and "Control levels" in text and "pose_corr" in text
     with tempfile.TemporaryDirectory() as d:
         p = bugreport.write("x", ctl, directory=d)
-        meta, text_x = bugstore.read(p)
+        meta, text_x = issuestore.read(p)
         assert meta["title"] == "x" and meta["status"] == "open" and meta["priority"] == "medium" and text_x.startswith("# Bug: x")
         q = bugreport.save_with_files("# Bug: y\n", [("a.png", b"\x89PNG"), ("log.txt", b"hi")], directory=d)
         body = q.read_text(encoding="utf-8")
@@ -273,20 +273,20 @@ def test_bug_report_collects_state(tmp_path=None):
         assert f"({q.name})" in (__import__("pathlib").Path(d) / "README.md").read_text(encoding="utf-8")
 
 
-def test_bug_store():
-    import tempfile, bugstore
+def test_issue_store():
+    import tempfile, issuestore
     from pathlib import Path
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        base = dict.fromkeys(bugstore.FIELDS, "")
+        base = dict.fromkeys(issuestore.FIELDS, "")
         for i, status in (("3", "closed"), ("2", "open"), ("1", "in-progress")):
-            bugstore.save(d / f"{i}.md", dict(base, id=i, title=f'a: "b" | {i}', status=status, priority="low"), "text\n\n---\nrule")
-        assert [m["id"] for _, m in bugstore.list_bugs(d)] == ["1", "2", "3"]
-        meta, body = bugstore.read(d / "2.md")
+            issuestore.save(d / f"{i}.md", dict(base, id=i, type="feat", title=f'a: "b" | {i}', status=status, priority="low"), "text\n\n---\nrule")
+        assert [m["id"] for _, m in issuestore.list_issues(d)] == ["1", "2", "3"]
+        meta, body = issuestore.read(d / "2.md")
         assert meta["title"] == 'a: "b" | 2' and body.strip() == "text\n\n---\nrule"
         assert "\\| 2" in (d / "README.md").read_text(encoding="utf-8")
         try:
-            bugstore.save(d / "2.md", dict(meta, status="done"), body)
+            issuestore.save(d / "2.md", dict(meta, status="done"), body)
             raise AssertionError("bad status accepted")
         except ValueError:
             pass
@@ -338,7 +338,7 @@ if __name__ == "__main__":
     test_tune_keys_exist()
     test_every_tune_has_a_description()
     test_bug_report_collects_state()
-    test_bug_store()
+    test_issue_store()
     test_brace_dynamics()
     test_slide_dynamics()
     test_wheel_torque_mode()

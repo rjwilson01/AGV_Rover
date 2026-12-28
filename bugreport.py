@@ -1,4 +1,4 @@
-"""Bug reports as files: bugs/<date>_<time>.md holding your note plus the state of the simulator at the moment you pressed the button
+"""Bug reports as files: issues/<date>_<time>.md holding your note plus the state of the simulator at the moment you pressed the button
 (settings changed, algorithm switches, control levels, sensors, the live readout, the git commit). It is a plain file in the repository,
 so it reaches GitHub (where Claude can read it) and any mirror of the repository (GitBucket, Gitea) without a tracker in between."""
 from __future__ import annotations
@@ -7,8 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
-import bugstore
-from bugstore import BUGS_DIR
+import issuestore
+from issuestore import ISSUES_DIR
 
 
 def _section(title: str, fn) -> str:
@@ -22,9 +22,9 @@ def _section(title: str, fn) -> str:
 def _git_line() -> str:
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5,
-                             cwd=str(BUGS_DIR.parent))
+                             cwd=str(ISSUES_DIR.parent))
         dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, timeout=5,
-                               cwd=str(BUGS_DIR.parent)).stdout.strip()
+                               cwd=str(ISSUES_DIR.parent)).stdout.strip()
         return out.stdout.strip() + (" (with local changes)" if dirty else "")
     except Exception:
         return "unknown"
@@ -72,15 +72,16 @@ def collect(note: str, ctl, sandbox=None, session=None, readout: str = "") -> st
 
 
 def write(note: str, ctl, sandbox=None, session=None, readout: str = "", directory: Path | None = None,
-          priority: str = "medium", owner: str = "") -> Path:
-    return save_with_files(collect(note, ctl, sandbox, session, readout), [], directory, priority, owner)
+          priority: str = "medium", owner: str = "", kind: str = "bug") -> Path:
+    return save_with_files(collect(note, ctl, sandbox, session, readout), [], directory, priority, owner, kind)
 
 
-def save_with_files(text: str, files, directory: Path | None = None, priority: str = "medium", owner: str = "") -> Path:
+def save_with_files(text: str, files, directory: Path | None = None, priority: str = "medium", owner: str = "",
+                    kind: str = "bug") -> Path:
     """Write the report and its attachments side by side: files is [(suggested name, bytes)]. Each is saved as <stamp>_<n><ext> and listed
     under 'Screenshots and files' with an image link, so GitHub (and anything mirroring it) shows them.  The frontmatter is added here
-    and bugs/README.md is rebuilt."""
-    d = Path(directory) if directory else BUGS_DIR
+    and issues/README.md is rebuilt."""
+    d = Path(directory) if directory else ISSUES_DIR
     d.mkdir(parents=True, exist_ok=True)
     stamp = base = time.strftime("%Y%m%d_%H%M%S")
     k = 1
@@ -95,8 +96,9 @@ def save_with_files(text: str, files, directory: Path | None = None, priority: s
         lines.append(f"![{name}]({fname})" if ext in (".png", ".jpg", ".jpeg", ".gif") else f"[{name}]({fname})")
     if lines:
         text = text.rstrip() + "\n\n## Screenshots and files\n\n" + "\n\n".join(lines) + "\n"
-    meta = bugstore.parse(text)[0]
-    meta.update(id=stamp, status="open", priority=priority, owner=owner)
+    text = text.replace("# Bug: ", f"# {kind.title()}: ", 1)
+    meta = issuestore.parse(text)[0]
+    meta.update(id=stamp, type=kind, status="open", priority=priority, owner=owner)
     path = d / f"{stamp}.md"
-    bugstore.save(path, meta, text)
+    issuestore.save(path, meta, text)
     return path

@@ -1,22 +1,22 @@
-"""The Bugs window: the list of bug files and an editor for one of them (fields and text)."""
+"""The Issues window: the list of issue files and an editor for one of them (fields and text)."""
 from __future__ import annotations
 
 from tkinter import messagebox, ttk
 
-import bugstore
+import issuestore
 
-COLUMNS = (("id", 155), ("title", 420), ("status", 90), ("priority", 70), ("owner", 100))
+COLUMNS = (("id", 155), ("type", 55), ("title", 400), ("status", 90), ("priority", 70), ("owner", 100))
 
 
-class BugWindow:
+class IssueWindow:
     def __init__(self, root, tk, on_new=None, directory=None) -> None:
-        self.tk, self.dir = tk, directory or bugstore.BUGS_DIR
+        self.tk, self.dir = tk, directory or issuestore.ISSUES_DIR
         self.paths: dict = {}
         self.path = None                      # the file in the editor
         self.loaded = None                    # (fields, body) as loaded, to spot unsaved edits
         self.mtime = None
         w = self.win = tk.Toplevel(root)
-        w.title("Bugs")
+        w.title("Issues")
         w.protocol("WM_DELETE_WINDOW", self.close)
 
         top = tk.Frame(w)
@@ -41,14 +41,17 @@ class BugWindow:
 
         form = tk.Frame(w)
         form.pack(fill="x", padx=6, pady=4)
-        self.vars = {k: tk.StringVar(master=w) for k in bugstore.FIELDS}
+        self.vars = {k: tk.StringVar(master=w) for k in issuestore.FIELDS}
         tk.Label(form, text="Title").grid(row=0, column=0, sticky="e")
-        tk.Entry(form, textvariable=self.vars["title"]).grid(row=0, column=1, columnspan=5, sticky="we")
+        tk.Entry(form, textvariable=self.vars["title"]).grid(row=0, column=1, columnspan=3, sticky="we")
+        tk.Label(form, text="Type").grid(row=0, column=4, sticky="e")
+        ttk.Combobox(form, textvariable=self.vars["type"], values=issuestore.TYPES, state="readonly",
+                     width=9).grid(row=0, column=5, sticky="w")
         tk.Label(form, text="Status").grid(row=1, column=0, sticky="e")
-        ttk.Combobox(form, textvariable=self.vars["status"], values=bugstore.STATUSES, state="readonly",
+        ttk.Combobox(form, textvariable=self.vars["status"], values=issuestore.STATUSES, state="readonly",
                      width=12).grid(row=1, column=1, sticky="w")
         tk.Label(form, text="Priority").grid(row=1, column=2, sticky="e")
-        ttk.Combobox(form, textvariable=self.vars["priority"], values=bugstore.PRIORITIES, state="readonly",
+        ttk.Combobox(form, textvariable=self.vars["priority"], values=issuestore.PRIORITIES, state="readonly",
                      width=9).grid(row=1, column=3, sticky="w")
         tk.Label(form, text="Owner").grid(row=1, column=4, sticky="e")
         tk.Entry(form, textvariable=self.vars["owner"], width=18).grid(row=1, column=5, sticky="w")
@@ -77,12 +80,12 @@ class BugWindow:
     def refresh(self) -> None:
         self.tree.delete(*self.tree.get_children())
         self.paths = {}
-        for path, meta in bugstore.list_bugs(self.dir):
+        for path, meta in issuestore.list_issues(self.dir):
             if self.hide_closed.get() and meta["status"] == "closed":
                 continue
             self.paths[path.name] = path
             self.tree.insert("", "end", iid=path.name, values=[meta[c] for c, _ in COLUMNS])
-        bugstore.write_readme(self.dir)
+        issuestore.write_readme(self.dir)
         if self.path is not None and self.path.name in self.paths:
             self.tree.selection_set(self.path.name)
 
@@ -90,7 +93,7 @@ class BugWindow:
         chosen = self.tree.selection()
         if not chosen or (self.path is not None and chosen[0] == self.path.name):
             return
-        if not self._leave():                  # cancelled: stay on the edited bug
+        if not self._leave():                  # cancelled: stay on the edited issue
             if self.path.name in self.paths:
                 self.tree.selection_set(self.path.name)
             return
@@ -103,7 +106,7 @@ class BugWindow:
         return meta, self.body.get("1.0", "end").strip("\n")
 
     def load(self, path) -> None:
-        meta, body = bugstore.read(path)
+        meta, body = issuestore.read(path)
         self.path, self.mtime = path, path.stat().st_mtime_ns
         self.loaded = (meta, body.strip("\n"))
         for k, var in self.vars.items():
@@ -133,7 +136,7 @@ class BugWindow:
                     "File changed", f"{self.path.name} changed on disk since you opened it. Overwrite it?", parent=self.win):
                 return False
             meta, body = self._form()
-            bugstore.save(self.path, meta, body)
+            issuestore.save(self.path, meta, body)
         except (OSError, ValueError) as exc:
             self.msg.config(text=str(exc), fg="#b00000")
             return False
@@ -146,7 +149,7 @@ class BugWindow:
         if self.path is None:
             return
         tk = self.tk
-        lines = bugstore.commits(self.vars["id"].get())
+        lines = issuestore.commits(self.vars["id"].get())
         if not lines:
             self.msg.config(text="git gave no commits: type the hash", fg="#b00000")
             return

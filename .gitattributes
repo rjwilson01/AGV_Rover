@@ -1,0 +1,2 @@
+# both laptops add rows to the generated table: keep both sides, issuestore.py then rebuilds it
+issues/README.md merge=union

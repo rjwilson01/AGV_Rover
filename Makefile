@@ -235,3 +235,28 @@ runtestscripts.log: runtestscripts.cmd
 
 
 $(eval $(call AUTO_COMMIT_RULE,runtestscripts.log))
+
+# --- issues and two-remote sync ---------------------------------------------------------------------------------------
+.PHONY: issue-commit sync-all
+
+issue-commit:  ## commit only the issues folder ("issue update"); other staged and unstaged files are left alone
+	$(PYTHON) issuestore.py
+	git add -A -- issues
+	git diff --cached --quiet -- issues || git commit -m "issue update" -- issues
+
+# Every remote this clone has (Surface: github and gitbucket; Yoga: gitbucket).  Merge, never rebase: a rebase would rewrite
+# commits that one of the remotes already has, and its push would then be rejected.
+SYNC_REMOTES ?= $(shell git remote)
+define SYNC_PULL
+	git pull --no-rebase --no-edit --autostash $(1) main
+
+endef
+define SYNC_PUSH
+	git push $(1) main
+
+endef
+
+sync-all: issue-commit  ## commit issues, pull from every remote, then push to every remote
+	$(foreach r,$(SYNC_REMOTES),$(call SYNC_PULL,$(r)))
+	$(MAKE) issue-commit
+	$(foreach r,$(SYNC_REMOTES),$(call SYNC_PUSH,$(r)))

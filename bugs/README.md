@@ -21,4 +21,5 @@ Made by `bugstore.py` from the frontmatter of each file. Edit the bug files, not
 | 20261228_175514 | Regenerate FreeCAD parts, train, BOM and STL export | open | low | Ross Wilson |  | [20261228_175514.md](20261228_175514.md) |
 | 20261228_175515 | Sim runs slower than real time | open | low | Claude |  | [20261228_175515.md](20261228_175515.md) |
 | 20261228_175516 | Migrate the mirror to Gitea | open | low | Ross Wilson |  | [20261228_175516.md](20261228_175516.md) |
+| 20261228_175517 | test_sandbox_smoke.py has three failing tests | open | medium | Claude |  | [20261228_175517.md](20261228_175517.md) |
 | 20261228_175520 | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |

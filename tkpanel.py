@@ -330,8 +330,8 @@ class ControlWindow:
         self.pause_btn.pack(side="left")
         tk.Button(bar, text="Step bigger (PgUp)", command=lambda: self._key(M.KEY_PAGE_UP)).pack(side="left")
         tk.Button(bar, text="Step smaller (PgDn)", command=lambda: self._key(M.KEY_PAGE_DOWN)).pack(side="left")
-        tk.Button(bar, text="Report bug...", fg="#a00000", command=self._bug_report).pack(side="right")
-        tk.Button(bar, text="Bugs...", command=self._bug_list).pack(side="right", padx=4)
+        tk.Button(bar, text="Report issue...", fg="#a00000", command=self._bug_report).pack(side="right")
+        tk.Button(bar, text="Issues...", command=self._issue_list).pack(side="right", padx=4)
 
         # --- live readout
         self.text = tk.Text(self.root, height=22, width=100, font=("Courier", 9))
@@ -491,17 +491,17 @@ class ControlWindow:
         self.ctl.sel = i
         self.refresh(force=True)
 
-    def _bug_list(self) -> None:
-        """The list of bug files, with an editor for their fields and text."""
-        from bugwin import BugWindow
-        win = getattr(self, "bugwin", None)
+    def _issue_list(self) -> None:
+        """The list of issue files, with an editor for their fields and text."""
+        from issuewin import IssueWindow
+        win = getattr(self, "issuewin", None)
         if win is not None and win.alive():
             win.show()
         else:
-            self.bugwin = BugWindow(self.root, self.tk, on_new=self._bug_report)
+            self.issuewin = IssueWindow(self.root, self.tk, on_new=self._bug_report)
 
     def _bug_report(self) -> None:
-        """Ask what went wrong, then save it with the state of the simulator as bugs/<time>.md (the state is read now, not when you save)."""
+        """Ask what went wrong, then save it with the state of the simulator as issues/<time>.md (the state is read now, not when you save)."""
         import bugreport
         from pathlib import Path
         tk = self.tk
@@ -515,18 +515,21 @@ class ControlWindow:
         except Exception as exc:
             frozen = f"@@NOTE@@\n\n(state could not be read: {exc})"
         win = tk.Toplevel(self.root)
-        win.title("Report a bug")
+        win.title("Report an issue")
         tk.Label(win, text="What happened, and what did you expect? (the settings, switches, levels and readout are added for you)",
                  anchor="w").pack(fill="x", padx=6, pady=4)
         box = tk.Text(win, height=8, width=80)
         box.pack(padx=6)
-        import bugstore
+        import issuestore
         who = tk.Frame(win)
         who.pack(fill="x", padx=6, pady=2)
+        kind = tk.StringVar(master=win, value="bug")
         priority = tk.StringVar(master=win, value="medium")
-        owner = tk.StringVar(master=win, value=bugstore.git_user())
-        tk.Label(who, text="Priority").pack(side="left")
-        tk.OptionMenu(who, priority, *bugstore.PRIORITIES).pack(side="left")
+        owner = tk.StringVar(master=win, value=issuestore.git_user())
+        tk.Label(who, text="Type").pack(side="left")
+        tk.OptionMenu(who, kind, *issuestore.TYPES).pack(side="left")
+        tk.Label(who, text="Priority").pack(side="left", padx=(8, 0))
+        tk.OptionMenu(who, priority, *issuestore.PRIORITIES).pack(side="left")
         tk.Label(who, text="Owner").pack(side="left", padx=(8, 0))
         tk.Entry(who, textvariable=owner, width=20).pack(side="left")
         msg = tk.Label(win, text="", anchor="w", fg="#005a00")
@@ -593,11 +596,11 @@ class ControlWindow:
             note = box.get("1.0", "end").strip()
             first = (note.splitlines() or ["(no note)"])[0][:80]
             text = frozen.replace("# Bug: @@NOTE@@", f"# Bug: {first or '(no note)'}", 1).replace("@@NOTE@@", note or "(no note)")
-            path = bugreport.save_with_files(text, files, priority=priority.get(), owner=owner.get().strip())
-            listing = getattr(self, "bugwin", None)
+            path = bugreport.save_with_files(text, files, priority=priority.get(), owner=owner.get().strip(), kind=kind.get())
+            listing = getattr(self, "issuewin", None)
             if listing is not None and listing.alive():
                 listing.refresh()
-            msg.config(text=f"saved {path.name} (+{len(files)} file(s)) in the bugs folder - commit and push it so Claude can read it", fg="#005a00")
+            msg.config(text=f"saved {path.name} (+{len(files)} file(s)) in the issues folder - commit and push it so Claude can read it", fg="#005a00")
         tk.Button(win, text="Save report", command=save).pack(side="left", padx=6, pady=6)
         tk.Button(win, text="Close", command=win.destroy).pack(side="right", padx=6, pady=6)
 

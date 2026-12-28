@@ -1,6 +1,7 @@
 ---
 id: 00000000_000000
-title: "Short summary of the bug"
+type: bug           # bug | feat | chore
+title: "Short summary"
 status: open        # open | in-progress | closed
 priority: medium    # low | medium | high
 owner:

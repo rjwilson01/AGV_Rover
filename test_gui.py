@@ -38,6 +38,12 @@ class Rig:
         mujoco.mj_forward(self.model, self.data)
         self.sb = Sandbox(cfg, self.model, self.data)
         self.sb.base = "free"
+        create = tk.Tk.__init__
+
+        def spaced_font(root, *a, **kw):      # Windows' default font, "Segoe UI", has a space in its family name: do the same here
+            create(root, *a, **kw)
+            root.option_add("*Font", "{DejaVu Sans} 9")
+        tk.Tk.__init__ = spaced_font
         self.win = tkpanel.ControlWindow(self.sb.ctl, sandbox=self.sb, show=(False, False, False))
         self.errors: list = []
         self.win.root.report_callback_exception = lambda kind, value, tb: self.errors.append(f"{kind.__name__}: {value}")

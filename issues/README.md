@@ -35,4 +35,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
 | 20261230_182800 | bug | Actuators window controls stay greyed: window on screen while hidden to the program | closed | high | Claude | ac827fa | [20261230_182800.md](20261230_182800.md) |
-| 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude |  | [20261230_190000.md](20261230_190000.md) |
+| 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude | 4561dda | [20261230_190000.md](20261230_190000.md) |

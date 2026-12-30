@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+YAW_GAIN, YAW_DIFF_MAX_MPS, YAW_DEADBAND_DEG = 0.012, 0.3, 0.5     # turn-to-angle: m/s per deg, limit, stop band
 WHEEL_MODES = ("torque (N*m)", "speed (m/s)")      # level 1 is the actuator (force); speed is the geometric level above it
 WHEEL_TORQUE_MAX_NM = 40.0                        # PLACEHOLDER: full-stick wheel torque in torque mode (set from the motor and gearbox)
 BRACE_MODES = ("length (mm)", "pitch (deg)")     # A5: the brace is a straight length at the lowest level; pitch is the next level up
@@ -36,6 +37,10 @@ class Panel:
     has_brace: bool                  # A3
     wheels_on: bool = False
     wheels_combined: bool = True
+    yaw_mode: bool = False           # L3 wheels: turn until this chassis is at yaw_target to its drawbar, then stop turning
+    yaw_target: float = 0.0          # deg, + = chassis nose to port of the drawbar
+    yaw_now: float | None = None     # measured, same sense (None: no hinge)
+    yaw_diff: float = 0.0            # m/s the right wheel gets extra, the left less
     joy_latch: bool = False          # the stick keeps its deflection when released (Tk window; the tablet has its own Latch)
     wheel_mode: str = WHEEL_MODES[1]  # torque: the wheels push with a force whatever the speed (opposite pairs can hold a tension with no movement)
     torque_active: bool = False      # torque was written last step: zero it when the mode or Direct goes off
@@ -158,8 +163,21 @@ class Panel:
         if not self.wheels_combined:
             return self.wheel_l, self.wheel_r
         x, y = self.joy
+        if self.yaw_mode:                       # the stick keeps forward and back; the turn comes from the angle
+            return float(np.clip(vmax * y - self.yaw_diff, -vmax, vmax)), float(np.clip(vmax * y + self.yaw_diff, -vmax, vmax))
         left, right = vmax * (y + 0.5 * x), vmax * (y - 0.5 * x)
         return float(np.clip(left, -vmax, vmax)), float(np.clip(right, -vmax, vmax))
+
+    def turn_to_angle(self, sb) -> None:
+        """Measure this chassis's yaw to its drawbar (the lead: its rear hinge; a follower: its front one) and set the wheel
+        differential towards yaw_target: proportional, limited, zero within YAW_DEADBAND_DEG."""
+        name, sign = (f"yaw_rear_{self.index}", -1.0) if self.index == 1 else (f"yaw_front_{self.index}", 1.0)
+        try:                                    # the rear hinge reads bar from chassis, the front one chassis from bar
+            self.yaw_now = sign * float(np.degrees(sb.ctl.sensors.encoder(float(sb.data.joint(name).qpos.item()))))
+        except (AttributeError, KeyError, TypeError, ValueError):
+            self.yaw_now = None
+        err = 0.0 if self.yaw_now is None or not self.yaw_mode else self.yaw_target - self.yaw_now
+        self.yaw_diff = 0.0 if abs(err) < YAW_DEADBAND_DEG else float(np.clip(YAW_GAIN * err, -YAW_DIFF_MAX_MPS, YAW_DIFF_MAX_MPS))
 
     def tube_yaws_deg(self) -> tuple[float, float]:
         if self.yaw_combined:
@@ -398,6 +416,7 @@ class DirectState:
         for p in self.panels:
             i = p.index
             p.solve_l3(cfg)
+            p.turn_to_angle(sb)
             torque = p.wheels_on and p.wheel_mode == WHEEL_MODES[0]
             if torque:
                 # Force at the wheel: the speed servo is told the wheel's own speed (zero error, no force) and the torque goes on the joint directly.

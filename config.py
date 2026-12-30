@@ -133,7 +133,8 @@ class AGVConfig:
     brace_delay_s: float = 0.05                 # dead time between command and screw moving (PLACEHOLDER)
     brace_backlash_mm: float = 0.5              # backlash, used when the noise switch is ticked (PLACEHOLDER)
     brace_noise_mm: float = 0.2                 # rms stroke jitter, used when the noise switch is ticked (PLACEHOLDER)
-    brace_lever_m: float = 0.20                 # A5: brace actuator lever arm about its pitch hinge: stroke = lever * sin(pitch) (PLACEHOLDER)
+    brace_d_m: float = 0.35                     # A5: brace (above the drawbar) attachment along the drawbar from its pivot (PLACEHOLDER)
+    brace_h_m: float = 0.25                     # A5: brace attachment on the chassis, above the drawbar pivot (PLACEHOLDER)
     brace_pitch_range_deg: float = 20.0         # A3: pitch hinge travel either side of level
     bar_roll_range_deg: float = 30.0            # A3: roll freedom of the follower's front bar, either side of level
     bar_roll_damping: float = 2.0               # A3: passive damping on the roll freedom
@@ -693,7 +694,8 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         brace_pitch_kv=float(bars.get("brace_pitch_kv", 400.0)),
         brace_pitch_max_torque_nm=float(bars.get("brace_pitch_max_torque_nm", 1500.0)),
         brace_pitch_range_deg=float(bars.get("brace_pitch_range_deg", 20.0)),
-        brace_lever_m=float(bars.get("brace_lever_m", 0.20)),
+        brace_d_m=float(bars.get("brace_d_m", 0.35)),
+        brace_h_m=float(bars.get("brace_h_m", 0.25)),
         slide_stroke_rate_mm_s=float(bars.get("slide_stroke_rate_mm_s", 20.0)),
         slide_delay_s=float(bars.get("slide_delay_s", 0.05)),
         slide_backlash_mm=float(bars.get("slide_backlash_mm", 0.5)),

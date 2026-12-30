@@ -44,7 +44,8 @@ brace_pitch_kp = 8000.0               # N*m per rad at the pitch hinge (PLACEHOL
 brace_pitch_kv = 400.0
 brace_pitch_max_torque_nm = 1500.0
 brace_pitch_range_deg = 20.0
-brace_lever_m = 0.20                  # PLACEHOLDER: brace stroke = lever * sin(pitch), to be set from the brace geometry
+brace_d_m = 0.35                      # PLACEHOLDER: brace above the drawbar, attachment along the drawbar from its pivot
+brace_h_m = 0.25                      # PLACEHOLDER: its chassis attachment, height above the drawbar pivot
 brace_stroke_rate_mm_s = 8.0           # lead screw speed (PLACEHOLDER)
 brace_delay_s = 0.05                  # dead time before the screw moves (PLACEHOLDER)
 brace_backlash_mm = 0.5               # backlash, with the noise tick (PLACEHOLDER)

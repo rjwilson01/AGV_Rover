@@ -1,0 +1,183 @@
+"""Regression test of the pop-out windows: the real Tk windows on the real MuJoCo sandbox (chassis A5), clicked from code.
+Needs a display (on Linux: xvfb-run). Windows appear for a few seconds. Exit status 1 on any failure.
+
+Checks: each level tick enables exactly its own controls; the same for a window that something else put on screen; no error in any
+window callback; readouts follow the simulation; the Hitch window's handles (and tooltip) work before and after resizing; the
+Actuators window scales with its width."""
+from __future__ import annotations
+
+import sys
+import time
+
+import mujoco
+import tkinter as tk
+
+import config
+import hitchview as HV
+import tkpanel
+from sandbox import Sandbox
+from viewmodel import apply_view_options
+from xml_builder import generate_mujoco_xml
+
+LEVELS = {("wheels", 1): {"left N*m", "right N*m"}, ("wheels", 2): {"left m/s", "right m/s"}, ("wheels", 3): set(),      # L3 = joystick
+          ("hitch", 1): {"rear brace mm", "front brace mm"}, ("hitch", 2): {"brace rear deg", "brace front deg"},
+          ("hitch", 3): {"both braces deg"}}
+
+
+def walk(w):
+    yield w
+    for child in w.winfo_children():
+        yield from walk(child)
+
+
+class Rig:
+    def __init__(self):
+        cfg = config.load_config("A5")
+        self.model = mujoco.MjModel.from_xml_string(apply_view_options(generate_mujoco_xml(cfg), "free", False))
+        self.data = mujoco.MjData(self.model)
+        mujoco.mj_forward(self.model, self.data)
+        self.sb = Sandbox(cfg, self.model, self.data)
+        self.sb.base = "free"
+        self.win = tkpanel.ControlWindow(self.sb.ctl, sandbox=self.sb, show=(False, False, False))
+        self.errors: list = []
+        self.win.root.report_callback_exception = lambda kind, value, tb: self.errors.append(f"{kind.__name__}: {value}")
+        self.act, self.hitch = self.win.actwin, self.win.hitchwin
+        for key in ("actuators", "hitch"):
+            self.win.sub_vars[key].set(True)
+            self.win._toggle_sub(key)
+        self.step(10)
+
+    def step(self, n: int = 3) -> None:
+        for _ in range(n):
+            self.sb.step()
+            for _ in range(5):
+                mujoco.mj_step(self.model, self.data)
+            self.win.refresh(force=True)
+            self.win.root.update()
+
+    def enabled(self, chassis: int) -> set:
+        """Labels of the sliders that can be moved in one column."""
+        out = set()
+        for w in walk(self.act.cols[chassis]):
+            if isinstance(w, tk.Scale) and str(w.cget("state")) == "normal":
+                label = next(c for c in w.master.winfo_children() if isinstance(c, tk.Label))
+                out.add(label.cget("text"))
+        return out
+
+    def ticks(self, chassis: int) -> dict:
+        """{(part, level): checkbutton} for the 'from below' boxes of one column; wheels come first, then the hitch."""
+        boxes = [w for w in walk(self.act.cols[chassis]) if isinstance(w, tk.Checkbutton) and " from " in w.cget("text")]
+        keys = [("wheels", 1), ("wheels", 2), ("wheels", 3), ("hitch", 1), ("hitch", 2), ("hitch", 3)]
+        return dict(zip(keys, boxes))
+
+    def texts(self) -> str:
+        return "\n".join(w.cget("text") for w in walk(self.act.win) if isinstance(w, tk.Label))
+
+
+def check_ticks(rig: Rig) -> None:
+    for chassis in rig.act.cols:
+        for key in rig.ticks(chassis):
+            rig.act._all_off()
+            rig.step()
+            assert rig.enabled(chassis) == set(), f"chassis {chassis}: sliders live with everything on the algorithms"
+            rig.ticks(chassis)[key].invoke()
+            rig.step()
+            got = rig.enabled(chassis)
+            assert got == LEVELS[key], f"chassis {chassis} {key}: enabled {sorted(got)}, expected {sorted(LEVELS[key])}"
+    rig.act._all_off()
+    rig.step()
+
+
+def check_shown_from_outside(rig: Rig) -> None:
+    """A layout tool shows a window the program has hidden: it must be refreshed again."""
+    rig.act.set_visible(False)
+    rig.step()
+    real = tkpanel._shown_outside
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.ShowWindow(int(rig.act.win.wm_frame(), 16), 5)      # what such a tool does
+    else:
+        tkpanel._shown_outside = lambda top: top is rig.act.win                  # no Win32 here: pretend it was seen on screen
+    try:
+        rig.step()
+        assert rig.act.visible, "a window shown from outside is not being refreshed"
+        assert rig.win.sub_vars["actuators"].get(), "main window tick does not follow"
+    finally:
+        tkpanel._shown_outside = real
+    check_ticks(rig)
+
+
+def check_readouts(rig: Rig) -> None:
+    assert "target     --" not in rig.texts(), "brace readout never filled in"
+    assert "chassis     absent" not in rig.texts(), "IMU readout never filled in"
+    before = rig.texts()
+    next(p for p in rig.sb.ctl.params if p.key == "lead_speed").value = 0.5
+    rig.step(150)
+    assert rig.texts() != before, "readouts are frozen while the simulation runs"
+    next(p for p in rig.sb.ctl.params if p.key == "lead_speed").value = 0.0
+
+
+def drag(rig: Rig, level: str, end: int, dy: int) -> None:
+    """Press on a handle, move, check the tooltip, release: real mouse events on the canvas."""
+    h, panel = rig.hitch, rig.hitch._panel()
+    g = h._geom()
+    sc = h.scaled()
+    x, y = HV.handles(g, panel)[(level, end)]
+    px, py = int(x * sc.f + sc.ox), int(y * sc.f + sc.oy)
+    h.cv.event_generate("<ButtonPress-1>", x=px, y=py)
+    h.cv.event_generate("<B1-Motion>", x=px, y=py + int(dy * sc.f), state=256)
+    rig.win.root.update()
+    tips = [h.cv.itemcget(i, "text") for i in h.cv.find_all() if h.cv.type(i) == "text"]
+    assert any(t.startswith(level + " ") and ("mm" if level == "L1" else "deg") in t for t in tips), f"no tooltip dragging {level}"
+    h.cv.event_generate("<ButtonRelease-1>", x=px, y=py + int(dy * sc.f))
+    rig.step()
+    assert HV.level_name(panel) == level, f"dragging {level} left the level at {HV.level_name(panel)}"
+    assert abs(HV.command(g, panel)[end - 1]) > 0.5, f"dragging {level} end {end} commanded nothing"
+
+
+def check_hitch(rig: Rig) -> None:
+    seen = []
+    for size in ("1100x680", "700x450"):
+        rig.hitch.win.geometry(size)
+        rig.step(10)
+        seen.append(rig.hitch.scaled().f)
+        for level in ("L3", "L2", "L1"):
+            for end in (1, 2):
+                rig.hitch._panel().set_hitch_level(0)
+                drag(rig, level, end, -25)
+    assert seen[1] < seen[0] * 0.8, f"hitch drawing does not scale with its window: {seen}"
+    rig.hitch._panel().set_hitch_level(0)
+
+
+def check_actuator_resize(rig: Rig) -> None:
+    zooms = []
+    for size in ("1150x700", "760x600"):
+        rig.act.win.geometry(size)
+        rig.step()
+        end = time.time() + 0.6                      # the rebuild waits for the dragging to stop
+        while time.time() < end:
+            rig.step(1)
+        zooms.append(rig.act.zoom)
+    assert zooms[1] < zooms[0] - 0.1, f"Actuators window does not scale: {zooms}"
+    check_ticks(rig)
+
+
+def main() -> int:
+    rig = Rig()
+    failed = 0
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize):
+        rig.errors.clear()
+        try:
+            check(rig)
+            assert not rig.errors, "errors in window callbacks: " + "; ".join(rig.errors[:3])
+            assert rig.win.update(), "the window loop stopped (see the traceback above)"
+            print("PASS", check.__name__)
+        except Exception as exc:
+            failed += 1
+            print(f"FAIL {check.__name__}: {type(exc).__name__}: {exc}")
+    rig.win.root.destroy()
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

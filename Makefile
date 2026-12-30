@@ -35,7 +35,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
+all: docs compile selfcheck guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -77,6 +77,14 @@ stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) --base $(LEADFIX)
+
+# The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
+.PHONY: guitest
+guitest: stamps/.guitest.stamp  ## click through the Actuators and Hitch windows (only if code or configs changed; make -B guitest forces it)
+
+stamps/.guitest.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
+	$(PYTHON) test_gui.py
+	$(PYTHON) -c "open('$@', 'w').close()"
 
 .PHONY: endview
 endview: ## Close MuJoCo cleanly for Sunshine Undo Command, force-killing after 2s

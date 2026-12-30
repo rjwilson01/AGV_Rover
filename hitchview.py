@@ -6,8 +6,8 @@ pivots and a brace under each end. Solid = measured, dashed blue = where the pre
 Every handle can be dragged, and dragging it takes that level:
     big circle on a chassis     L3  that chassis's pitch
     diamond on the drawbar      L2  the drawbar pitch relative to that chassis
-    square on a brace           L1  that brace's stroke (drag down = longer)
-The brace struts are schematic (the real brace geometry is not drawn yet); the stroke numbers are what the model uses.
+    square on a brace           L1  that brace's stroke (drag up = longer)
+The braces are drawn to scale from D, H and the length L that the numbers give.
 """
 from __future__ import annotations
 
@@ -47,13 +47,12 @@ def pivot(g: hl.Geom, end: int, pitch: float) -> tuple[float, float]:
 
 
 def brace_points(g: hl.Geom, end: int, pitch: float, q: float):
-    """(anchor on the chassis, point on the drawbar lever_m out from the pivot), metres. Under the bar, so + stroke looks longer."""
-    anchor = on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, -0.24)
+    """(top of the post on the chassis, attachment on the drawbar), metres, to scale: H over the pivot and D out along the bar."""
+    top = on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, g.brace_h_m)
     bar = math.radians(pitch - q if end == 1 else pitch + q)          # drawbar pitch this end sees
     px_, pz = pivot(g, end, pitch)
     d = -1.0 if end == 1 else 1.0                                     # out along the bar: backwards from chassis 1, forwards from chassis 2
-    reach = max(g.lever_m, 0.30)
-    return anchor, (px_ + d * reach * math.cos(bar), pz + d * reach * math.sin(bar))
+    return top, (px_ + d * g.brace_d_m * math.cos(bar), pz + d * g.brace_d_m * math.sin(bar))
 
 
 def command(g: hl.Geom, panel) -> tuple[float, float]:
@@ -155,7 +154,7 @@ def drag(g: hl.Geom, panel, what, start: dict, x: float, y: float) -> None:
             panel.brace_front_deg = q
         return
     take(g, panel, "L1")
-    mm = clip(start["mm"] + (y - start["y"]) * 0.5, hl.stroke_mm(g, lim))
+    mm = max(hl.stroke_mm(g, lim), min(hl.stroke_mm(g, -lim), start["mm"] - (y - start["y"]) * 0.5))
     panel.brace_combined = False
     if end == 1:
         panel.brace_mm = mm
@@ -190,7 +189,7 @@ def _pair(c, g: hl.Geom, th1, th2, q1, q2, ghost: bool):
             _dot(c, ax, WHEEL_R * S, outline="#444", fill="", width=5)
             _dot(c, ax, 3, fill="#444", outline="")
         p0, p1 = brace_points(g, end, th, q1 if end == 1 else q2)
-        _line(c, on_chassis(g, end, th, -g.pivot_m if end == 1 else g.pivot_m, -0.12), p0, fill=BLUE if ghost else INK, width=1 if ghost else 4, **dash)
+        _line(c, on_chassis(g, end, th, -g.pivot_m if end == 1 else g.pivot_m, 0.0), p0, fill=BLUE if ghost else INK, width=1 if ghost else 4, **dash)
         _line(c, p0, p1, fill=BLUE if ghost else AMBER, width=1 if ghost else 6, **dash)
     a, b = pivot(g, 1, th1), pivot(g, 2, th2)
     _line(c, a, b, fill=BLUE if ghost else "#555", width=2 if ghost else 8, **dash)
@@ -229,7 +228,28 @@ def _insets(c, m: dict):
                   font=("Courier", 10), fill=INK)
 
 
-def draw(c, g: hl.Geom, panel, screws: dict | None = None) -> None:
+def tip_text(g: hl.Geom, panel, what) -> str:
+    """What the dragged handle `what` = (level, end) sets, and its present value."""
+    level, end = what
+    q = command(g, panel)[end - 1]
+    if level == "L3":
+        return f"L3 chassis {end} pitch: {getattr(panel, f'l3_pitch{end}'):+.1f} deg"
+    if level == "L2":
+        return f"L2 drawbar pitch at chassis {end}: {q:+.1f} deg"
+    mm = hl.stroke_mm(g, q)
+    return f"L1 brace {end} stroke: {mm:+.1f} mm (length {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:.0f} mm)"
+
+
+def _tooltip(c, text: str, x: float, y: float) -> None:
+    w = 8.0 * len(text) + 14                     # generous: small fonts round up to whole pixels
+    x0 = max(4.0, min(W - w - 4.0, x + 16))
+    y0 = y - 42 if y > 60 else y + 18
+    c.create_rectangle(x0, y0, x0 + w, y0 + 24, fill="#ffffe1", outline=INK)
+    c.create_text(x0 + w / 2, y0 + 12, text=text, font=("Courier", 9), fill=INK)
+
+
+def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = None) -> None:
+    """tip = (what, x, y) while a handle is being dragged."""
     c.delete("all")
     m = measured(g, panel)
     q1, q2 = command(g, panel)
@@ -267,9 +287,14 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None) -> None:
         c.create_text(tx, 92, text=f"CHASSIS {end}", font=("TkDefaultFont", 10, "bold"), fill=INK)
         c.create_text(tx, 112, text=f"L3 pitch {m[f'pitch{end}']:+6.1f} deg{ask}", font=("Courier", 10), fill=INK)
         c.create_text(tx, 130, text=f"L2 bar   {m[f'q{end}']:+6.1f} deg  cmd {q:+5.1f}{lim}", font=("Courier", 10), fill=RED if lim else INK)
-        c.create_text(tx, 148, text=f"L1 stroke{(s['actual_mm'] if s else hl.stroke_mm(g, m[f'q{end}'])):+6.1f} mm   cmd {hl.stroke_mm(g, q):+5.1f}",
-                      font=("Courier", 10), fill=INK)
+        mm = s["actual_mm"] if s else hl.stroke_mm(g, m[f"q{end}"])
+        c.create_text(tx, 148, text=f"L1 stroke{mm:+6.1f} mm   cmd {hl.stroke_mm(g, q):+5.1f}", font=("Courier", 10), fill=INK)
+        c.create_text(tx, 166, text=f"brace L {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:4.0f} mm (D {1000 * g.brace_d_m:.0f}, H {1000 * g.brace_h_m:.0f})",
+                      font=("Courier", 10), fill=GREY)
     _insets(c, m)
     c.create_text(W - 10, H - 10, anchor="se", justify="right", font=("TkDefaultFont", 8), fill=GREY,
                   text="solid = measured   dashed blue = where the command should rest\n"
-                       "drag: circle = L3, diamond = L2, square = L1 (down = longer)   brace struts are schematic")
+                       "drag: circle = L3, diamond = L2, square = L1 (up = longer)   brace to scale: D, H and L")
+    if tip is not None:
+        what, x, y = tip
+        _tooltip(c, tip_text(g, panel, what), x, y)

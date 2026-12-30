@@ -63,6 +63,17 @@ def test_l3_drives_the_shared_brace_fields_and_lets_go_when_they_are_changed_els
     assert ds.panels[0].two_braces and not ds.panels[0].bars_driven
 
 
+def test_brace_above_the_drawbar():
+    d, h = G.brace_d_m, G.brace_h_m
+    for q in (-15.0, 0.0, 9.0):
+        want = math.hypot(d * math.cos(math.radians(q)), h - d * math.sin(math.radians(q)))
+        assert abs(hl.length_m(d, h, q) - want) < 1e-12 and abs(hl.angle_deg(G, hl.stroke_mm(G, q)) - q) < 1e-9
+    assert hl.stroke_mm(G, 5.0) < 0.0 < hl.stroke_mm(G, -5.0)
+    for end in (1, 2):                                          # the drawing is the same triangle as the numbers
+        top, on_bar = HV.brace_points(G, end, 6.0, -4.0)
+        assert abs(math.dist(top, on_bar) - hl.length_m(d, h, -4.0)) < 1e-9 and top[1] > on_bar[1]
+
+
 def test_dragging_each_handle_takes_its_level():
     ds = DirectState(CFG)
     p = ds.panels[0]

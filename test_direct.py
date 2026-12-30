@@ -187,7 +187,6 @@ def test_brace_dynamics():
     cfg = config.load_config("A5")
     sn = SensorState(cfg)
     d = BraceDynamics(cfg, sn)
-    lev = cfg.brace_lever_m * 1000.0
     t, dt, deg = 0.0, 0.01, 0.0
     for _ in range(20):                                    # settled level, then the target steps to 10 deg
         d.advance("b", 0.0, t, dt); t += dt
@@ -197,7 +196,7 @@ def test_brace_dynamics():
     for _ in range(100):                                   # 1 s after the dead time: the screw is rate limited
         deg = d.advance("b", 10.0, t, dt); t += dt
     s = d.state["b"]
-    assert 0.0 < s["actual_mm"] < s["target_mm"] and s["actual_mm"] <= cfg.brace_stroke_rate_mm_s * 1.1
+    assert s["target_mm"] < 0.0 and 0.0 < -s["actual_mm"] < -s["target_mm"] and -s["actual_mm"] <= cfg.brace_stroke_rate_mm_s * 1.1     # + pitch shortens the brace
     for _ in range(3000):
         deg = d.advance("b", 10.0, t, dt); t += dt
     assert abs(deg - 10.0) < 1e-3                          # arrives
@@ -320,9 +319,11 @@ def test_a5_model_text():
     ds.set_remote(1, {"hitch_on": True, "brace_frac": 0.5})
     assert ds.panels[0].brace_combined and abs(ds.panels[0].brace_deg - 0.5 * cfg.brace_pitch_range_deg) < 1e-9
     p = ds.panels[0]
-    p.brace_mm = 20.0                                                    # length mode: stroke through the lever arm
+    p.brace_mm = 20.0                                                    # length mode: the brace (above the bar) 20 mm longer
     r, f = p.brace_degs(cfg)
-    assert abs(r - np.degrees(np.arcsin(0.02 / cfg.brace_lever_m))) < 1e-9 and f == r
+    d, h = cfg.brace_d_m, cfg.brace_h_m
+    want = np.degrees(np.arcsin((d * d + h * h - (np.hypot(d, h) + 0.02) ** 2) / (2 * d * h)))
+    assert r < 0 and abs(r - want) < 1e-9 and f == r                      # longer brace above = drawbar pitched down
     ds.set_remote(1, {"brace_combined": False, "brace_front_frac": -1.0})
     assert not ds.panels[0].brace_combined and abs(ds.panels[0].brace_front_deg + cfg.brace_pitch_range_deg) < 1e-9
 

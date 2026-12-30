@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hitch_levels as hl
 import hitchview as HV
+from uiscale import ScaledCanvas
 
 
 class HitchWindow:
@@ -13,17 +14,20 @@ class HitchWindow:
         self.tk, self.ctl, self.sb = tk, ctl, sandbox
         self.visible = True
         self.hitch = 1
-        self._what, self._start = None, {}
+        self._what, self._start, self._at = None, {}, (0.0, 0.0)
         self.win = tk.Toplevel(parent)
         self.win.title("AGV hitch: levels L1 to L3, drag the handles")
         self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
         self.bar = tk.Frame(self.win)
         self.bar.pack(fill="x")
-        self.cv = tk.Canvas(self.win, width=HV.W, height=HV.H, bg="white", highlightthickness=0)
-        self.cv.pack()
+        fit = min(1.6, 0.9 * self.win.winfo_screenwidth() / HV.W, 0.82 * self.win.winfo_screenheight() / HV.H)
+        fit = min(fit, max(1.0, self.win.winfo_fpixels("1i") / 96.0))       # as large as the screen's text scaling, if it fits
+        self.cv = tk.Canvas(self.win, width=int(HV.W * fit), height=int(HV.H * fit), bg="white", highlightthickness=0)
+        self.cv.pack(fill="both", expand=True)                              # resizing the window resizes the drawing
+        self.cv.bind("<Configure>", lambda e: self.refresh())
         self.cv.bind("<ButtonPress-1>", self._press)
         self.cv.bind("<B1-Motion>", self._move)
-        self.cv.bind("<ButtonRelease-1>", lambda e: setattr(self, "_what", None))
+        self.cv.bind("<ButtonRelease-1>", self._release)
         self._build_bar()
 
     def set_visible(self, on: bool) -> None:
@@ -54,23 +58,33 @@ class HitchWindow:
     def _geom(self) -> hl.Geom:
         return hl.Geom.from_cfg(self.ctl.direct.cfg)
 
+    def scaled(self) -> ScaledCanvas:
+        """The drawing fitted to the canvas as it is now, centred."""
+        w, h = self.cv.winfo_width(), self.cv.winfo_height()
+        if w < 50 or h < 50:                                                # not laid out yet
+            w, h = int(self.cv.cget("width")), int(self.cv.cget("height"))
+        f = max(0.3, min(w / HV.W, h / HV.H))
+        return ScaledCanvas(self.cv, f, 0.5 * (w - HV.W * f), 0.5 * (h - HV.H * f))
+
     def refresh(self) -> None:
         p = self._panel()
+        sc = self.scaled()
         if p is None:
-            self.cv.delete("all")
-            self.cv.create_text(HV.W / 2, HV.H / 2, text="This window is for the two-brace hitch of chassis A5.", fill="#666")
+            sc.delete("all")
+            sc.create_text(HV.W / 2, HV.H / 2, text="This window is for the two-brace hitch of chassis A5.", fill="#666")
             return
         st = getattr(getattr(self.sb, "brace_dyn", None), "state", {})
         screws = {e: st.get(n) for e, n in ((1, f"act_pitch_rear_{p.index}"), (2, f"act_pitch_front_{p.index + 1}"))}
         p.solve_l3(self.ctl.direct.cfg)          # so a paused sim still shows what a drag asks for
-        HV.draw(self.cv, self._geom(), p, screws)
+        HV.draw(sc, self._geom(), p, screws, tip=None if self._what is None else (self._what, *self._at))
 
     def _press(self, e) -> None:
         p = self._panel()
         if p is None:
             return
         g = self._geom()
-        what = HV.hit(g, p, e.x, e.y)
+        x, y = self.scaled().design(e.x, e.y)
+        what = HV.hit(g, p, x, y)
         if what is None:
             return
         if what[0] == "level":
@@ -79,12 +93,17 @@ class HitchWindow:
             p.l3_mode = hl.MODES[1 - hl.MODES.index(p.l3_mode)]
         else:
             q = HV.command(g, p)[what[1] - 1]
-            self._what, self._start = what, {"y": e.y, "mm": hl.stroke_mm(g, q)}
+            self._what, self._start, self._at = what, {"y": y, "mm": hl.stroke_mm(g, q)}, (x, y)
             HV.take(g, p, what[0])
         self.refresh()
 
     def _move(self, e) -> None:
         p = self._panel()
         if p is not None and self._what is not None:
-            HV.drag(self._geom(), p, self._what, self._start, e.x, e.y)
+            self._at = self.scaled().design(e.x, e.y)
+            HV.drag(self._geom(), p, self._what, self._start, *self._at)
             self.refresh()
+
+    def _release(self, _e) -> None:
+        self._what = None
+        self.refresh()

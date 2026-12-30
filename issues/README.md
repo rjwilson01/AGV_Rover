@@ -35,6 +35,6 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
 | 20261230_182800 | bug | Actuators window controls stay greyed: window on screen while hidden to the program | closed | high | Claude | ac827fa | [20261230_182800.md](20261230_182800.md) |
 | 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude | 4561dda | [20261230_190000.md](20261230_190000.md) |
-| 20261230_190001 | bug | A2 slide dynamics fails on newer numpy (float of an array) | closed | low |  |  | [20261230_190001.md](20261230_190001.md) |
+| 20261230_190001 | bug | A2 slide dynamics fails on newer numpy (float of an array) | closed | low |  | 8f7409d | [20261230_190001.md](20261230_190001.md) |
 | 20261230_200400 | bug | Pop-out windows did not open on Windows (font name with a space) | closed | high | Claude | 66de773 | [20261230_200400.md](20261230_200400.md) |
-| 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | closed | medium |  |  | [20261230_200401.md](20261230_200401.md) |
+| 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | closed | medium |  | 8f7409d | [20261230_200401.md](20261230_200401.md) |

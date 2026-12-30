@@ -6,6 +6,8 @@ so there are no threads). Closing the window just hides it; the viewer keeps run
 """
 from __future__ import annotations
 
+import sys
+
 import manual as M
 
 KEYSYMS = {
@@ -18,6 +20,18 @@ KEYSYMS = {
 REPEAT_FIRST_MS, REPEAT_MS, REFRESH_S = 350, 60, 0.1
 PAD_PX = 200                                       # joystick pad: a square this many pixels across (stick range = the whole square)
 KNOB_R = 9
+
+
+def _shown_outside(toplevel) -> bool:
+    """Windows only: is this Tk window on screen although Tk hid it? A window-layout tool (make view runs one) can show a withdrawn
+    window; it would then accept clicks but never be refreshed, so its controls stay greyed."""
+    if sys.platform != "win32" or toplevel is None:
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.user32.IsWindowVisible(int(toplevel.wm_frame(), 16)))
+    except Exception:
+        return False
 
 
 class ControlWindow:
@@ -697,6 +711,9 @@ class ControlWindow:
             self.pause_var.set(self.ctl.pause_on_compression)
         self.text.delete("1.0", "end")
         self.text.insert("1.0", self.ctl.readout or "(readout appears once the simulation is running)")
+        for w in self.sub.values():                       # a hidden window that something else put on screen: adopt it
+            if w is not None and not w.visible and _shown_outside(getattr(w, "win", None)):
+                w.set_visible(True)
         for key, w in self.sub.items():                   # keep the tick boxes in step with windows closed by their X
             if w is not None and bool(self.sub_vars[key].get()) != w.visible:
                 self.sub_vars[key].set(w.visible)
@@ -721,6 +738,8 @@ class ControlWindow:
             self.refresh()
             self.root.update()
         except Exception:
+            import traceback
+            traceback.print_exc()                      # say why the pop-out windows are about to stop updating
             self.alive = False
         return self.alive
 

@@ -171,6 +171,7 @@ Example: `20-20+t_wide_uturn`.
 | `--plotjuggler` | launch PlotJuggler (off by default) |
 | `--freecad` | animate the FreeCAD train from the simulation (starts FreeCAD; needs make parts first) |
 | `--selfcheck` | measure the sign conventions with short open-loop moves, then exit |
+| `--no-bug` | with --selfcheck: a failure does not raise a bug issue |
 | `--view` | MANUAL review: show the model (preset + the first --tests group) with physics running and every actuator on keyboard hot keys (listed on screen); no controller, CSV or PlotJuggler |
 | `--base` | with --view (default fixed): 'fixed' welds the lead trailer to the world (only hitches/bars/wheels move), 'planar' lets it slide in x and y only, 'free' is normal |
 | `--no-friction` | with --view: frictionless floor (floor friction 0 and condim=1 on all geoms) |

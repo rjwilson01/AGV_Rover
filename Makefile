@@ -18,7 +18,7 @@ SPEED      ?=                           #? , --speed 5 , --speed 0 (0 = as fast 
 # Might only apply to view
 LEADFIX    ?= free                 #?  free, fixed
 
-FC_GOALS := view run_timed_test run_normal run_step_response
+FC_GOALS := view view_anyway run_timed_test run_normal run_step_response
 MJDIR := Subdesigns
 # Binaries (.FCStd) live in the OneDrive mirror of Subdesigns, computed from the clone path by agv_paths.py (no junctions or links:
 # they upset git and OneDrive).  Only asked for when a goal needs it.
@@ -35,7 +35,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
+all: docs compile selfcheck bugtest guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -65,7 +65,7 @@ stamps/.compile.stamp: $(PY_FILES)
 
 # The real check is main.py --selfcheck (short open-loop manoeuvres in MuJoCo, exit status 1 on any FAIL, which stops the make: no stamp is written, so
 # the next make runs it again).  selfcheck.py itself is only a library.  The stamp is not tied to CONTROLLER: make -B selfcheck, or run_self_test, to force it.
-SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1-
+SELFCHECK_CMD = $(PYTHON) $(TRACE) main.py $(CONTROLLER) --selfcheck --tests 1- $(NO_BUG)
 
 selfcheck: stamps/.selfcheck.stamp dims ## run the sign-convention self-check (only if code or configs changed) and the dimension links
 
@@ -74,9 +74,27 @@ stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.
 	$(SELFCHECK_CMD)
 	$(PYTHON) -c "open('$@', 'w').close()"
 
-view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
+define OPEN_VIEW
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) --base $(LEADFIX)
+endef
+
+view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
+	$(OPEN_VIEW)
+
+# the leading - carries on after a failed check; NO_BUG stops that run raising a bug.  A syntax error (compile) still stops it.
+.PHONY: view_anyway
+view_anyway: compile $(FC_DEP)  ## open the sandbox even if the selfcheck or dimension check fails (no bug raised)
+	-$(MAKE) --no-print-directory -k selfcheck NO_BUG=--no-bug
+	$(OPEN_VIEW)
+
+# the automatic bug raised by a failed selfcheck: one per set of failures (writes only to a temporary folder)
+.PHONY: bugtest
+bugtest: stamps/.bugtest.stamp
+
+stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test_selfcheck_bug.py
+	$(PYTHON) test_selfcheck_bug.py
+	$(PYTHON) -c "open('$@', 'w').close()"
 
 # The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
 .PHONY: guitest

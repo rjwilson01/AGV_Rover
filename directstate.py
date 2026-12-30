@@ -295,7 +295,7 @@ class DirectState:
             if name not in acts:
                 return default
             try:
-                return float(data.actuator(name).ctrl)
+                return float(np.asarray(data.actuator(name).ctrl).item())
             except (TypeError, ValueError):
                 return default
 

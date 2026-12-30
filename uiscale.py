@@ -3,9 +3,10 @@ PIXELS (negative Tk sizes) so that Windows screen scaling cannot make the text o
 from __future__ import annotations
 
 
-def font_px(spec, z: float):
+def font_px(spec, z: float, split=None):
     """('TkDefaultFont', 9, 'bold') or 'Courier 8' (points) -> the same font in pixels at zoom z. Already-pixel (negative) sizes are kept."""
-    parts = list(spec) if isinstance(spec, (tuple, list)) else str(spec).split()     # cget may return a Tcl_Obj
+    # cget may return a Tcl_Obj or a string like "{Segoe UI} 9 bold": split those as Tcl lists (pass a widget's tk.splitlist)
+    parts = list(spec) if isinstance(spec, (tuple, list)) else list((split or str.split)(str(spec)))
     for i in range(1, len(parts)):
         try:
             size = int(str(parts[i]))
@@ -63,7 +64,7 @@ def zoom_column(cv, z: float) -> None:
     for item in cv.find_all():
         kind = cv.type(item)
         if kind == "text":
-            cv.itemconfig(item, font=font_px(cv.itemcget(item, "font"), z))
+            cv.itemconfig(item, font=font_px(cv.itemcget(item, "font"), z, cv.tk.splitlist))
         elif kind == "line":
             cv.itemconfig(item, width=float(cv.itemcget(item, "width")) * z)
 
@@ -71,7 +72,7 @@ def zoom_column(cv, z: float) -> None:
         for child in w.winfo_children():
             keys = child.keys()
             if "font" in keys:
-                child.config(font=font_px(child.cget("font"), z))
+                child.config(font=font_px(child.cget("font"), z, child.tk.splitlist))
             if child.winfo_class() == "Scale":
                 child.config(length=int(round(130 * z)), width=max(4, int(round(9 * z))), sliderlength=max(7, int(round(12 * z))),
                              highlightthickness=0, borderwidth=1)

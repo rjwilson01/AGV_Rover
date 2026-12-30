@@ -30,11 +30,11 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261228_190136 | feat | in view mode be able to load a path and have a "single step" slow mode | open | medium | Claude |  | [20261228_190136.md](20261228_190136.md) |
 | 20261230_124901 | feat | Graphical hitch window with levels L1 to L3 | in-progress | high | Claude |  | [20261230_124901.md](20261230_124901.md) |
 | 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
-| 20261230_190001 | bug | A2 slide dynamics fails on newer numpy (float of an array) | open | low |  |  | [20261230_190001.md](20261230_190001.md) |
-| 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | open | medium |  |  | [20261230_200401.md](20261230_200401.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
 | 20261230_182800 | bug | Actuators window controls stay greyed: window on screen while hidden to the program | closed | high | Claude | ac827fa | [20261230_182800.md](20261230_182800.md) |
 | 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude | 4561dda | [20261230_190000.md](20261230_190000.md) |
+| 20261230_190001 | bug | A2 slide dynamics fails on newer numpy (float of an array) | closed | low |  |  | [20261230_190001.md](20261230_190001.md) |
 | 20261230_200400 | bug | Pop-out windows did not open on Windows (font name with a space) | closed | high | Claude | 66de773 | [20261230_200400.md](20261230_200400.md) |
+| 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | closed | medium |  |  | [20261230_200401.md](20261230_200401.md) |

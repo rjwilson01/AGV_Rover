@@ -10,8 +10,9 @@ Conventions being verified (x forward, y left, z up, yaw counter-clockwise posit
                    hinges are commanded to the matching steady-state pose.)
   3. consistency : the controller's hinge command for a left turn is negative
 """
-import time
 import csv
+import re
+import time
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +30,9 @@ CORNERS = (("tl", 1.0, 1.0), ("tr", -1.0, 1.0), ("bl", 1.0, -1.0), ("br", -1.0, 
 class _Rig:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.model = mujoco.MjModel.from_xml_string(generate_mujoco_xml(cfg))
+        # flat floor: the ruts lie on one side of each turn and would spoil the left/right comparison
+        xml = re.sub(r'\s*<geom name="rut_\d+"[^>]*/>', "", generate_mujoco_xml(cfg))
+        self.model = mujoco.MjModel.from_xml_string(xml)
         self.data = mujoco.MjData(self.model)
         self.n = cfg.num_trailers
         self.joints = {self.model.joint(i).name for i in range(self.model.njnt)}
@@ -140,7 +143,7 @@ def _ramp(t, secs=1.0):
     return min(1.0, t / secs)
 
 
-def run_selfcheck(cfg, out_path: Path) -> bool:
+def run_selfcheck(cfg, out_path: Path, raise_bug: bool = True) -> bool:
     verdicts, ok_all = [], True
 
     def verdict(name, passed, detail):
@@ -153,7 +156,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
 
     # 1+2. hinge: positive yaw command -> positive IR yaw (peak response), follower displaced to -y.
     #      Wheels are held (zero speed command), so judge the PEAK in the first 1.5 s, not the end value.
-    if cfg.bar_yaw_control:
+    if cfg.bar_yaw_control and cfg.bar_yaw_kp > 0:
         for sign in (+1.0, -1.0):
             rig = _Rig(cfg)
             rig.step("1_hinge_settle", 0.5)
@@ -171,7 +174,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
                     peak_lat * sign < -0.02, f"peak follower lateral offset in the lead frame {peak_lat:+.3f} m")
             rows += rig.rows
     else:
-        verdicts.append("SKIP | hinge tests need bar_yaw_control (chassis B)")
+        verdicts.append("SKIP | hinge tests need driven tube yaw (bar_yaw_control and yaw_kp > 0)")
         print(verdicts[-1])
 
     # 3. whole chain, both turn directions: controller wheel law + controller hinge command (physical sign) together.
@@ -247,4 +250,7 @@ def run_selfcheck(cfg, out_path: Path) -> bool:
         w.writeheader()
         w.writerows(rows)
     print(f"Saved {out_path}")
+    if raise_bug and not ok_all:
+        import selfcheck_bug
+        selfcheck_bug.report(cfg.chassis_type, [v for v in verdicts if v.startswith("FAIL")])
     return ok_all

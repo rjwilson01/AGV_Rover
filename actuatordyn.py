@@ -101,7 +101,7 @@ class SlideDynamics:
         for name in sb.actuators:
             if not name.startswith("act_slide_"):
                 continue
-            tgt = float(data.actuator(name).ctrl) * 1000.0
+            tgt = float(np.asarray(data.actuator(name).ctrl).item()) * 1000.0
             act = screw_advance(self.rng, self._q, self._s, self._hold, name, tgt, t, dt, cfg.slide_stroke_rate_mm_s, cfg.slide_delay_s,
                                 cfg.slide_backlash_mm, cfg.slide_noise_mm, sw.exist, sw.noise)
             self.state[name] = dict(target_mm=tgt, actual_mm=act)

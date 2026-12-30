@@ -67,8 +67,8 @@ def main():
         from selfcheck import run_selfcheck
         files = parse_sequence(args.tests)[-1].active_files if args.tests else ()
         cfg = load_config(args.preset, test_files=files, set_overrides=args.set)
-        ok = run_selfcheck(cfg, base_dir / "sim_test_log.csv")
-        return 0 if ok else 1
+        ok = run_selfcheck(cfg, base_dir / "sim_test_log.csv", raise_bug=not args.no_bug)
+        sys.exit(0 if ok else 1)        # non-zero stops make
 
     # ---- plan every segment up front so a typo in any test file fails before anything runs
     if args.tests:

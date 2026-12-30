@@ -17,6 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--plotjuggler", action="store_true", help="launch PlotJuggler (off by default)")
     parser.add_argument("--freecad", action="store_true", help="animate the FreeCAD train from the simulation (starts FreeCAD; needs make parts first)")
     parser.add_argument("--selfcheck", action="store_true", help="measure the sign conventions with short open-loop moves, then exit")
+    parser.add_argument("--no-bug", action="store_true", help="with --selfcheck: a failure does not raise a bug issue")
     parser.add_argument("--view", action="store_true",
                         help="MANUAL review: show the model (preset + the first --tests group) with physics running and every actuator "
                              "on keyboard hot keys (listed on screen); no controller, CSV or PlotJuggler")

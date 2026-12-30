@@ -113,6 +113,28 @@ def check_shown_from_outside(rig: Rig) -> None:
     check_ticks(rig)
 
 
+def check_turn_to_angle(rig: Rig) -> None:
+    """Turn-to-angle mode: each chassis reaches the asked yaw to the drawbar, then stops turning."""
+    for index, target in ((1, 12.0), (2, -12.0)):
+        rig.act._all_off()
+        panel = rig.sb.ctl.direct.panels[index - 1]
+        panel.set_wheel_level(3)
+        panel.joy[:] = [0.0, 0.0]
+        panel.yaw_mode, panel.yaw_target = True, target
+        rig.step(10)
+        assert "yaw deg" in rig.enabled(index), "the yaw slider is not live"
+        for _ in range(3000):
+            rig.sb.step()
+            for _ in range(5):
+                mujoco.mj_step(rig.model, rig.data)
+        rig.step()
+        assert abs(panel.yaw_now - target) < 1.5, f"chassis {index}: asked {target:+.0f} deg, at {panel.yaw_now:+.1f}"
+        assert panel.yaw_diff == 0.0 or abs(panel.yaw_now - target) > 0.4, "still turning after arriving"
+        panel.yaw_mode = False
+        panel.set_wheel_level(0)
+    rig.step()
+
+
 def check_readouts(rig: Rig) -> None:
     assert "target     --" not in rig.texts(), "brace readout never filled in"
     assert "chassis     absent" not in rig.texts(), "IMU readout never filled in"
@@ -171,7 +193,7 @@ def check_actuator_resize(rig: Rig) -> None:
 def main() -> int:
     rig = Rig()
     failed = 0
-    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize):
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_turn_to_angle):
         rig.errors.clear()
         try:
             check(rig)

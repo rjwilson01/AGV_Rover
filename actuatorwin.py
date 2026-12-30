@@ -470,6 +470,33 @@ class ActuatorWindow:
         self._level_tag(c, 3)
         c.y += type(self).PAD + 4
 
+    def _turn_to(self, c, p, level):
+        """L3 second mode: a yaw angle to the drawbar; the wheels turn the chassis until it is there, then stop turning."""
+        tk = self.tk
+        fr = tk.Frame(c.cv)
+        self._put(c, fr)
+        self._check(fr, "turn to angle", p, "yaw_mode", p.index)
+        tk.Label(fr, text="yaw deg", font=SMALL).pack(side="left")
+        sc = tk.Scale(fr, from_=35, to=-35, resolution=1, orient="horizontal", length=130, width=9, sliderlength=12,
+                      font=("TkDefaultFont", 7), command=lambda v: setattr(p, "yaw_target", float(v)) if live() else None)
+        sc.set(p.yaw_target)
+        sc.pack(side="left")
+        now = tk.Label(fr, text="", width=12, anchor="w", font=MONO, fg=GREY)
+        now.pack(side="left")
+        live = lambda: level() == 3 and p.yaw_mode
+        state = {"en": None}
+
+        def upd():
+            if state["en"] != live():
+                state["en"] = live()
+                sc.config(state="normal" if state["en"] else "disabled", troughcolor=EDIT_BG if state["en"] else "#d9d9d9")
+            t = "now --" if p.yaw_now is None else "now {:+5.1f}".format(p.yaw_now)
+            if now.cget("text") != t:
+                now.config(text=t)
+        upd()
+        self.syncs[p.index].append(upd)
+        c.y += ROW_H
+
     # -- wheels ------------------------------------------------------------------------------------------------------------
     def _wheels(self, c, p) -> None:
         cfg = self.ctl.direct.cfg
@@ -522,6 +549,7 @@ class ActuatorWindow:
         c.cv.create_line(X0 - 2, c.y - ROW_H * 3, X0 - 2, c.y - 6, fill=BLUE, width=2)           # the terms that are summed
         # L3 combined
         self._pad(c, p, level)
+        self._turn_to(c, p, level)
         self._bus(c, p, 3, "wheels", level, p.set_wheel_level, "pose_corr", "pose corr")
 
         def imu():

@@ -1,3 +1,5 @@
+import re
+
 from bar_geometry import bar_packaging_warnings, pivot_x_m, validate_bar_config, warn_once
 from config import AGVConfig, CHASSIS_WITH_BARS, CHASSIS_NO_CABLES
 
@@ -437,6 +439,9 @@ def _with_cad_meshes(xml: str, cfg: AGVConfig) -> str:
 
 def generate_mujoco_xml(cfg: AGVConfig) -> str:
     xml = _generate_mujoco_xml(cfg)
+    if cfg.chassis_type == "A5":        # A5 has no ball joint and no cables: hide the centre-joint marker and the unused cable points
+        xml = re.sub(r'(<geom name="hitch_\d+_ball"[^>]*?)/>', r'\1 rgba="0 0 0 0"/>', xml)
+        xml = re.sub(r'(<site name="j_t\d+_[^>]*?)/>', r'\1 rgba="0 0 0 0"/>', xml)
     return _with_cad_meshes(xml, cfg) if cfg.view_meshes else xml
 
 

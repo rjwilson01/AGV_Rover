@@ -73,10 +73,11 @@ class ControlWindow:
         wf.pack(fill="x", padx=6, pady=2)
         self.sub = {}
         self.sub_vars = {}
-        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = self.actwin = None
+        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = self.actwin = self.hitchwin = None
         has_levels = bool(sandbox is not None and hasattr(sandbox.controller, "measured_world") and getattr(sandbox.cfg, "control_levels", False))
-        self._want = dict(zip(("forces", "config", "params", "levels", "plates", "actuators"), tuple(show) + (has_levels, True, False)))
-        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates"), ("actuators", "Actuators")):
+        self._want = dict(zip(("forces", "config", "params", "levels", "plates", "actuators", "hitch"), tuple(show) + (has_levels, True, False,
+                                                                                          getattr(sandbox and sandbox.cfg, "chassis_type", "") == "A5")))
+        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates"), ("actuators", "Actuators"), ("hitch", "Hitch (graphical)")):
             var = tk.BooleanVar(value=bool(self._want[key]))
             self.sub_vars[key] = var
             tk.Checkbutton(wf, text=label, variable=var, command=lambda k=key: self._toggle_sub(k)).pack(side="left")
@@ -347,8 +348,10 @@ class ControlWindow:
         if sandbox is not None:
             from actuatorwin import ActuatorWindow
             self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk, on_tune=self._tune, on_flag=self._flag_to_param)
+            from hitchwin import HitchWindow
+            self.hitchwin = HitchWindow(self.root, ctl, sandbox, tk)
         self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin,
-                    "actuators": self.actwin}
+                    "actuators": self.actwin, "hitch": self.hitchwin}
         for key, w in self.sub.items():
             if w is not None:
                 w.set_visible(bool(self._want[key]))
@@ -467,6 +470,8 @@ class ControlWindow:
             self.plateswin.rebind(ctl, sandbox)
         if self.actwin is not None:
             self.actwin.rebind(ctl, sandbox)
+        if self.hitchwin is not None:
+            self.hitchwin.rebind(ctl, sandbox)
         for w in (self.configwin, self.paramwin):
             if w is not None:
                 w.refresh(force=True)
@@ -703,6 +708,8 @@ class ControlWindow:
             self.plateswin.refresh()
         if self.actwin is not None and self.actwin.visible:
             self.actwin.refresh()
+        if self.hitchwin is not None and self.hitchwin.visible:
+            self.hitchwin.refresh()
 
     def update(self) -> bool:
         """Call every frame. False once the window has been closed."""

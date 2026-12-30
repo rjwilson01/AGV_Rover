@@ -163,6 +163,12 @@ class A2Controller(BaseSnakeController):
         rows = lv.trail_world(S, X, Y, s, arcs[1:])
         return [(x, y, hdg)] + [(rx, ry, rt) for rx, ry, rt, _ in rows], [None] + [rk for *_, rk in rows], (S, X, Y, s)
 
+    def _rigid_auto(self, kappa_at, p: float, reach: float):
+        """A5 Level 2 on the commanded curvature history."""
+        def pose_at(a):
+            return lv.level2_poses(kappa_at, [a])[0]
+        return lv.rigid_poses(pose_at, self.num_trailers, p, reach)
+
     def _levels_step(self, v_cmd: float, kappa: float):
         """Layered control (snake_levels.py): L1 per-chassis curvature, L2 desired poses, L3 wheels, L4 bars. A2 only."""
         cfg = self.cfg
@@ -175,11 +181,22 @@ class A2Controller(BaseSnakeController):
         kappas[0] = float(kappa)
         auto = lv.level2_poses(kappa_at, arcs)
         trail_pts = None
+        p_piv = pivot_x_m(cfg)
+        rigid = cfg.chassis_type == "A5"                       # one straight drawbar: no joint in the middle to take a bend
+        reach = spacing - 2.0 * p_piv
+        if rigid:
+            auto, arcs = self._rigid_auto(kappa_at, p_piv, reach)
+            kappas = [float(kappa)] + [float(kappa_at(a)) for a in arcs[1:]]
         mt = self._measured_trail(arcs) if cfg.levels_trail == "measured" else None
         if mt is not None:                                    # the followers' path = where the lead really went
             world, ks, (S, X, Y, s_now) = mt
             kappas = [float(kappa)] + [float(k) for k in ks[1:]]
             auto = lv.poses_to_lead_frame(world)
+            if rigid:                                         # solve on the real trail: the chord from the lead as it is now
+                def pose_at(a):
+                    return lv.poses_to_lead_frame([world[0], lv.trail_world(S, X, Y, s_now, [a])[0][:3]])[1]
+                auto, arcs = lv.rigid_poses(pose_at, self.num_trailers, p_piv, reach)
+                kappas = [float(kappa)] + [float(k) for *_, k in lv.trail_world(S, X, Y, s_now, arcs[1:])]
             t_arcs = [0.25 * n for n in range(1, int((arcs[-1] + 0.5 * spacing) / 0.25) + 1)]
             tw = lv.trail_world(S, X, Y, s_now, t_arcs)
             trail_pts = lv.poses_to_lead_frame([world[0]] + [(a_, b_, c_) for a_, b_, c_, _ in tw])
@@ -198,8 +215,10 @@ class A2Controller(BaseSnakeController):
             wheels, states = lv.level3_wheels(v_cmd, kappas, cfg.wheel_radius_m, cfg.track_width_m)
             if measured is not None:
                 errors = lv.pose_errors(poses, measured)
-        p_piv = pivot_x_m(cfg)
-        bars = lv.level4_bars(poses, p_piv, cfg.rear_bar_range_m, cfg.front_bar_range_m, self._ground_limited_bars)
+        if rigid:
+            bars = lv.rigid_bars(poses, p_piv, cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1])
+        else:
+            bars = lv.level4_bars(poses, p_piv, cfg.rear_bar_range_m, cfg.front_bar_range_m, self._ground_limited_bars)
         joint_yaws, bar_lengths, bar_yaws = [], [], []
         for l_r, l_f, yr, yf, psi in bars:
             joint_yaws.append(float(np.clip(psi, self.yaw_min_rad, self.yaw_max_rad)))
@@ -207,9 +226,17 @@ class A2Controller(BaseSnakeController):
             bar_yaws.append((float(np.clip(yr, self.rear_yaw_min_rad, self.rear_yaw_max_rad)),
                              float(np.clip(yf, self.front_yaw_min_rad, self.front_yaw_max_rad))))
         trail_arcs = [0.25 * n for n in range(int((arcs[-1] + 0.5 * spacing) / 0.25) + 1)]
-        self.last_levels = {"kappa": kappas, "poses": poses, "auto_poses": auto, "manual": manual is not None, "measured": measured,
+        points = lv.level4_points(poses, p_piv, bars)
+        if rigid:                                             # drawn pivot to pivot; the "ball" is the roll joint on that line
+            points = []
+            for j in range(len(poses) - 1):
+                (xa, ya, ta), (xb, yb, tb) = poses[j], poses[j + 1]
+                rp = [float(xa - p_piv * np.cos(ta)), float(ya - p_piv * np.sin(ta))]
+                fp = [float(xb + p_piv * np.cos(tb)), float(yb + p_piv * np.sin(tb))]
+                points.append((rp, [0.5 * (rp[0] + fp[0]), 0.5 * (rp[1] + fp[1])], fp))
+        self.last_levels = {"rigid_reach": reach if rigid else None, "kappa": kappas, "poses": poses, "auto_poses": auto, "manual": manual is not None, "measured": measured,
                             "errors": errors, "states": list(states), "wheels": list(wheels), "bars": bars,
-                            "bar_points": lv.level4_points(poses, p_piv, bars), "arcs": arcs,
+                            "bar_points": points, "arcs": arcs,
                             "trail": trail_pts if trail_pts is not None else lv.level2_poses(kappa_at, trail_arcs, du=0.25)}
         self.last_follow_states = states
         self.last_joint_yaws = list(joint_yaws)

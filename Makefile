@@ -171,6 +171,7 @@ $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/tr
 
 $(eval $(call AUTO_COMMIT_RULE,$(MJDIR)/BOM.csv))
 $(eval $(call AUTO_COMMIT_RULE,sim_test_log.csv))
+$(eval $(call AUTO_COMMIT_RULE,docs/design.html))
 
 
  
@@ -253,10 +254,12 @@ define SYNC_PULL
 endef
 define SYNC_PUSH
 	git push $(1) main
-
 endef
 
 sync-all: issue-commit  ## commit issues, pull from every remote, then push to every remote
 	$(foreach r,$(SYNC_REMOTES),$(call SYNC_PULL,$(r)))
 	$(MAKE) issue-commit
 	$(foreach r,$(SYNC_REMOTES),$(call SYNC_PUSH,$(r)))
+
+.PHONY: AllAutoDepends
+AllAutoDepends: $(AUTO_COMMIT_STAMPS)  ## build and auto-commit every registered file

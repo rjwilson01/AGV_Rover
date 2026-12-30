@@ -1,0 +1,275 @@
+"""Drawing, hit testing and dragging for the graphical Hitch window (hitchwin.py). No Tk here: draw() takes any canvas with the usual
+create_* / delete methods, so it can be tested headless (test_hitch.py).
+
+SIDE view, lead to the right: chassis 1's rear end on the right, chassis 2's front end on the left, the rigid drawbar between the two
+pivots and a brace under each end. Solid = measured, dashed blue = where the present command should come to rest (flat straight pair).
+Every handle can be dragged, and dragging it takes that level:
+    big circle on a chassis     L3  that chassis's pitch
+    diamond on the drawbar      L2  the drawbar pitch relative to that chassis
+    square on a brace           L1  that brace's stroke (drag down = longer)
+The brace struts are schematic (the real brace geometry is not drawn yet); the stroke numbers are what the model uses.
+"""
+from __future__ import annotations
+
+import math
+
+import hitch_levels as hl
+
+W, H = 1080, 640
+S = 215.0                       # px per metre
+X1, GROUND = 930.0, 330.0       # chassis 1's axle on screen
+CHASSIS_HALF_L, CHASSIS_HALF_H, WHEEL_R = 0.45, 0.12, 0.15
+L3_LIMIT_DEG = 30.0
+BLUE, INK, GREY, AMBER, RED = "#1f5fbf", "#222222", "#8a8a8a", "#d9822b", "#c0392b"
+LADDER = (("L3", "chassis pitches"), ("L2", "drawbar pitch"), ("L1", "brace length"), ("Algorithm", "braces held level"))
+LAD_X, LAD_Y, LAD_W, LAD_H = 14, 14, 150, 34
+MODE_BOX = (178, 14, 448, 48)
+
+
+def px(x: float, z: float) -> tuple[float, float]:
+    """Metres (x from chassis 1's axle, + forward; z above the axle height) -> canvas."""
+    return X1 + x * S, GROUND - z * S
+
+
+def axle_x(g: hl.Geom, end: int) -> float:
+    return 0.0 if end == 1 else -(g.bar_m + 2.0 * g.pivot_m)
+
+
+def on_chassis(g: hl.Geom, end: int, pitch: float, x: float, z: float) -> tuple[float, float]:
+    """A point fixed to chassis `end` (x, z from its CENTRE) in metres on screen axes, the chassis pitched about its axle."""
+    t = math.radians(pitch)
+    zz = z + g.axle_drop_m
+    return axle_x(g, end) + x * math.cos(t) - zz * math.sin(t), x * math.sin(t) + zz * math.cos(t)
+
+
+def pivot(g: hl.Geom, end: int, pitch: float) -> tuple[float, float]:
+    return on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, 0.0)
+
+
+def brace_points(g: hl.Geom, end: int, pitch: float, q: float):
+    """(anchor on the chassis, point on the drawbar lever_m out from the pivot), metres. Under the bar, so + stroke looks longer."""
+    anchor = on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, -0.24)
+    bar = math.radians(pitch - q if end == 1 else pitch + q)          # drawbar pitch this end sees
+    px_, pz = pivot(g, end, pitch)
+    d = -1.0 if end == 1 else 1.0                                     # out along the bar: backwards from chassis 1, forwards from chassis 2
+    reach = max(g.lever_m, 0.30)
+    return anchor, (px_ + d * reach * math.cos(bar), pz + d * reach * math.sin(bar))
+
+
+def command(g: hl.Geom, panel) -> tuple[float, float]:
+    """(q1, q2) the panel asks of the braces right now (the algorithm holds them level)."""
+    if not panel.hitch_on:
+        return 0.0, 0.0
+    if panel.brace_mode.startswith("length"):
+        a = hl.angle_deg(g, panel.brace_mm)
+        return a, a if panel.brace_combined else hl.angle_deg(g, panel.brace_front_mm)
+    return panel.brace_deg, panel.brace_deg if panel.brace_combined else panel.brace_front_deg
+
+
+def level_name(panel) -> str:
+    if panel.l3_on:
+        return "L3"
+    if not panel.hitch_on:
+        return "Algorithm"
+    return "L1" if panel.brace_mode.startswith("length") else "L2"
+
+
+def measured(g: hl.Geom, panel) -> dict:
+    """The measured pose; before the first reading, the commanded one."""
+    f = panel.feed
+    if "pitch1" in f:
+        return f
+    th1, th2, _ = hl.settle(g, *command(g, panel))
+    q1, q2 = command(g, panel)
+    return dict(pitch1=th1, pitch2=th2, q1=q1, q2=q2, yaw1=0.0, yaw2=0.0, roll=0.0, rise=0.0)
+
+
+def handles(g: hl.Geom, panel) -> dict:
+    """{(level, end): canvas (x, y)}."""
+    m = measured(g, panel)
+    out = {}
+    for end in (1, 2):
+        th, q = m[f"pitch{end}"], m[f"q{end}"]
+        out[("L3", end)] = px(*on_chassis(g, end, th, CHASSIS_HALF_L if end == 1 else -CHASSIS_HALF_L, 0.0))
+        a, b = pivot(g, 1, m["pitch1"]), pivot(g, 2, m["pitch2"])
+        f = 0.27 if end == 1 else 0.73
+        out[("L2", end)] = px(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]))
+        p0, p1 = brace_points(g, end, th, q)
+        out[("L1", end)] = px(0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]))
+    return out
+
+
+def hit(g: hl.Geom, panel, x: float, y: float, radius: float = 16.0):
+    """What is under the pixel: ("L3"|"L2"|"L1", end), ("level", name), ("mode", None) or None."""
+    for i, (name, _) in enumerate(LADDER):
+        if LAD_X <= x <= LAD_X + LAD_W and LAD_Y + i * LAD_H <= y < LAD_Y + (i + 1) * LAD_H:
+            return "level", name
+    x0, y0, x1, y1 = MODE_BOX
+    if x0 <= x <= x1 and y0 <= y <= y1:
+        return "mode", None
+    best = min(handles(g, panel).items(), key=lambda kv: math.dist(kv[1], (x, y)))
+    return best[0] if math.dist(best[1], (x, y)) <= radius else None
+
+
+def take(g: hl.Geom, panel, name: str) -> None:
+    """Switch to a level without a jump: it starts from what is there now."""
+    q1, q2 = command(g, panel)
+    if name == "Algorithm":
+        panel.set_hitch_level(0)
+    elif name == "L3":
+        if not panel.l3_on:
+            th1, th2, _ = hl.settle(g, q1, q2, panel.feed.get("rise", 0.0))
+            panel.start_l3(th1, th2)
+    else:
+        panel.set_hitch_level(1 if name == "L1" else 2)
+        panel.brace_deg, panel.brace_front_deg = q1, q2
+        panel.brace_mm, panel.brace_front_mm = hl.stroke_mm(g, q1), hl.stroke_mm(g, q2)
+
+
+def drag(g: hl.Geom, panel, what, start: dict, x: float, y: float) -> None:
+    """Move the handle `what` = (level, end) to the pixel (x, y). `start` = {"y": press y, "mm": stroke at the press}."""
+    level, end = what
+    if level == "level" or level == "mode":
+        return
+    mx, mz = (x - X1) / S, (GROUND - y) / S
+    lim = g.limit_deg
+    clip = lambda v, a: max(-a, min(a, v))
+    if level == "L3":
+        take(g, panel, "L3")
+        x0, z0 = (CHASSIS_HALF_L if end == 1 else -CHASSIS_HALF_L), g.axle_drop_m
+        dx = mx - axle_x(g, end)
+        a, a0 = math.atan2(mz, dx), math.atan2(z0, x0)
+        th = clip(math.degrees(math.atan2(math.sin(a - a0), math.cos(a - a0))), L3_LIMIT_DEG)
+        setattr(panel, f"l3_pitch{end}", th)
+        return
+    if level == "L2":
+        take(g, panel, "L2")
+        m = measured(g, panel)
+        ox, oz = pivot(g, end, m[f"pitch{end}"])
+        bar = math.degrees(math.atan2(oz - mz, ox - mx) if end == 1 else math.atan2(mz - oz, mx - ox))
+        q = clip(m["pitch1"] - bar if end == 1 else bar - m["pitch2"], lim)
+        panel.brace_combined = False
+        if end == 1:
+            panel.brace_deg = q
+        else:
+            panel.brace_front_deg = q
+        return
+    take(g, panel, "L1")
+    mm = clip(start["mm"] + (y - start["y"]) * 0.5, hl.stroke_mm(g, lim))
+    panel.brace_combined = False
+    if end == 1:
+        panel.brace_mm = mm
+    else:
+        panel.brace_front_mm = mm
+
+
+# -- drawing ----------------------------------------------------------------------------------------------------------------
+def _poly(c, pts, **kw):
+    flat = []
+    for p in pts:
+        flat += list(px(*p))
+    c.create_polygon(*flat, **kw)
+
+
+def _line(c, a, b, **kw):
+    c.create_line(*px(*a), *px(*b), **kw)
+
+
+def _dot(c, at, r, **kw):
+    c.create_oval(at[0] - r, at[1] - r, at[0] + r, at[1] + r, **kw)
+
+
+def _pair(c, g: hl.Geom, th1, th2, q1, q2, ghost: bool):
+    dash = {"dash": (5, 4)} if ghost else {}
+    for end, th in ((1, th1), (2, th2)):
+        hlx, hh = CHASSIS_HALF_L, CHASSIS_HALF_H
+        corners = [on_chassis(g, end, th, a, b) for a, b in ((hlx, hh), (-hlx, hh), (-hlx, -hh), (hlx, -hh))]
+        _poly(c, corners, outline=BLUE if ghost else INK, fill="" if ghost else "#e8eef7", width=1 if ghost else 2, **dash)
+        if not ghost:
+            ax = px(axle_x(g, end), 0.0)
+            _dot(c, ax, WHEEL_R * S, outline="#444", fill="", width=5)
+            _dot(c, ax, 3, fill="#444", outline="")
+        p0, p1 = brace_points(g, end, th, q1 if end == 1 else q2)
+        _line(c, on_chassis(g, end, th, -g.pivot_m if end == 1 else g.pivot_m, -0.12), p0, fill=BLUE if ghost else INK, width=1 if ghost else 4, **dash)
+        _line(c, p0, p1, fill=BLUE if ghost else AMBER, width=1 if ghost else 6, **dash)
+    a, b = pivot(g, 1, th1), pivot(g, 2, th2)
+    _line(c, a, b, fill=BLUE if ghost else "#555", width=2 if ghost else 8, **dash)
+    if not ghost:
+        for p in (a, b):
+            _dot(c, px(*p), 6, fill="white", outline=INK, width=2)
+
+
+def _insets(c, m: dict):
+    """What is fed in: end yaws from above, centre roll from behind."""
+    y = 500.0
+    c.create_text(30, y - 62, anchor="w", text="fed in: yaw, seen from above", font=("TkDefaultFont", 9, "bold"), fill=INK)
+    y1, y2 = math.radians(m["yaw1"]), math.radians(m["yaw2"])
+    a = (330.0, y)                                                    # chassis 1 pivot
+    phi = math.pi + y1
+    b = (a[0] + 150 * math.cos(phi), a[1] - 150 * math.sin(phi))      # chassis 2 pivot
+    c.create_line(*a, *b, fill="#555", width=5)
+    for at, head, sgn in ((a, 0.0, 1.0), (b, y1 + y2, -1.0)):
+        ux, uy = math.cos(head), -math.sin(head)
+        cx, cy = at[0] + sgn * 30 * ux, at[1] + sgn * 30 * uy
+        pts = []
+        for s_, t_ in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            pts += [cx + 30 * s_ * ux - 22 * t_ * uy, cy + 30 * s_ * uy + 22 * t_ * ux]
+        c.create_polygon(*pts, outline=INK, fill="#e8eef7")
+        _dot(c, at, 4, fill="white", outline=INK)
+    c.create_text(30, y + 62, anchor="w", text=f"end 1 {m['yaw1']:+6.1f} deg    end 2 {m['yaw2']:+6.1f} deg", font=("Courier", 10), fill=INK)
+    c.create_text(470, y - 62, anchor="w", text="fed in: centre roll, seen from behind", font=("TkDefaultFont", 9, "bold"), fill=INK)
+    cx, r = 570.0, math.radians(m["roll"])
+    pts = []
+    for dx, dy in ((55, 20), (-55, 20), (-55, -20), (55, -20)):
+        pts += [cx + dx * math.cos(r) - dy * math.sin(r), y + dx * math.sin(r) + dy * math.cos(r)]
+    c.create_polygon(*pts, outline=INK, fill="#e8eef7")
+    c.create_line(cx - 90, y, cx + 90, y, fill=GREY, dash=(2, 3))
+    _dot(c, (cx, y), 4, fill="white", outline=INK)
+    c.create_text(470, y + 62, anchor="w", text=f"roll {m['roll']:+6.1f} deg    ground rise {m.get('rise', 0.0) * 100:+5.1f} cm",
+                  font=("Courier", 10), fill=INK)
+
+
+def draw(c, g: hl.Geom, panel, screws: dict | None = None) -> None:
+    c.delete("all")
+    m = measured(g, panel)
+    q1, q2 = command(g, panel)
+    now = level_name(panel)
+    c.create_line(0, GROUND + WHEEL_R * S, W, GROUND + WHEEL_R * S, fill="#bbbbbb", width=2)
+    for i, (name, what) in enumerate(LADDER):
+        y = LAD_Y + i * LAD_H
+        on = name == now
+        c.create_rectangle(LAD_X, y, LAD_X + LAD_W, y + LAD_H - 3, fill=BLUE if on else "#eef0f3", outline="#9aa3ad")
+        c.create_text(LAD_X + 8, y + (LAD_H - 3) / 2, anchor="w", text=name if name == "Algorithm" else f"{name}  {what}",
+                      font=("TkDefaultFont", 9, "bold" if on else "normal"), fill="white" if on else INK)
+    x0, y0, x1, y1 = MODE_BOX
+    c.create_rectangle(x0, y0, x1, y1, fill="#fff2cc", outline="#b08a2e")
+    c.create_text((x0 + x1) / 2, (y0 + y1) / 2, font=("TkDefaultFont", 9), fill=INK,
+                  text="L3 rule: share the angle equally" if panel.l3_mode == "share" else "L3 rule: hold each chassis pitch")
+    gq = hl.settle(g, q1, q2, m.get("rise", 0.0))
+    _pair(c, g, gq[0], gq[1], q1, q2, ghost=True)
+    _pair(c, g, m["pitch1"], m["pitch2"], m["q1"], m["q2"], ghost=False)
+    hs = handles(g, panel)
+    for (level, end), (hx, hy) in hs.items():
+        on = level == now
+        fill = BLUE if on else "white"
+        if level == "L3":
+            _dot(c, (hx, hy), 11, fill=fill, outline=BLUE, width=3)
+        elif level == "L2":
+            c.create_polygon(hx, hy - 11, hx + 11, hy, hx, hy + 11, hx - 11, hy, fill=fill, outline=BLUE, width=3)
+        else:
+            c.create_rectangle(hx - 8, hy - 8, hx + 8, hy + 8, fill=fill, outline=BLUE, width=3)
+    # numbers, one block per end, under the level they belong to: chassis 2 on the left, chassis 1 on the right
+    for end, q in ((1, q1), (2, q2)):
+        tx = px(axle_x(g, end) + (-0.25 if end == 1 else 0.25), 0.0)[0]
+        ask = f"  asked {getattr(panel, f'l3_pitch{end}'):+5.1f}" if panel.l3_on else ""
+        lim = "  AT LIMIT" if abs(q) >= g.limit_deg - 0.05 else ""
+        s = (screws or {}).get(end)
+        c.create_text(tx, 92, text=f"CHASSIS {end}", font=("TkDefaultFont", 10, "bold"), fill=INK)
+        c.create_text(tx, 112, text=f"L3 pitch {m[f'pitch{end}']:+6.1f} deg{ask}", font=("Courier", 10), fill=INK)
+        c.create_text(tx, 130, text=f"L2 bar   {m[f'q{end}']:+6.1f} deg  cmd {q:+5.1f}{lim}", font=("Courier", 10), fill=RED if lim else INK)
+        c.create_text(tx, 148, text=f"L1 stroke{(s['actual_mm'] if s else hl.stroke_mm(g, m[f'q{end}'])):+6.1f} mm   cmd {hl.stroke_mm(g, q):+5.1f}",
+                      font=("Courier", 10), fill=INK)
+    _insets(c, m)
+    c.create_text(W - 10, H - 10, anchor="se", justify="right", font=("TkDefaultFont", 8), fill=GREY,
+                  text="solid = measured   dashed blue = where the command should rest\n"
+                       "drag: circle = L3, diamond = L2, square = L1 (down = longer)   brace struts are schematic")

@@ -146,7 +146,9 @@ def draw(canvas, view: View, lev: dict | None, half_len: float, half_w: float, b
         canvas.create_text(top[0], top[1], anchor="s", font=("TkDefaultFont", 8), fill=col, text=f"{i + 1}: {_label_k(kappas[i])}")
     for j, (rp, ball, fp) in enumerate(lev.get("bar_points", [])):
         pts = [view.to_px(*rp), view.to_px(*ball), view.to_px(*fp)]
-        canvas.create_line(*pts[0], *pts[1], *pts[2], fill="black", width=3)
+        reach = lev.get("rigid_reach")                         # A5: one straight bar; dragged poses may ask for a length it does not have
+        wrong = reach is not None and abs(math.dist(rp, fp) - reach) > 0.02
+        canvas.create_line(*pts[0], *pts[1], *pts[2], fill="#c0392b" if wrong else "black", width=3, **({"dash": (6, 4)} if wrong else {}))
         bx, by = pts[1]
         canvas.create_oval(bx - 5, by - 5, bx + 5, by + 5, fill="black")
         if ball_measured and j < len(ball_measured) and ball_measured[j] is not None:
@@ -176,5 +178,10 @@ def levels_text(lev: dict | None) -> str:
             s += f" | v {states[i][0]:+.2f} w {states[i][1]:+.2f}"
         lines.append(s)
     for j, (l_r, l_f, yr, yf, psi) in enumerate(lev.get("bars", []), start=1):
+        if lev.get("rigid_reach") is not None:
+            rp, _, fp = lev["bar_points"][j - 1]
+            lines.append(f"hitch {j}: rigid drawbar {lev['rigid_reach']:.3f} m pivot to pivot (poses ask {math.dist(rp, fp):.3f}) | "
+                         f"hinge yaws rear {deg(yr):+6.1f} front {deg(-yf):+6.1f} | hitch yaw {deg(psi):+6.1f} deg")
+            continue
         lines.append(f"hitch {j}: bars rear {l_r:.3f} front {l_f:.3f} m | tubes rear {deg(yr):+6.1f} front {deg(yf):+6.1f} | hitch yaw {deg(psi):+6.1f} deg")
     return "\n".join(lines)

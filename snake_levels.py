@@ -135,6 +135,44 @@ def level3_pose_correction(v: float, kappas: Sequence[float], desired, measured,
     return wheels_from_states(states, wheel_radius, track), states, errs
 
 
+def rigid_poses(pose_at: Callable[[float], tuple[float, float, float]], n: int, p: float, reach: float, du: float = 0.05):
+    """Level 2 for a rigid drawbar (A5): each follower sits on the lead's trail where its front pivot is exactly `reach` from the leader's
+    rear pivot (both p from their chassis centres). pose_at(arc) -> (x, y, heading) of the trail, lead frame. The arc distance is solved,
+    not assumed, because the bar holds the pivot-to-pivot chord, not the length along the path. Returns (poses, arcs); the lead is first."""
+    poses, arcs = [(0.0, 0.0, 0.0)], [0.0]
+    for _ in range(n - 1):
+        x, y, t = poses[-1]
+        rx, ry = x - p * np.cos(t), y - p * np.sin(t)
+
+        def gap(a):
+            xb, yb, tb = pose_at(a)
+            return float(np.hypot(xb + p * np.cos(tb) - rx, yb + p * np.sin(tb) - ry)) - reach
+        lo, a, end = arcs[-1], arcs[-1] + du, arcs[-1] + 2.0 * (reach + 2.0 * p)
+        while a < end and gap(a) < 0.0:
+            lo, a = a, a + du
+        hi = a
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if gap(mid) < 0.0 else (lo, mid)
+        arcs.append(float(hi))
+        poses.append(tuple(float(c) for c in pose_at(hi)))
+    return poses, arcs
+
+
+def rigid_bars(poses, p: float, l_r: float, l_f: float):
+    """Level 4 for a rigid drawbar (A5): one straight bar from pivot to pivot, so each end's yaw is the angle from its chassis to that line.
+    Same tuple as level4_bars. l_r + l_f are the fixed lengths; nothing bends in the middle."""
+    res = []
+    for j in range(len(poses) - 1):
+        xa, ya, ta = poses[j]
+        xb, yb, tb = poses[j + 1]
+        dx = xb + p * np.cos(tb) - (xa - p * np.cos(ta))
+        dy = yb + p * np.sin(tb) - (ya - p * np.sin(ta))
+        phi = float(np.arctan2(dy, dx))
+        res.append((float(l_r), float(l_f), _wrap(phi - (ta + np.pi)), _wrap(phi + np.pi - tb), _wrap(tb - ta)))
+    return res
+
+
 def level4_points(poses, p: float, bars):
     """Where the level-4 command puts each hitch, in the lead's frame: (rear tube pivot, ball, front tube pivot), for drawing."""
     out = []

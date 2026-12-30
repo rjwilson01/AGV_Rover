@@ -65,6 +65,12 @@ class Panel:
     brace_front_mm: float = 0.0
     two_braces: bool = False         # A5: a pitch brace at each end of the bar
     bars_driven: bool = True         # False on A5: fixed length and passive yaw, so no length or yaw actuators to drive
+    l3_on: bool = False              # Hitch window level 3: the two chassis pitches below set the braces (hitch_levels.py)
+    l3_pitch1: float = 0.0           # deg, nose up +
+    l3_pitch2: float = 0.0
+    l3_mode: str = "share"           # hitch_levels.MODES
+    l3_wrote: tuple | None = None    # what L3 last put in the brace fields: anything else changing them takes over from L3
+    feed: dict = field(default_factory=dict)     # measured, fed into the hitch: yaw1, yaw2, roll, pitch1, pitch2, q1, q2 (deg), rise (m)
 
     # -- levels ------------------------------------------------------------------------------------------------------------
     # 0 = the algorithm drives it; otherwise the LOWEST level you edit by hand: 3 combined geometric (joystick, total yaw, pitch of both braces),
@@ -97,7 +103,33 @@ class Panel:
             return 1
         return 3 if all(flags) else 2
 
+    def _brace_fields(self) -> tuple:
+        return (self.hitch_on, self.brace_mode, self.brace_combined, self.brace_deg, self.brace_front_deg, self.brace_mm, self.brace_front_mm)
+
+    def start_l3(self, pitch1: float, pitch2: float) -> None:
+        """Hand the two chassis pitches to level 3."""
+        self.l3_on, self.l3_wrote = True, None
+        self.l3_pitch1, self.l3_pitch2 = float(pitch1), float(pitch2)
+
+    def solve_l3(self, cfg) -> None:
+        """L3 -> the brace fields every other window reads and writes. If one of them was changed elsewhere since, L3 lets go."""
+        if not self.l3_on:
+            return
+        if self.l3_wrote is not None and self.l3_wrote != self._brace_fields():
+            self.l3_on = False
+            return
+        import hitch_levels as hl
+        g = hl.Geom.from_cfg(cfg)
+        f = self.feed
+        q1, q2 = hl.solve(g, self.l3_pitch1, self.l3_pitch2, self.l3_mode, f.get("yaw1", 0.0), f.get("yaw2", 0.0), f.get("roll", 0.0),
+                          f.get("rise", 0.0))
+        self.hitch_on, self.brace_mode, self.brace_combined = True, BRACE_MODES[1], False
+        self.brace_deg, self.brace_front_deg = q1, q2
+        self.brace_mm, self.brace_front_mm = hl.stroke_mm(g, q1), hl.stroke_mm(g, q2)
+        self.l3_wrote = self._brace_fields()
+
     def set_hitch_level(self, level: int) -> None:
+        self.l3_on = False
         self.hitch_on = level != 0
         if level == 0:
             return
@@ -245,6 +277,7 @@ class DirectState:
         for p in self.panels:
             keep = (p.index, p.has_hitch, p.has_bars, p.has_cables, p.has_brace)
             fresh = Panel(*keep)
+            fresh.two_braces, fresh.bars_driven = p.two_braces, p.bars_driven
             fresh.len_rear, fresh.len_front = self.cfg.rear_bar_range_m[1], self.cfg.front_bar_range_m[1]
             p.__dict__.update(fresh.__dict__)
 
@@ -331,6 +364,26 @@ class DirectState:
             p.brace_mm, p.brace_front_mm = lev * float(np.sin(np.radians(br))), lev * float(np.sin(np.radians(bf)))
         p.set_hitch_level(level)
 
+    # -- what the hitch is fed --------------------------------------------------------------------------------------------
+    def measure_hitch(self, sb) -> None:
+        """Yaw at both ends, centre roll, chassis pitches and brace angles of every two-brace hitch, as the sensors report them."""
+        import hitch_levels as hl
+        for p in self.panels:
+            if not (p.has_hitch and p.two_braces):
+                continue
+            j = p.index
+            try:
+                enc = lambda n: float(np.degrees(sb.ctl.sensors.encoder(float(sb.data.joint(n).qpos.item()))))
+                got = dict(yaw1=enc(f"yaw_rear_{j}"), yaw2=enc(f"yaw_front_{j + 1}"), roll=enc(f"roll_front_{j + 1}"),
+                           q1=enc(f"pitch_rear_{j}"), q2=enc(f"pitch_front_{j + 1}"),
+                           pitch1=float(np.degrees(sb.chassis_pitch(j)[0])), pitch2=float(np.degrees(sb.chassis_pitch(j + 1)[0])))
+                g = hl.Geom.from_cfg(sb.cfg)
+                rise = hl.rise_from_measured(g, got["pitch1"], got["pitch2"], got["pitch1"] - got["q1"])
+                got["rise"] = p.feed.get("rise", 0.0) + 0.02 * (rise - p.feed.get("rise", 0.0))      # smoothed: IMU noise is in it
+                p.feed = got
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass                                                  # model without these joints (tests, reload)
+
     # -- apply to the model ------------------------------------------------------------------------------------------------
     def apply(self, sb, vmax: float) -> None:
         """Write the direct commands into the actuators, after the laws have written theirs."""
@@ -340,8 +393,10 @@ class DirectState:
         rad = np.deg2rad
         r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
         self.snapshot(sb)
+        self.measure_hitch(sb)
         for p in self.panels:
             i = p.index
+            p.solve_l3(cfg)
             torque = p.wheels_on and p.wheel_mode == WHEEL_MODES[0]
             if torque:
                 # Force at the wheel: the speed servo is told the wheel's own speed (zero error, no force) and the torque goes on the joint directly.

@@ -1,0 +1,107 @@
+"""The A5 hitch levels and the graphical window's drag handling (no Tk, no MuJoCo)."""
+import math
+
+import numpy as np
+
+import config
+import hitch_levels as hl
+import hitchview as HV
+import snake_levels as lv
+from directstate import DirectState
+
+CFG = config.load_config("A5")
+G = hl.Geom.from_cfg(CFG)
+
+
+class _Canvas:
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+
+def _R(axis, deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return np.array({"x": [[1, 0, 0], [0, c, -s], [0, s, c]], "y": [[c, 0, s], [0, 1, 0], [-s, 0, c]],
+                     "z": [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis])
+
+
+def test_total_brace_matches_the_joint_chain_with_yaw_and_roll():
+    for th1, q, y1, y2, roll in ((0, 5, 0, 0, 0), (4, 7, 20, -15, 8), (-6, -9, -30, -10, -12)):
+        r2 = _R("y", -th1) @ _R("z", y1) @ _R("y", q) @ _R("x", roll) @ _R("z", y2)
+        th2 = math.degrees(math.asin(r2[2, 0]))
+        assert abs(hl.total_brace_deg(th1, th2, y1, y2, roll) - q) < 1e-6
+
+
+def test_share_is_equal_until_a_limit_then_the_other_takes_the_rest():
+    assert hl.share(5.0, 5.0, 20.0) == (5.0, 5.0)
+    assert hl.share(26.0, 4.0, 20.0) == (20.0, 10.0)
+    assert hl.share(-4.0, -26.0, 20.0) == (-10.0, -20.0)
+    assert hl.share(30.0, 30.0, 20.0) == (20.0, 20.0)
+    assert np.allclose(hl.solve(G, 5.0, 0.0, "share"), (2.5, 2.5))
+
+
+def test_hold_meets_both_chassis_pitches():
+    for th1, th2 in ((5, 0), (0, 5), (-4, -6), (8, -3)):
+        a, b, _ = hl.settle(G, *hl.solve(G, th1, th2, "hold"))
+        assert abs(a - th1) < 1e-6 and abs(b - th2) < 1e-6
+
+
+def test_l3_drives_the_shared_brace_fields_and_lets_go_when_they_are_changed_elsewhere():
+    ds = DirectState(CFG)
+    p = ds.panels[0]
+    p.start_l3(6.0, -2.0)
+    p.solve_l3(CFG)
+    assert p.hitch_on and not p.brace_combined and p.brace_degs(CFG) == (p.brace_deg, p.brace_front_deg)
+    assert np.allclose(p.brace_degs(CFG), (4.0, 4.0))
+    assert p.hitch_level == 2                                   # what the Actuators window shows
+    p.brace_deg = 1.0                                           # its slider moved
+    p.solve_l3(CFG)
+    assert not p.l3_on and p.brace_deg == 1.0
+    p.start_l3(1.0, 0.0)
+    p.set_hitch_level(0)
+    assert not p.l3_on
+    ds.reset()
+    assert ds.panels[0].two_braces and not ds.panels[0].bars_driven
+
+
+def test_dragging_each_handle_takes_its_level():
+    ds = DirectState(CFG)
+    p = ds.panels[0]
+    for level in ("L3", "L2", "L1"):
+        for end in (1, 2):
+            p.set_hitch_level(0)
+            x, y = HV.handles(G, p)[(level, end)]
+            assert HV.hit(G, p, x, y) == (level, end)
+            HV.drag(G, p, (level, end), {"y": y, "mm": 0.0}, x, y + (20 if level == "L1" else -20))
+            p.solve_l3(CFG)
+            assert HV.level_name(p) == level
+            q = HV.command(G, p)
+            assert abs(q[end - 1]) > 0.5, (level, end, q)
+            HV.draw(_Canvas(), G, p)
+    # nose up on chassis 1 = chassis 1's brace positive; nose (front) up on chassis 2 = its brace negative
+    for end, sign in ((1, 1), (2, -1)):
+        p.set_hitch_level(0)
+        p.l3_mode = "hold"
+        x, y = HV.handles(G, p)[("L3", end)]
+        HV.drag(G, p, ("L3", end), {}, x, y - 20 if end == 1 else y + 20)
+        p.solve_l3(CFG)
+        assert sign * HV.command(G, p)[end - 1] > 0
+
+
+def test_rigid_drawbar_is_straight_and_the_right_length():
+    k = 0.25
+    pose = lambda a: lv.level2_poses(lambda d: k, [a])[0]
+    poses, arcs = lv.rigid_poses(pose, 3, 0.4, 2.4)
+    bars = lv.rigid_bars(poses, 0.4, 1.6, 1.6)
+    for j, (_, _, yr, yf, psi) in enumerate(bars):
+        (xa, ya, ta), (xb, yb, tb) = poses[j], poses[j + 1]
+        a = np.array([xa - 0.4 * math.cos(ta), ya - 0.4 * math.sin(ta)])
+        b = np.array([xb + 0.4 * math.cos(tb), yb + 0.4 * math.sin(tb)])
+        assert abs(np.linalg.norm(a - b) - 2.4) < 1e-6
+        assert abs(math.remainder(psi - (yr - yf), math.tau)) < 1e-9        # hinge angles (rear yr, front -yf) add up to the hitch yaw: nothing bends between
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("PASS", name)

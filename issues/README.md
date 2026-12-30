@@ -28,5 +28,8 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261228_182914 | feat | Allow grabbing of issue ID whilst is 2026-12-28 13:08:14 enough it should proba | open | low | Claude |  | [20261228_182914.md](20261228_182914.md) |
 | 20261228_183039 | bug | Slow refresh on click show in parameters | open | medium | Claude |  | [20261228_183039.md](20261228_183039.md) |
 | 20261228_190136 | feat | in view mode be able to load a path and have a "single step" slow mode | open | medium | Claude |  | [20261228_190136.md](20261228_190136.md) |
+| 20261230_124901 | feat | Graphical hitch window with levels L1 to L3 | in-progress | high | Claude |  | [20261230_124901.md](20261230_124901.md) |
+| 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
+| 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude |  | [20261230_124900.md](20261230_124900.md) |

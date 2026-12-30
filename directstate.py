@@ -182,7 +182,8 @@ class Panel:
         """(rear, front) brace pitch in deg that the sliders ask for. In length mode the stroke is turned into pitch by the lever arm."""
         if self.brace_mode == BRACE_MODES[1] or not self.two_braces:
             return self.brace_deg, (self.brace_deg if self.brace_combined else self.brace_front_deg)
-        conv = lambda mm: float(np.degrees(np.arcsin(np.clip(mm / 1000.0 / cfg.brace_lever_m, -1.0, 1.0))))
+        from hitch_levels import pitch_from_stroke_deg
+        conv = lambda mm: pitch_from_stroke_deg(cfg.brace_d_m, cfg.brace_h_m, mm)
         r = conv(self.brace_mm)
         return r, (r if self.brace_combined else conv(self.brace_front_mm))
 
@@ -360,8 +361,8 @@ class DirectState:
             if a.get("cable_mm"):
                 p.cable_mm.update(a["cable_mm"])
             p.len_rear, p.len_front, p.yaw_rear, p.yaw_front = rl, fl, yr, yf
-            lev = cfg.brace_lever_m * 1000.0
-            p.brace_mm, p.brace_front_mm = lev * float(np.sin(np.radians(br))), lev * float(np.sin(np.radians(bf)))
+            from hitch_levels import stroke_from_pitch_mm
+            p.brace_mm, p.brace_front_mm = (stroke_from_pitch_mm(cfg.brace_d_m, cfg.brace_h_m, q) for q in (br, bf))
         p.set_hitch_level(level)
 
     # -- what the hitch is fed --------------------------------------------------------------------------------------------

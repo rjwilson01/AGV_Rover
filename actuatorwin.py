@@ -15,6 +15,8 @@ from __future__ import annotations
 import numpy as np
 
 from directstate import CABLE_MODES, WHEEL_TORQUE_MAX_NM
+from hitch_levels import stroke_from_pitch_mm
+from uiscale import zoom_column
 
 SMALL, MONO = ("TkDefaultFont", 8), ("Courier", 8)
 GREY, GREEN, BLUE, EDIT_BG = "#808080", "#1d5e1d", "#3070c0", "#fff2cc"
@@ -56,7 +58,10 @@ class ActuatorWindow:
         self.visible = True
         self.win = tk.Toplevel(parent)
         self.win.title("AGV actuators: flow of levels, algorithms and sensors, one column per chassis")
-        self.win.geometry("1180x820")
+        sw, sh = int(self.win.winfo_screenwidth()), int(self.win.winfo_screenheight())     # int: test_direct mocks Tk
+        self.win.geometry(f"{min(1180, sw - 40)}x{min(820, sh - 100)}")     # never bigger than a laptop screen
+        self.zoom, self._rezoom_job = 1.0, None
+        self.win.bind("<Configure>", self._on_resize)
         self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
         self.ctl, self.sb = ctl, sandbox
         self._sv = {}
@@ -66,6 +71,24 @@ class ActuatorWindow:
     def set_visible(self, on: bool) -> None:
         self.visible = bool(on)
         (self.win.deiconify if on else self.win.withdraw)()
+
+    def fit_zoom(self) -> float:
+        """The zoom at which all columns fit across the window."""
+        n = max(1, len(self.ctl.direct.panels))
+        return max(0.6, min(2.0, (self.win.winfo_width() - 24) / (n * (COL_W + 8.0))))
+
+    def _on_resize(self, e) -> None:
+        if e.widget is self.win and e.width > 100:
+            if self._rezoom_job is not None:
+                self.win.after_cancel(self._rezoom_job)
+            self._rezoom_job = self.win.after(250, self.rezoom)             # once the dragging stops
+
+    def rezoom(self) -> None:
+        self._rezoom_job = None
+        z = self.fit_zoom()
+        if abs(z - self.zoom) > 0.03:
+            self.zoom = z
+            self._build()
 
     def rebind(self, ctl, sandbox) -> None:
         self.ctl, self.sb = ctl, sandbox
@@ -140,7 +163,7 @@ class ActuatorWindow:
         bar.pack(fill="x")
         tk.Button(bar, text="Everything back to the algorithms", command=self._all_off).pack(side="left", padx=4, pady=1)
         tk.Label(bar, text="data flows UP each column.  tick on an arrow = that level comes from below;  untick = you set it;  COPY = load the algorithm's value.",
-                 fg="#555", font=SMALL).pack(side="left")
+                 fg="#555", font=SMALL, anchor="w").pack(side="left", fill="x")
         outer = tk.Frame(self.win)
         outer.pack(fill="both", expand=True)
         cv = tk.Canvas(outer, highlightthickness=0)
@@ -177,7 +200,9 @@ class ActuatorWindow:
         self.syncs[p.index] = []
         self.sigs[p.index] = self._sig(p)
         self.cable_lbls.pop(p.index, None)
-        cv = self.tk.Canvas(holder, width=COL_W, height=3000, highlightthickness=0)
+        z = self.zoom
+        self.PAD, self.KNOB = int(round(type(self).PAD * z)), int(round(type(self).KNOB * z))      # joystick pads are built at size
+        cv = self.tk.Canvas(holder, width=int(COL_W * z), height=3000, highlightthickness=0)
         cv.pack()
         c = _Col(cv, p.index)
         self._title(c, f"CHASSIS {p.index}  wheels" + ("   - LEAD (driven by the main joystick)" if self._leader() == p.index else ""))
@@ -187,7 +212,8 @@ class ActuatorWindow:
             self._title(c, f"HITCH {p.index}-{p.index + 1}")
             self._hitch(c, p)
         self._sensor_lines(c)
-        cv.config(height=c.y + 6)
+        zoom_column(cv, z)
+        cv.config(height=int((c.y + 6) * z))
 
     # -- drawing helpers ---------------------------------------------------------------------------------------------------
     def _title(self, c, text):
@@ -442,7 +468,7 @@ class ActuatorWindow:
         self._check(side, "latch", p, "joy_latch", p.index, side="top")
         self._text(side, lambda: "algo stick\n fwd  {1:+.2f}\n turn {0:+.2f}".format(*p.algo_joy(vmax)), p.index, width=14, lines=3)
         self._level_tag(c, 3)
-        c.y += S + 4
+        c.y += type(self).PAD + 4
 
     # -- wheels ------------------------------------------------------------------------------------------------------------
     def _wheels(self, c, p) -> None:
@@ -488,10 +514,10 @@ class ActuatorWindow:
         self._bus(c, p, 2, "wheels", level, p.set_wheel_level)
         # what the algorithm adds up to get the wheel speeds: shown before it is added
         self._info(c, p, lambda: "forward v  {:+6.2f} m/s   (stick / path)".format(parts()[0]))
-        self._info(c, p, lambda: "differential d {:+6.2f} m/s  turns the chassis".format(parts()[1]), "wheel_law", "wheel law")
+        self._info(c, p, lambda: "differential d {:+6.2f} m/s  (turns it)".format(parts()[1]), "wheel_law", "wheel law")
         self._info(c, p, lambda: "   from hitch kinematics, geometry:", "tube_geometry", "tube geom")
         self._info(c, p, lambda: "level add {:+6.2f} m/s   (pitch balance)".format(parts()[2]), "level_wheels", "level")
-        self._info(c, p, lambda: "left = v + d + lev {:+6.2f}   right = v - d + lev {:+6.2f}".format(
+        self._info(c, p, lambda: "left v+d+lev {:+6.2f}  right v-d+lev {:+6.2f}".format(
             parts()[0] + parts()[1] + parts()[2], parts()[0] - parts()[1] + parts()[2]))
         c.cv.create_line(X0 - 2, c.y - ROW_H * 3, X0 - 2, c.y - 6, fill=BLUE, width=2)           # the terms that are summed
         # L3 combined
@@ -517,7 +543,6 @@ class ActuatorWindow:
         a = p.algo
         level = lambda: p.hitch_level
         lim = cfg.brace_pitch_range_deg
-        lev = cfg.brace_lever_m * 1000.0
         r_min, r_max = cfg.rear_bar_range_m
         f_min, f_max = cfg.front_bar_range_m
         rl, rh = cfg.rear_bar_yaw_range_deg
@@ -531,15 +556,15 @@ class ActuatorWindow:
         a_yr, a_yf = (lambda: a.get("yaw_rear_deg", 0.0)), (lambda: a.get("yaw_front_deg", 0.0))
         a_lr, a_lf = (lambda: a.get("len_rear", r_max)), (lambda: a.get("len_front", f_max))
         a_br, a_bf = (lambda: a.get("brace_rear_deg", 0.0)), (lambda: a.get("brace_front_deg", 0.0))
-        sinr = lambda deg: lev * np.sin(np.radians(deg))
+        sinr = lambda deg: stroke_from_pitch_mm(cfg.brace_d_m, cfg.brace_h_m, deg)      # brace above the bar: + pitch = shorter
         row = lambda home, edit, *args, **kw: self._row(c, p, home, edit, *args, level, **kw)
 
         # L1 actuator
         n1 = 0
         if p.two_braces:
-            row(1, {1}, "rear brace mm", -sinr(lim), sinr(lim), 1.0, lambda: p.brace_mm, lambda v: setattr(p, "brace_mm", v),
+            row(1, {1}, "rear brace mm", sinr(lim), sinr(-lim), 1.0, lambda: p.brace_mm, lambda v: setattr(p, "brace_mm", v),
                 E(1, lambda: sinr(braces()[0]), lambda: sinr(a_br())), lambda: sinr(a_br()), fmt=S)
-            row(1, {1}, "front brace mm", -sinr(lim), sinr(lim), 1.0, lambda: p.brace_front_mm, lambda v: setattr(p, "brace_front_mm", v),
+            row(1, {1}, "front brace mm", sinr(lim), sinr(-lim), 1.0, lambda: p.brace_front_mm, lambda v: setattr(p, "brace_front_mm", v),
                 E(1, lambda: sinr(braces()[1]), lambda: sinr(a_bf())), lambda: sinr(a_bf()), fmt=S)
             n1 += 2
         if p.has_cables:
@@ -603,7 +628,7 @@ class ActuatorWindow:
                 return "\n".join(out)
             self._sensor(c, p, "slide", "bar screws", bar_screw, 2)
         if p.has_bars and not driven:
-            self._info(c, p, lambda: "length fixed; yaw passive (measured, not driven)")
+            self._info(c, p, lambda: "length fixed, yaw passive (measured)")
             n2 += 1
         if n2 == 0:
             c.cv.create_text(X0, c.y + 8, text="(no L2 actuators on this chassis)", anchor="w", font=SMALL, fill=GREY)

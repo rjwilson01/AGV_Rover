@@ -3,7 +3,8 @@
     L3  the pitch of each chassis (nose up +)
     L2  the pitch of the drawbar relative to each chassis: q1 (rear of chassis 1), q2 (front of chassis 2). The same sign as the model's
         hinges pitch_rear_1 / pitch_front_2, so  chassis1 = drawbar + q1  and  chassis2 = drawbar - q2
-    L1  brace stroke, mm = lever * sin(q)
+    L1  brace stroke, mm. The brace is ABOVE the drawbar: from a point H over the drawbar pivot (fixed to the chassis) to a point D along
+        the drawbar, so its length is L = sqrt(D^2 + H^2 - 2 D H sin q). Stroke = L - L(level): raising the drawbar (+q) SHORTENS it.
 Yaw at both ends and roll at the centre joint are inputs: they are measured and fed in.
 
 Two ways from L3 down to L2:
@@ -25,15 +26,16 @@ class Geom:
     pivot_m: float          # drawbar pivot from the chassis centre, along the chassis
     axle_drop_m: float      # axle below the chassis centre
     bar_m: float            # pivot to pivot
-    lever_m: float
+    brace_d_m: float        # brace attachment along the drawbar, from the pivot
+    brace_h_m: float        # brace attachment on the chassis, above the pivot
     limit_deg: float
 
     @staticmethod
     def from_cfg(cfg) -> "Geom":
         from bar_geometry import pivot_x_m
         p = pivot_x_m(cfg)
-        return Geom(p, -cfg.wheel_z_offset_m, cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1] - 2.0 * p, cfg.brace_lever_m,
-                    cfg.brace_pitch_range_deg)
+        return Geom(p, -cfg.wheel_z_offset_m, cfg.rear_bar_range_m[1] + cfg.front_bar_range_m[1] - 2.0 * p, cfg.brace_d_m,
+                    cfg.brace_h_m, cfg.brace_pitch_range_deg)
 
 
 def pivot_height_m(g: Geom, pitch_deg: float, end: int) -> float:
@@ -103,9 +105,41 @@ def settle(g: Geom, q1: float, q2: float, rise_m: float = 0.0) -> tuple[float, f
     return bar + q1, bar - q2, bar
 
 
+def length_m(d: float, h: float, q_deg: float) -> float:
+    """Brace length at drawbar pitch q (relative to the chassis)."""
+    return math.sqrt(d * d + h * h - 2.0 * d * h * math.sin(math.radians(q_deg)))
+
+
+def stroke_from_pitch_mm(d: float, h: float, q_deg: float) -> float:
+    return 1000.0 * (length_m(d, h, q_deg) - length_m(d, h, 0.0))
+
+
+def pitch_from_stroke_deg(d: float, h: float, mm: float) -> float:
+    ln = length_m(d, h, 0.0) + mm / 1000.0
+    return math.degrees(math.asin(max(-1.0, min(1.0, (d * d + h * h - ln * ln) / (2.0 * d * h)))))
+
+
 def stroke_mm(g: Geom, q_deg: float) -> float:
-    return g.lever_m * 1000.0 * math.sin(math.radians(q_deg))
+    return stroke_from_pitch_mm(g.brace_d_m, g.brace_h_m, q_deg)
 
 
 def angle_deg(g: Geom, mm: float) -> float:
-    return math.degrees(math.asin(max(-1.0, min(1.0, mm / (g.lever_m * 1000.0)))))
+    return pitch_from_stroke_deg(g.brace_d_m, g.brace_h_m, mm)
+
+
+def actuator_options(g: Geom, torque_nm: float = 100.0) -> dict:
+    """The three ways to drive the brace, over +-limit, holding torque_nm at the drawbar pivot at level:
+    L = the brace is a linear actuator; H = fixed brace, its chassis end slides up a post; D = fixed brace, its drawbar end slides.
+    travel (mm), force along the actuator (N), side load its guide must take (N)."""
+    d, h, lim = g.brace_d_m, g.brace_h_m, math.radians(g.limit_deg)
+    l0 = length_m(d, h, 0.0)
+    value = {"L": lambda q: math.sqrt(d * d + h * h - 2.0 * d * h * math.sin(q)),
+             "H": lambda q: d * math.sin(q) + math.sqrt(l0 * l0 - (d * math.cos(q)) ** 2),
+             "D": lambda q: h * math.sin(q) + math.sqrt(l0 * l0 - (h * math.cos(q)) ** 2)}
+    side = {"L": 0.0, "H": torque_nm / h, "D": torque_nm / d}
+    out = {}
+    for k, fn in value.items():
+        rate = (fn(1e-5) - fn(-1e-5)) / 2e-5                              # m per rad at level
+        xs = [fn(-lim + 2.0 * lim * i / 40.0) for i in range(41)]
+        out[k] = {"travel_mm": 1000.0 * (max(xs) - min(xs)), "force_n": torque_nm / abs(rate), "side_n": side[k]}
+    return out

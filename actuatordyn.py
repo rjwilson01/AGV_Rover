@@ -10,6 +10,8 @@ from collections import deque
 
 import numpy as np
 
+from hitch_levels import pitch_from_stroke_deg, stroke_from_pitch_mm
+
 
 class BraceDynamics:
     def __init__(self, cfg, sensors):
@@ -25,10 +27,10 @@ class BraceDynamics:
         self.t_prev, self._q, self._s, self._hold, self.state = None, {}, {}, {}, {}
 
     def _stroke(self, deg: float) -> float:
-        return self.cfg.brace_lever_m * 1000.0 * float(np.sin(np.radians(deg)))
+        return stroke_from_pitch_mm(self.cfg.brace_d_m, self.cfg.brace_h_m, deg)
 
     def _angle(self, mm: float) -> float:
-        return float(np.degrees(np.arcsin(np.clip(mm / (self.cfg.brace_lever_m * 1000.0), -1.0, 1.0))))
+        return pitch_from_stroke_deg(self.cfg.brace_d_m, self.cfg.brace_h_m, mm)
 
     def advance(self, name: str, target_deg: float, t: float, dt: float) -> float:
         """One actuator: target pitch (deg) in, actual pitch (deg) out."""

@@ -42,4 +42,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261231_145030 | bug | A5 drawing: stray rod at chassis 2, and the Hitch window hid the drawbar slope | closed | medium |  | 0fb9d54 | [20261231_145030.md](20261231_145030.md) |
 | 20261231_170008 | bug | make all seems to hang in the window test, and the bug test prints made-up future dates | closed | medium |  | b7efaec | [20261231_170008.md](20261231_170008.md) |
 | 20261231_192926 | bug | Hitch window: L3 drag jumps to L2; add typed values | closed | medium |  | 0a982d8 | [20261231_192926.md](20261231_192926.md) |
-| 20261231_201528 | feat | Graphical Pose window; one L3 pitch per chassis; number chassis along the train | closed | medium |  |  | [20261231_201528.md](20261231_201528.md) |
+| 20261231_201528 | feat | Graphical Pose window; one L3 pitch per chassis; number chassis along the train | closed | medium |  | 93b45f7 | [20261231_201528.md](20261231_201528.md) |

@@ -460,7 +460,7 @@ class Sandbox:
         yaw = 0.0
         if self.states and hasattr(self, "_last_ir"):
             yaw = float(self._last_ir[j - 1].yaw)
-        return make_snapshot(j, cable, bar, thrust(j), thrust(j + 1), self.baseline[j - 1], cfg.retension_thresh_n, yaw)
+        return make_snapshot(j, cable, bar, thrust(j), thrust(j + 1), self.baseline[j - 1], cfg.retension_thresh_n, yaw, ball=cfg.chassis_type not in ("A3", "A5"))
 
     def sensor_view(self) -> dict:
         """Everything the Actuators window shows for the sensors, from the live model through the exist / noise switches

@@ -10,7 +10,7 @@ from __future__ import annotations
 CORNERS = ("tl", "tr", "bl", "br")
 
 
-def make_snapshot(hitch, cable_n, bar_n, thrust_ahead_n, thrust_behind_n, baseline_n, thresh_n, yaw_rad=0.0):
+def make_snapshot(hitch, cable_n, bar_n, thrust_ahead_n, thrust_behind_n, baseline_n, thresh_n, yaw_rad=0.0, ball=True):
     """Pure function: numbers in, the values the diagram shows out."""
     cs = float(sum(cable_n))
     tl, tr, bl, br = cable_n
@@ -20,7 +20,7 @@ def make_snapshot(hitch, cable_n, bar_n, thrust_ahead_n, thrust_behind_n, baseli
         thrust_ahead_n=thrust_ahead_n, thrust_behind_n=thrust_behind_n,
         yaw_moment_n=(tl + bl) - (tr + br), pitch_moment_n=(tl + tr) - (bl + br),
         baseline_n=baseline_n, thresh_n=thresh_n, yaw_rad=yaw_rad,
-        net_behind_n=thrust_behind_n + hitch_n,
+        net_behind_n=thrust_behind_n + hitch_n, ball=ball,
     )
     # Compression = the hitch is NET pushed, or the cables have unloaded below their resting value.
     out["compression"] = (baseline_n is not None and cs < baseline_n - thresh_n) or (bar_n is not None and hitch_n < -thresh_n)
@@ -60,7 +60,8 @@ def draw_forces(canvas, snap, scale_px_per_n=0.25, width=720, height=420) -> Non
     # bar and ball
     bar_col = "#444444" if (snap["bar_n"] is None or snap["bar_n"] >= 0) else "#d62728"
     c.create_line(x1, ay, x2, ay, width=8, fill=bar_col)
-    c.create_oval((x1 + x2) / 2 - 12, ay - 12, (x1 + x2) / 2 + 12, ay + 12, fill="white", outline="#444444", width=2)
+    if snap.get("ball", True):
+        c.create_oval((x1 + x2) / 2 - 12, ay - 12, (x1 + x2) / 2 + 12, ay + 12, fill="white", outline="#444444", width=2)
     # cables: top pair at ay - 0.4 th (left of travel), bottom pair at ay + 0.4 th; colour and width follow tension
     tmax = max(50.0, max(snap["cable_n"]))
     for k, (code, t) in enumerate(zip(CORNERS, snap["cable_n"])):

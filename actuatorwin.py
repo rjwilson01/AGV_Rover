@@ -683,10 +683,12 @@ class ActuatorWindow:
         if driven:
             self._info(c, p, lambda: "yaw  R {:+6.1f}  F {:+6.1f} deg".format(a_yr(), a_yf()), "bar_yaw_law", "tube-yaw law")
             self._info(c, p, lambda: "bars R {:6.3f}  F {:6.3f} m".format(a_lr(), a_lf()), "bar_len_law", "bar-length law")
-        self._info(c, p, lambda: "shorten bars near the ground (ball pitch)", "pitch_limit", "pitch limit")
+        if driven:
+            self._info(c, p, lambda: "shorten bars near the ground (ball pitch)", "pitch_limit", "pitch limit")
         if p.has_cables:
             self._info(c, p, lambda: "size cables for the measured tubes / bars", "cable_measured", "cables meas")
-        self._info(c, p, lambda: "hold ball pitch / roll from the IR camera", "ball_hold_ir", "ball IR")
+        if driven:
+            self._info(c, p, lambda: "hold ball pitch / roll from the IR camera", "ball_hold_ir", "ball IR")
 
         # L3 combined
         n3 = 0

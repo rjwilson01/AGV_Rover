@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hitch_levels as hl
 import hitchview as HV
+from numbox import NumBox
 from uiscale import ScaledCanvas
 
 
@@ -28,9 +29,8 @@ class HitchWindow:
         self.cv.bind("<ButtonPress-1>", self._press)
         self.cv.bind("<B1-Motion>", self._move)
         self.cv.bind("<ButtonRelease-1>", self._release)
-        for button in ("<ButtonPress-3>", "<ButtonPress-2>") if self.win.tk.call("tk", "windowingsystem") == "aqua" else ("<ButtonPress-3>",):
-            self.cv.bind(button, self._type_in)
-        self.entry = None                                                   # the pop-up number box
+        self.num = NumBox(self.cv, tk)
+        self.num.bind_right_click(self.win, self._type_in)
         self._build_bar()
 
     def set_visible(self, on: bool) -> None:
@@ -82,7 +82,7 @@ class HitchWindow:
         HV.draw(sc, self._geom(), p, screws, tip=None if self._what is None else (self._what, *self._at))
 
     def _press(self, e) -> None:
-        self._close_entry()
+        self.num.close()
         p = self._panel()
         if p is None:
             return
@@ -117,36 +117,17 @@ class HitchWindow:
         what = HV.hit(g, p, *self.scaled().design(e.x, e.y))
         if what is None or what[0] in ("level", "mode"):
             return
-        self._close_entry()
         now, unit, lo, hi = HV.value(g, p, what)
         name = {"L3": "pitch", "L2": "drawbar pitch", "L1": "brace stroke"}[what[0]]
-        box = self.tk.Frame(self.cv, bd=1, relief="solid", bg="#ffffe1")
-        self.tk.Label(box, text=f"{what[0]} {name} {what[1]}  ({lo:+.0f} to {hi:+.0f} {unit})", bg="#ffffe1").pack(padx=4)
-        ent = self.tk.Entry(box, width=10, justify="center")
-        ent.insert(0, f"{now:+.1f}")
-        ent.select_range(0, "end")
-        ent.pack(pady=(0, 4))
 
-        def apply(_e=None):
-            try:
-                new = float(ent.get())
-            except ValueError:
-                ent.config(bg="#f4cccc")                                    # not a number: stays open
-                return
+        def apply(new):
             HV.set_value(g, p, what, new)
-            self._close_entry()
             self.refresh()
-        ent.bind("<Return>", apply)
-        ent.bind("<KP_Enter>", apply)
-        ent.bind("<Escape>", lambda _e: self._close_entry())
-        box.place(x=max(0, min(e.x, self.cv.winfo_width() - 230)), y=max(0, min(e.y + 14, self.cv.winfo_height() - 60)))
-        ent.focus_force()
-        self.entry = (box, ent)
+        self.num.open(e.x, e.y, f"{what[0]} chassis {HV.chassis(p, what[1])} {name}  ({lo:+.0f} to {hi:+.0f} {unit})", now, apply)
 
-    def _close_entry(self) -> None:
-        if self.entry is not None:
-            self.entry[0].destroy()
-            self.entry = None
+    @property
+    def entry(self):
+        return self.num.entry
 
     def _release(self, _e) -> None:
         self._what = None

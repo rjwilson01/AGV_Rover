@@ -164,7 +164,7 @@ def drag(g: hl.Geom, panel, what, start: dict, x: float, y: float) -> None:
         dx = mx - axle_x(g, end) - (v[3] if end == 2 else 0.0)
         a, a0 = math.atan2(mz - (v[4] if end == 2 else 0.0), dx), math.atan2(z0, x0)
         th = clip(math.degrees(math.atan2(math.sin(a - a0), math.cos(a - a0))), L3_LIMIT_DEG)
-        setattr(panel, f"l3_pitch{end}", th)
+        panel.set_l3(end, th)
         return
     if level == "L2":
         take(g, panel, "L2")
@@ -224,7 +224,7 @@ def _pair(c, g: hl.Geom, th1, th2, q1, q2, ghost: bool, v: tuple):
             _dot(c, px(*p, v), 6, fill="white", outline=INK, width=2)
 
 
-def _insets(c, m: dict):
+def _insets(c, m: dict, panel):
     """What is fed in: end yaws from above, centre roll from behind."""
     y = 500.0
     c.create_text(30, y - 62, anchor="w", text="fed in: yaw, seen from above", font=("TkDefaultFont", 9, "bold"), fill=INK)
@@ -241,7 +241,7 @@ def _insets(c, m: dict):
             pts += [cx + 30 * s_ * ux - 22 * t_ * uy, cy + 30 * s_ * uy + 22 * t_ * ux]
         c.create_polygon(*pts, outline=INK, fill="#e8eef7")
         _dot(c, at, 4, fill="white", outline=INK)
-    c.create_text(30, y + 62, anchor="w", text=f"end 1 {m['yaw1']:+6.1f} deg    end 2 {m['yaw2']:+6.1f} deg", font=("Courier", 10), fill=INK)
+    c.create_text(30, y + 62, anchor="w", text=f"chassis {panel.index} {m['yaw1']:+6.1f} deg    chassis {panel.index + 1} {m['yaw2']:+6.1f} deg", font=("Courier", 10), fill=INK)
     c.create_text(470, y - 62, anchor="w", text="fed in: centre roll, seen from behind", font=("TkDefaultFont", 9, "bold"), fill=INK)
     cx, r = 570.0, math.radians(m["roll"])
     pts = []
@@ -254,17 +254,22 @@ def _insets(c, m: dict):
                   font=("Courier", 10), fill=INK)
 
 
+def chassis(panel, end: int) -> int:
+    """The number of the chassis at this hitch's end 1 (ahead) or 2 (behind)."""
+    return panel.index + end - 1
+
+
 def tip_text(g: hl.Geom, panel, what) -> str:
     """What the dragged handle `what` = (level, end) sets, and its present value."""
     level, end = what
     q = command(g, panel)[end - 1]
     if level == "L3":
         q1, q2 = command(g, panel)
-        return f"L3 chassis {end} pitch: {getattr(panel, f'l3_pitch{end}'):+.1f} deg  -> braces {q1:+.1f} / {q2:+.1f}"
+        return f"L3 chassis {chassis(panel, end)} pitch: {getattr(panel, f'l3_pitch{end}'):+.1f} deg  -> braces {q1:+.1f} / {q2:+.1f}"
     if level == "L2":
-        return f"L2 drawbar pitch at chassis {end}: {q:+.1f} deg"
+        return f"L2 drawbar pitch at chassis {chassis(panel, end)}: {q:+.1f} deg"
     mm = hl.stroke_mm(g, q)
-    return f"L1 brace {end} stroke: {mm:+.1f} mm (length {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:.0f} mm)"
+    return f"L1 brace at chassis {chassis(panel, end)} stroke: {mm:+.1f} mm (length {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:.0f} mm)"
 
 
 def value(g: hl.Geom, panel, what) -> tuple[float, str, float, float]:
@@ -286,7 +291,7 @@ def set_value(g: hl.Geom, panel, what, new: float) -> None:
     new = max(lo, min(hi, float(new)))
     take(g, panel, level)
     if level == "L3":
-        setattr(panel, f"l3_pitch{end}", new)
+        panel.set_l3(end, new)
         return
     panel.brace_combined = False
     name = ("brace_deg" if end == 1 else "brace_front_deg") if level == "L2" else ("brace_mm" if end == 1 else "brace_front_mm")
@@ -340,14 +345,14 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
         ask = f"  asked {getattr(panel, f'l3_pitch{end}'):+5.1f}" if panel.l3_on else ""
         lim = "  AT LIMIT" if abs(q) >= g.limit_deg - 0.05 else ""
         s = (screws or {}).get(end)
-        c.create_text(tx, 92, text=f"CHASSIS {end}", font=("TkDefaultFont", 10, "bold"), fill=INK)
+        c.create_text(tx, 92, text=f"CHASSIS {chassis(panel, end)}", font=("TkDefaultFont", 10, "bold"), fill=INK)
         c.create_text(tx, 112, text=f"L3 pitch {m[f'pitch{end}']:+6.1f} deg{ask}", font=("Courier", 10), fill=INK)
         c.create_text(tx, 130, text=f"L2 bar   {m[f'q{end}']:+6.1f} deg  cmd {q:+5.1f}{lim}", font=("Courier", 10), fill=RED if lim else INK)
         mm = s["actual_mm"] if s else hl.stroke_mm(g, m[f"q{end}"])
         c.create_text(tx, 148, text=f"L1 stroke{mm:+6.1f} mm   cmd {hl.stroke_mm(g, q):+5.1f}", font=("Courier", 10), fill=INK)
         c.create_text(tx, 166, text=f"brace L {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:4.0f} mm (D {1000 * g.brace_d_m:.0f}, H {1000 * g.brace_h_m:.0f})",
                       font=("Courier", 10), fill=GREY)
-    _insets(c, m)
+    _insets(c, m, panel)
     c.create_text(W - 10, H - 10, anchor="se", justify="right", font=("TkDefaultFont", 8), fill=GREY,
                   text="solid = measured   dashed blue = where the command should rest   right-click a handle to type a value\n"
                        "drag: circle = L3, diamond = L2, square = L1 (up = longer)   brace to scale: D, H and L")

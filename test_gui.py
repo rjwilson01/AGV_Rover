@@ -14,6 +14,7 @@ import tkinter as tk
 
 import config
 import hitchview as HV
+import poseview as PV
 import tkpanel
 from sandbox import Sandbox
 from viewmodel import apply_view_options
@@ -132,7 +133,7 @@ def check_hitch_with_actuators(rig: Rig) -> None:
     h.cv.event_generate("<ButtonPress-3>", x=px, y=py)
     rig.win.root.update()
     assert h.entry is not None, "no number box on right-click"
-    ent = h.entry[1]
+    ent = h.entry
     ent.delete(0, "end")
     ent.insert(0, "6.5")
     ent.focus_force()
@@ -143,6 +144,65 @@ def check_hitch_with_actuators(rig: Rig) -> None:
         rig.win.root.update()
     assert h.entry is None and HV.level_name(p) == "L2" and abs(p.brace_deg - 6.5) < 1e-9, p.brace_deg
     HV.take(g, p, "Auto")
+
+
+def check_pose_window(rig: Rig) -> None:
+    """Every level of the Pose window from its ladder, a drag on each kind of handle, a typed value and a clicked path point."""
+    w = rig.win.posewin
+    rig.win.sub_vars["pose"].set(True)
+    rig.win._toggle_sub("pose")
+    rig.step()
+
+    def at(x, y):
+        sc = w.scaled()
+        return dict(x=int(x * sc.f + sc.ox), y=int(y * sc.f + sc.oy))
+
+    def click(x, y, to=None):
+        w.cv.event_generate("<ButtonPress-1>", **at(x, y))
+        if to is not None:
+            w.cv.event_generate("<B1-Motion>", state=256, **at(*to))
+        w.cv.event_generate("<ButtonRelease-1>", **at(*(to or (x, y))))
+        rig.step()
+
+    def level(name):
+        k = [n for n, _ in PV.LADDER].index(name)
+        click(PV.LAD_X + 20, PV.LAD_Y + k * PV.LAD_H + 10)
+        assert PV.level_name(rig.sb.ctl.direct) == name, (name, PV.level_name(rig.sb.ctl.direct))
+
+    def handle(key):
+        return PV.handles(rig.sb, w.view())[key]
+    level("L1")
+    x, y = handle(("L1", 1, "l"))
+    click(x, y, to=(x + 40, y))
+    panel = rig.sb.ctl.direct.panels[0]
+    assert panel.wheel_l > 0.2, panel.wheel_l
+    level("L2")
+    x, y = handle(("L2", 1, ""))
+    click(x, y, to=(x, y - 30))
+    assert panel.yaw_target > 5.0, panel.yaw_target
+    level("L3")
+    click(PV.GAUGE_X, PV.gauge_y(0.2))
+    w.cv.event_generate("<ButtonPress-1>", **at(PV.GAUGE_X, PV.gauge_y(0.2)))
+    w.cv.event_generate("<B1-Motion>", state=256, **at(PV.GAUGE_X, PV.gauge_y(0.15)))
+    w.cv.event_generate("<ButtonRelease-1>", **at(PV.GAUGE_X, PV.gauge_y(0.15)))
+    rig.step()
+    assert abs(rig.sb.ctl.direct.pose.kappa - 0.15) < 0.01, rig.sb.ctl.direct.pose.kappa
+    assert PV.level_name(rig.sb.ctl.direct) == "L3", "L3 let go with the Actuators window open"
+    w.cv.event_generate("<ButtonPress-3>", **at(*handle(("speed", 0, ""))))
+    rig.win.root.update()
+    assert w.num.entry is not None, "no number box"
+    w.num.entry.delete(0, "end")
+    w.num.entry.insert(0, "0.3")
+    w.num.entry.focus_force()
+    rig.win.root.update()
+    w.num.entry.event_generate("<Return>")
+    rig.step()
+    assert rig.sb.ctl.direct.pose.speed == 0.3
+    level("L4")
+    click(600, 200)
+    assert rig.sb.ctl.direct.pose.follow and len(rig.sb.ctl.direct.pose.path) == 2
+    click(*[0.5 * (PV.CLEAR_BOX[0] + PV.CLEAR_BOX[2]), 0.5 * (PV.CLEAR_BOX[1] + PV.CLEAR_BOX[3])])
+    assert not rig.sb.ctl.direct.pose.path
 
 
 def check_turn_to_angle(rig: Rig) -> None:
@@ -231,7 +291,7 @@ def check_actuator_resize(rig: Rig) -> None:
 def main() -> int:
     rig = Rig()
     failed = 0
-    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_turn_to_angle):
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_pose_window, check_turn_to_angle):
         rig.errors.clear()
         print("...", check.__name__, flush=True)      # says what is running: some drive the simulation for a while
         try:

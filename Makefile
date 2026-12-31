@@ -15,6 +15,8 @@ TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= 			                #? --freecad,
 SPEED      ?=                           #? , --speed 5 , --speed 0 (0 = as fast as possible; with view: physics steps per frame)
+TRAILERS   ?=                           #? make view TRAILERS=4 : number of chassis, instead of the config's
+NSET := $(if $(strip $(TRAILERS)),--set geometry.num_trailers=$(strip $(TRAILERS)))
 # Might only apply to view
 LEADFIX    ?= free                 #?  free, fixed
 
@@ -76,7 +78,7 @@ stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.
 
 define OPEN_VIEW
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
-	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) --base $(LEADFIX)
+	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --view $(PJ) $(FCAD) $(SPEED) $(NSET) --base $(LEADFIX)
 endef
 
 view: compile selfcheck $(FC_DEP)  ## open the manual sandbox 
@@ -97,8 +99,15 @@ stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test
 	$(PYTHON) -c "open('$@', 'w').close()"
 
 # The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
+.PHONY: posetest
+posetest: stamps/.posetest.stamp  ## drive the Pose window's levels in the simulation, a few minutes (not part of all)
+
+stamps/.posetest.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
+	$(PYTHON) test_pose.py
+	$(PYTHON) -c "open('$@', 'w').close()"
+
 .PHONY: guitest
-guitest: stamps/.guitest.stamp  ## click through the Actuators and Hitch windows (only if code or configs changed; make -B guitest forces it)
+guitest: stamps/.guitest.stamp  ## click through the Actuators, Hitch and Pose windows (only if code or configs changed; make -B guitest forces it)
 
 stamps/.guitest.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
 	$(PYTHON) test_gui.py

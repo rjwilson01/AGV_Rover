@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 YAW_GAIN, YAW_DIFF_MAX_MPS, YAW_DEADBAND_DEG = 0.012, 0.3, 0.5     # turn-to-angle: m/s per deg, limit, stop band
+YAW_I_GAIN, YAW_I_MAX_MPS, YAW_I_BAND_DEG = 0.004, 0.15, 8.0      # its integral: m/s per deg.s, limit, only this close (no wind-up on big turns)
 WHEEL_MODES = ("torque (N*m)", "speed (m/s)")      # level 1 is the actuator (force); speed is the geometric level above it
 WHEEL_TORQUE_MAX_NM = 40.0                        # PLACEHOLDER: full-stick wheel torque in torque mode (set from the motor and gearbox)
 BRACE_MODES = ("length (mm)", "pitch (deg)")     # A5: the brace is a straight length at the lowest level; pitch is the next level up
@@ -41,6 +42,10 @@ class Panel:
     yaw_target: float = 0.0          # deg, + = chassis nose to port of the drawbar
     yaw_now: float | None = None     # measured, same sense (None: no hinge)
     yaw_diff: float = 0.0            # m/s the right wheel gets extra, the left less
+    yaw_ff: float = 0.0              # m/s of that difference a steady turn needs (Pose window L3); the angle error is added to it
+    yaw_sum: float = 0.0             # m/s, the integral part: takes out the offset a moving turn leaves
+    yaw_time: float | None = None    # sim time of the last measurement
+    wheel_now: tuple = (0.0, 0.0)    # measured wheel speeds (m/s), left and right
     joy_latch: bool = False          # the stick keeps its deflection when released (Tk window; the tablet has its own Latch)
     wheel_mode: str = WHEEL_MODES[1]  # torque: the wheels push with a force whatever the speed (opposite pairs can hold a tension with no movement)
     torque_active: bool = False      # torque was written last step: zero it when the mode or Direct goes off
@@ -76,6 +81,17 @@ class Panel:
     l3_mode: str = "share"           # hitch_levels.MODES
     l3_wrote: tuple | None = None    # what L3 last put in the brace fields: anything else changing them takes over from L3
     feed: dict = field(default_factory=dict)     # measured, fed into the hitch: yaw1, yaw2, roll, pitch1, pitch2, q1, q2 (deg), rise (m)
+
+    prev = None                      # the hitch ahead and the one behind (set by DirectState): each shares a chassis with this one
+    next = None
+
+    def set_l3(self, end: int, pitch: float) -> None:
+        """The pitch asked of the chassis at this hitch's end 1 (ahead) or 2 (behind). One value per chassis: the neighbouring hitch on
+        that chassis gets it too."""
+        setattr(self, f"l3_pitch{end}", float(pitch))
+        other = self.prev if end == 1 else self.next
+        if other is not None and other.l3_on:
+            setattr(other, f"l3_pitch{3 - end}", float(pitch))
 
     # -- levels ------------------------------------------------------------------------------------------------------------
     # 0 = the algorithm drives it; otherwise the LOWEST level you edit by hand: 3 combined geometric (joystick, total yaw, pitch of both braces),
@@ -115,6 +131,10 @@ class Panel:
         """Hand the two chassis pitches to level 3."""
         self.l3_on, self.l3_wrote = True, None
         self.l3_pitch1, self.l3_pitch2 = float(pitch1), float(pitch2)
+        if self.prev is not None and self.prev.l3_on:                 # a chassis already asked for keeps that value
+            self.l3_pitch1 = self.prev.l3_pitch2
+        if self.next is not None and self.next.l3_on:
+            self.l3_pitch2 = self.next.l3_pitch1
 
     def solve_l3(self, cfg) -> None:
         """L3 -> the brace fields every other window reads and writes. If one of them was changed elsewhere since, L3 lets go."""
@@ -177,7 +197,15 @@ class Panel:
         except (AttributeError, KeyError, TypeError, ValueError):
             self.yaw_now = None
         err = 0.0 if self.yaw_now is None or not self.yaw_mode else self.yaw_target - self.yaw_now
-        self.yaw_diff = 0.0 if abs(err) < YAW_DEADBAND_DEG else float(np.clip(YAW_GAIN * err, -YAW_DIFF_MAX_MPS, YAW_DIFF_MAX_MPS))
+        fix = 0.0 if abs(err) < YAW_DEADBAND_DEG else float(np.clip(YAW_GAIN * err, -YAW_DIFF_MAX_MPS, YAW_DIFF_MAX_MPS))
+        t = float(getattr(sb.data, "time", 0.0))
+        dt = 0.0 if self.yaw_time is None else min(max(t - self.yaw_time, 0.0), 0.1)
+        self.yaw_time = t
+        if not self.yaw_mode:
+            self.yaw_sum = 0.0
+        elif YAW_DEADBAND_DEG / 2 < abs(err) < YAW_I_BAND_DEG:
+            self.yaw_sum = float(np.clip(self.yaw_sum + YAW_I_GAIN * err * dt, -YAW_I_MAX_MPS, YAW_I_MAX_MPS))
+        self.yaw_diff = fix + self.yaw_sum + (self.yaw_ff if self.yaw_mode else 0.0)
 
     def tube_yaws_deg(self) -> tuple[float, float]:
         if self.yaw_combined:
@@ -210,6 +238,17 @@ class Panel:
         self.combo_mm = [0.0, 0.0, 0.0]
 
 
+@dataclass
+class PoseState:
+    """What the Pose window (poseview.py) holds beyond the panels: the turn of level 3 and the lead's path of level 4."""
+    kappa: float | None = None       # 1/m, + = turns to port; None = level 3 is not in use
+    speed: float = 0.0               # m/s for levels 2, 3 and the path
+    wrote: tuple | None = None       # the yaw targets level 3 last set: anything else changing them takes over
+    path: list = field(default_factory=list)     # world (x, y) points for the lead
+    follow: bool = False
+    at: int = 0                      # how far along the (finely split) path the lead has got
+
+
 class DirectState:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -223,12 +262,18 @@ class DirectState:
             p.two_braces = cfg.chassis_type == "A5"
             p.bars_driven = cfg.chassis_type != "A5"
             self.panels.append(p)
+        hitches = [p for p in self.panels if p.has_hitch and p.two_braces]
+        for a, b in zip(hitches, hitches[1:]):
+            a.next, b.prev = b, a
+        self.pose = PoseState()
 
     def copy_state_from(self, old: "DirectState") -> None:
+        if old is not None:
+            self.pose = old.pose
         if old is not None and len(old.panels) == len(self.panels):
             for new, o in zip(self.panels, old.panels):
                 for k, v in o.__dict__.items():
-                    if k not in ("has_hitch", "has_bars", "has_cables", "has_brace", "index"):
+                    if k not in ("has_hitch", "has_bars", "has_cables", "has_brace", "index", "prev", "next"):
                         setattr(new, k, v)
 
     def set_remote(self, index: int, msg: dict) -> None:
@@ -293,6 +338,7 @@ class DirectState:
         return any(p.wheels_on or p.hitch_on for p in self.panels)
 
     def reset(self) -> None:
+        self.pose = PoseState()
         for p in self.panels:
             keep = (p.index, p.has_hitch, p.has_bars, p.has_cables, p.has_brace)
             fresh = Panel(*keep)
@@ -413,8 +459,14 @@ class DirectState:
         r_max, f_max = cfg.rear_bar_range_m[1], cfg.front_bar_range_m[1]
         self.snapshot(sb)
         self.measure_hitch(sb)
+        import poseview
+        poseview.step(self, sb, vmax)
         for p in self.panels:
             i = p.index
+            try:
+                p.wheel_now = tuple(float(data.qvel[sb.model.joint(f"j_t{i}_{s}").dofadr[0]]) * cfg.wheel_radius_m for s in ("l", "r"))
+            except (AttributeError, KeyError, TypeError):
+                pass
             p.solve_l3(cfg)
             p.turn_to_angle(sb)
             torque = p.wheels_on and p.wheel_mode == WHEEL_MODES[0]

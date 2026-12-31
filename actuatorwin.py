@@ -302,7 +302,13 @@ class ActuatorWindow:
         self._put(c, fr)
         tk.Label(fr, text=label, width=14, anchor="w", font=SMALL).pack(side="left")
 
+        state = {"en": None, "set": None}           # set: the value the window itself last put on the slider
+
         def moved(v):
+            # Tk calls this later, also for sc.set() from upd(): writing that rounded value back would look like the user taking over
+            if state["set"] is not None and abs(float(v) - state["set"]) < res / 4:
+                return
+            state["set"] = None
             if not self._quiet and level() in edit:
                 put(float(v))
         sc = tk.Scale(fr, from_=lo, to=hi, resolution=res, orient="horizontal", length=130, width=9, sliderlength=12, font=("TkDefaultFont", 7),
@@ -312,7 +318,6 @@ class ActuatorWindow:
         zb.pack(side="left")
         al = tk.Label(fr, text="", width=15, anchor="w", font=MONO, fg=GREY)
         al.pack(side="left")
-        state = {"en": None}
 
         def upd():
             en = level() in edit
@@ -326,6 +331,7 @@ class ActuatorWindow:
                 try:
                     sc.config(state="normal")
                     sc.set(want)
+                    state["set"] = float(sc.get())
                 finally:
                     sc.config(state="normal" if en else "disabled")
                     self._quiet = False

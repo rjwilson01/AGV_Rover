@@ -3,7 +3,8 @@
 TOP view, lead to the right, port upwards. The levels, lowest first:
     L1 wheels   each wheel's speed (drag an arrow tip); the difference left/right is what turns a chassis
     L2 yaw      each chassis's angle to the drawbar (drag its free end); the wheel difference runs until it is there, then stops
-    L3 radius   one turn radius for the whole train (drag the gauge); the angles and wheel differences follow from the geometry
+    L3 turns    a turn radius for EACH chassis (its slider under its numbers; the gauge at the side sets all), because a turn reaches
+                them at different times; each chassis's yaw angle and wheel difference follow from its own radius
     L4 path     the lead follows the stick or a clicked path, the controller steers the followers along the lead's track
 It reads and writes the same panels as the Actuators window (directstate.py), so the two stay in step.
 """
@@ -17,22 +18,24 @@ import hitch_levels as hl
 from manual import JOY_DEADZONE
 
 W, H = 1080, 640
-S = 120.0                                   # px per metre in the train's own view
+S = 120.0                                   # px per metre in the train's own view (less for long or bent trains)
+TRAIN_Y = 230.0                             # screen y of the middle of the train
 SW = 34.0                                   # px per metre in the path (world) view
-X0, Y0 = 780.0, 300.0                       # the lead's centre on screen (train view)
+X0 = 780.0                                  # the lead's centre on screen (train view), before the shift right
 HALF_L, HALF_W, WHEEL_HALF_L, WHEEL_HALF_W = 0.45, 0.30, 0.15, 0.064
 ARROW = 0.8                                 # m of arrow per m/s of wheel speed
 KAPPA_MAX = 1.0 / 2.2                       # 1/m, the gauge ends (PLACEHOLDER: tightest turn offered)
 LOOKAHEAD_M, PATH_SPEED = 1.2, 0.4          # PLACEHOLDER: path follower (pure pursuit) aim distance and speed
 BLUE, INK, GREY, AMBER = "#1f5fbf", "#222222", "#8a8a8a", "#d9822b"
-LADDER = (("L4", "path / joystick"), ("L3", "turn radius"), ("L2", "yaw angles"), ("L1", "wheel speeds"))
+LADDER = (("L4", "path / joystick"), ("L3", "turn radii"), ("L2", "yaw angles"), ("L1", "wheel speeds"))
 LAD_X, LAD_Y, LAD_W, LAD_H = 14, 14, 150, 34
 GAUGE_X, GAUGE_TOP, GAUGE_BOT = 1040.0, 90.0, 510.0      # curvature
 SPEED_Y, SPEED_X0, SPEED_X1 = 610.0, 340.0, 740.0
 PAD, PAD_R = (90.0, 540.0), 62.0                         # joystick
 CLEAR_BOX = (14.0, 160.0, 164.0, 190.0)
-TABLE_Y = 458.0                                          # the numbers under the train
-LEGEND = ("left wheel m/s", "right wheel m/s", "difference R-L m/s", "yaw deg", "yaw asked deg")
+TABLE_Y = 446.0                                          # the numbers under the train
+LEGEND = ("left wheel m/s", "right wheel m/s", "difference R-L m/s", "yaw deg", "yaw asked deg", "turn radius m")
+TURN_Y = TABLE_Y + 17 * 7 + 6                            # each chassis's turn slider, left = port
 
 
 # -- maths --------------------------------------------------------------------------------------------------------------------
@@ -46,10 +49,10 @@ def turn_yaw_deg(pivot_m: float, bar_m: float, kappa: float) -> float:
     return math.copysign(math.degrees(math.atan2(pivot_m, r) + half_chord), kappa)
 
 
-def targets(g: hl.Geom, n: int, kappa: float) -> list:
-    """Yaw target of every chassis (+ = nose to port of its drawbar): the lead turns in by +psi, a follower trails by -psi."""
-    psi = turn_yaw_deg(g.pivot_m, g.bar_m, kappa)
-    return [psi] + [-psi] * (n - 1)
+def targets(g: hl.Geom, kappas: list) -> list:
+    """Yaw target of every chassis (+ = nose to port of its drawbar) from its OWN turn: the lead turns in by +psi, a follower trails
+    by -psi. Exact when all are equal (a steady turn); while a turn is passing down the train it is each end's share of the bend."""
+    return [(1.0 if i == 0 else -1.0) * turn_yaw_deg(g.pivot_m, g.bar_m, k) for i, k in enumerate(kappas)]
 
 
 def stick_for(ctl, v: float, kappa: float) -> tuple[float, float]:
@@ -84,17 +87,17 @@ def split(start, path, step_m: float = 0.05) -> list:
 def step(direct, sb, vmax: float) -> None:
     """Called every simulation step (DirectState.apply), before the panels are applied."""
     pose, panels = direct.pose, direct.panels
-    if pose.kappa is not None:                                         # L3: keep the targets and the steady-turn wheel difference
+    if pose.kappas is not None:                                        # L3: keep each chassis's target and wheel difference
         now = tuple((p.wheel_level, p.yaw_mode, p.yaw_target) for p in panels)
         if pose.wrote is not None and pose.wrote != now:
-            pose.kappa, pose.wrote = None, None                        # changed elsewhere: let go
+            pose.kappas, pose.wrote = None, None                       # changed elsewhere: let go
         else:
             g = hl.Geom.from_cfg(sb.cfg)
-            for p, t in zip(panels, targets(g, len(panels), pose.kappa)):
+            for p, t, k in zip(panels, targets(g, pose.kappas), pose.kappas):
                 p.yaw_target = t
-                p.yaw_ff = 0.5 * pose.speed * pose.kappa * sb.cfg.track_width_m
+                p.yaw_ff = 0.5 * pose.speed * k * sb.cfg.track_width_m
             pose.wrote = tuple((p.wheel_level, p.yaw_mode, p.yaw_target) for p in panels)
-    if pose.kappa is None:
+    if pose.kappas is None:
         for p in panels:
             p.yaw_ff = 0.0
     for p in panels:                                                   # L2 and L3: one forward speed for all, the stick's y
@@ -129,7 +132,7 @@ def level_name(direct) -> str:
     if not any(p.wheels_on for p in ps):
         return "L4"
     if all(p.wheels_on and p.wheel_level == 3 and p.yaw_mode for p in ps):
-        return "L3" if direct.pose.kappa is not None else "L2"
+        return "L3" if direct.pose.kappas is not None else "L2"
     return "L1"
 
 
@@ -139,7 +142,7 @@ def take(sb, name: str) -> None:
     pose, panels, vmax = direct.pose, direct.panels, sb.ctl.get("joy_speed_max")
     before = level_name(direct)
     now = [p.wheel_speeds_mps(vmax) if p.wheels_on else (p.algo.get("wheel_l_mps", 0.0), p.algo.get("wheel_r_mps", 0.0)) for p in panels]
-    pose.kappa, pose.wrote = None, None
+    pose.kappas, pose.wrote = None, None
     if name != "L4":
         pose.follow = False
     if name == "L1":
@@ -156,7 +159,7 @@ def take(sb, name: str) -> None:
             p.joy[:] = [0.0, max(-1.0, min(1.0, pose.speed / vmax))]
             p.yaw_mode, p.yaw_target = True, round(p.yaw_now or 0.0, 1)
         if name == "L3":
-            pose.kappa = 0.0
+            pose.kappas = [0.0] * len(panels)
     else:
         for p in panels:
             p.yaw_mode = False
@@ -201,7 +204,8 @@ class View:
         g = hl.Geom.from_cfg(sb.cfg)
         self.s = min(S, 640.0 / max((len(self.poses) - 1) * (g.bar_m + 2.0 * g.pivot_m), 1e-6))      # any number of chassis fits
         ys = [p[1] for p in self.poses]
-        self.x0, self.y0 = X0 + 40.0, Y0 + 0.5 * (min(ys) + max(ys)) * self.s                          # a curved train stays centred
+        self.s = min(self.s, 300.0 / (max(ys) - min(ys) + 1.2))                                      # and stays above the numbers
+        self.x0, self.y0 = X0 + 40.0, TRAIN_Y + 0.5 * (min(ys) + max(ys)) * self.s                    # a curved train stays centred
 
     def px(self, x: float, y: float) -> tuple[float, float]:
         return self.x0 + x * self.s, self.y0 - y * self.s
@@ -233,6 +237,29 @@ def gauge_y(kappa: float) -> float:
     return 0.5 * (GAUGE_TOP + GAUGE_BOT) - kappa / KAPPA_MAX * 0.5 * (GAUGE_BOT - GAUGE_TOP)
 
 
+def turn_of(pose, i: int) -> float:
+    return pose.kappas[i] if pose.kappas is not None else 0.0
+
+
+def common_kappa(pose) -> float:
+    """What the side gauge shows: the turn all chassis share, else the lead's."""
+    return turn_of(pose, 0)
+
+
+def column_gap(view) -> float:
+    """Spacing of the number columns (px): fixed by how many chassis there are, not by how the train is drawn."""
+    return min(190.0, 720.0 / len(view.poses))
+
+
+def column_x(view, g: hl.Geom, i: int) -> float:
+    return X0 + 40.0 - i * column_gap(view)
+
+
+def turn_half(view, g: hl.Geom) -> float:
+    """Half length of a chassis's turn slider (px): fits under its column however many there are."""
+    return min(60.0, 0.4 * column_gap(view))
+
+
 def speed_x(sb, v: float) -> float:
     return 0.5 * (SPEED_X0 + SPEED_X1) + v / sb.ctl.get("joy_speed_max") * 0.5 * (SPEED_X1 - SPEED_X0)
 
@@ -248,12 +275,14 @@ def handles(sb, view: View) -> dict:
         out[("stick", 0, "")] = (PAD[0] + sb.ctl.joy[0] * PAD_R, PAD[1] - sb.ctl.joy[1] * PAD_R)
     if now != "L1":
         out[("speed", 0, "")] = (speed_x(sb, direct.pose.speed), SPEED_Y)
-    out[("kappa", 0, "")] = (GAUGE_X, gauge_y(direct.pose.kappa or 0.0))
+    out[("kappa", 0, "")] = (GAUGE_X, gauge_y(common_kappa(direct.pose)))
     for i, p in enumerate(direct.panels):
         pose = view.poses[i]
         if not view.world:
             for side, v, y in zip(("l", "r"), wheel_speeds(sb, p), (y_w, -y_w)):
                 out[("L1", p.index, side)] = view.px(*local(pose, ARROW * v, y))
+            tx = column_x(view, g, i)
+            out[("turn", p.index, "")] = (tx - turn_of(direct.pose, i) / KAPPA_MAX * turn_half(view, g), TURN_Y)      # left = port
             out[("L2", p.index, "")] = view.px(*local(pose, HALF_L + 0.3 if i == 0 else -(HALF_L + 0.3), 0.0))
     return out
 
@@ -288,8 +317,8 @@ def value(sb, what) -> tuple[float, str, float, float]:
     vmax = sb.ctl.get("joy_speed_max")
     if kind == "speed":
         return direct.pose.speed, "m/s", -vmax, vmax
-    if kind == "kappa":                                                 # typed as a radius: + port, - starboard, 0 straight
-        k = direct.pose.kappa or 0.0
+    if kind in ("kappa", "turn"):                                       # typed as a radius: + port, - starboard, 0 straight
+        k = common_kappa(direct.pose) if kind == "kappa" else turn_of(direct.pose, i - 1)
         return (0.0 if abs(k) < 1e-9 else 1.0 / k), "m radius, 0 = straight", -1000.0, 1000.0
     p = direct.panels[i - 1]
     if kind == "L1":
@@ -301,9 +330,9 @@ def set_value(sb, what, new: float) -> None:
     """Set a handle, by drag or by typing: takes that handle's level first."""
     kind, i, side = what
     direct = sb.ctl.direct
-    if kind == "kappa":                                                 # typed value is a radius
+    if kind in ("kappa", "turn"):                                       # typed value is a radius
         r = float(new)
-        set_kappa(sb, 0.0 if r == 0.0 else 1.0 / r)
+        set_kappa(sb, 0.0 if r == 0.0 else 1.0 / r, i if kind == "turn" else 0)
         return
     _, _, lo, hi = value(sb, what)
     new = max(lo, min(hi, float(new)))
@@ -326,10 +355,15 @@ def set_value(sb, what, new: float) -> None:
     direct.panels[i - 1].yaw_target = new
 
 
-def set_kappa(sb, kappa: float) -> None:
+def set_kappa(sb, kappa: float, chassis: int = 0) -> None:
+    """The turn of one chassis (its number), or of all of them (0)."""
     if level_name(sb.ctl.direct) != "L3":
         take(sb, "L3")
-    sb.ctl.direct.pose.kappa = max(-KAPPA_MAX, min(KAPPA_MAX, kappa))
+    k = max(-KAPPA_MAX, min(KAPPA_MAX, kappa))
+    kappas = sb.ctl.direct.pose.kappas
+    for i in range(len(kappas)):
+        if chassis in (0, i + 1):
+            kappas[i] = k
 
 
 def drag(sb, view: View, what, x: float, y: float) -> None:
@@ -343,6 +377,9 @@ def drag(sb, view: View, what, x: float, y: float) -> None:
     elif kind == "kappa":
         k = (0.5 * (GAUGE_TOP + GAUGE_BOT) - y) / (0.5 * (GAUGE_BOT - GAUGE_TOP)) * KAPPA_MAX
         set_kappa(sb, 0.0 if abs(k) < 0.015 else k)
+    elif kind == "turn":
+        k = (column_x(view, g, i - 1) - x) / turn_half(view, g) * KAPPA_MAX
+        set_kappa(sb, 0.0 if abs(k) < 0.03 else k, i)
     elif kind == "stick":
         sb.ctl.direct.pose.follow = False
         sb.ctl.set_steer_mode("joystick")
@@ -383,9 +420,10 @@ def tip_text(sb, what) -> str:
     if kind == "stick":
         v, k = sb.ctl.joystick_command()
         return f"L4 lead: {v:+.2f} m/s, curvature {k:+.2f} 1/m"
-    if kind == "kappa":
-        k = sb.ctl.direct.pose.kappa or 0.0
-        return "L3 straight" if abs(k) < 1e-9 else f"L3 radius {abs(1 / k):.1f} m to {'port' if k > 0 else 'starboard'}"
+    if kind in ("kappa", "turn"):
+        who = "all chassis" if kind == "kappa" else f"chassis {i}"
+        k = common_kappa(sb.ctl.direct.pose) if kind == "kappa" else turn_of(sb.ctl.direct.pose, i - 1)
+        return f"L3 {who} straight" if abs(k) < 1e-9 else f"L3 {who} radius {abs(1 / k):.1f} m to {'port' if k > 0 else 'starboard'}"
     v = value(sb, what)[0]
     if kind == "speed":
         return f"forward speed {v:+.2f} m/s"
@@ -415,24 +453,22 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
     pose_s = direct.pose
     ps = view.poses
     y_w = sb.cfg.wheel_y_offset_m
-    kappa = pose_s.kappa or 0.0
-    if not view.world and abs(kappa) > 1e-9:                             # L3: the common centre and each axle's circle
-        r = 1.0 / kappa
-        centre = view.px(0.0, r)
-        for i, p in enumerate(ps):
-            c.create_line(*centre, *view.px(p[0], p[1]), fill=AMBER, dash=(2, 4))
-        a0 = math.atan2(-r, 0.0)
-        pts = []
-        for k in range(-60, 21):
-            a = a0 + k * 0.02 * math.copysign(1.0, r) * (5.0 / max(abs(r), 2.0))
-            q = view.px(abs(r) * math.cos(a), r + abs(r) * math.sin(a))
-            if 0 <= q[0] <= W and 0 <= q[1] <= H:
-                pts += list(q)
-        if len(pts) >= 4:
-            c.create_line(*pts, fill=AMBER, dash=(6, 4))
-        if 0 < centre[1] < H:
-            _dot(c, centre, 6, fill=AMBER, outline="")
-        c.create_text(540, 40, text=f"turn centre {abs(r):.1f} m to {'port' if r > 0 else 'starboard'} of the lead", fill=AMBER, font=("TkDefaultFont", 9))
+    if not view.world:
+        for i, p in enumerate(ps):                                       # L3: each chassis's own circle and centre
+            k = turn_of(pose_s, i)
+            if abs(k) < 1e-9:
+                continue
+            r = 1.0 / k
+            centre = local(p, 0.0, r)
+            c.create_line(*view.px(p[0], p[1]), *view.px(*centre), fill=AMBER, dash=(2, 4))
+            arc = []
+            for n in range(-10, 11):                                     # a piece of the circle, 1.5 m either side of the chassis
+                a = p[2] - math.copysign(math.pi / 2.0, r) + n * 0.15 / r
+                arc += view.px(centre[0] + abs(r) * math.cos(a), centre[1] + abs(r) * math.sin(a))
+            c.create_line(*arc, fill=AMBER, dash=(6, 4))
+            at_ = view.px(*centre)
+            if 0 < at_[0] < W and 0 < at_[1] < H:
+                _dot(c, at_, 5, fill=AMBER, outline="")
     if view.world and pose_s.path:
         flat = [v for p in pose_s.path for v in view.px(*p)]
         if len(flat) >= 4:
@@ -460,26 +496,34 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
             sign = 1.0 if i == 0 else -1.0
             ghost = (pv[0] + sign * g.pivot_m * math.cos(head), pv[1] + sign * g.pivot_m * math.sin(head), head)
             _box(c, view, ghost, HALF_L, HALF_W, fill="", outline=BLUE, dash=(5, 4))
+        k_i = turn_of(pose_s, i)
         column = (f"CHASSIS {panel.index}", f"{left:+.2f}", f"{right:+.2f}", f"{right - left:+.2f}",
-                  "--" if panel.yaw_now is None else f"{panel.yaw_now:+.1f}", f"{panel.yaw_target:+.1f}" if panel.yaw_mode else "--")
-        tx = view.x0 - i * (g.bar_m + 2 * g.pivot_m) * view.s           # one column of numbers per chassis, named by the legend
+                  "--" if panel.yaw_now is None else f"{panel.yaw_now:+.1f}", f"{panel.yaw_target:+.1f}" if panel.yaw_mode else "--",
+                  "straight" if abs(k_i) < 1e-9 else f"{abs(1 / k_i):.1f} {'port' if k_i > 0 else 'stbd'}")
+        tx = column_x(view, g, i)                                        # one column of numbers per chassis, named by the legend
         for k, line in enumerate(column):
             c.create_text(tx, TABLE_Y + 17 * k, text=line, fill=INK, font=("Courier", 10) if k else ("TkDefaultFont", 10, "bold"))
     if not view.world:
         for k, line in enumerate(LEGEND):
             c.create_text(14, TABLE_Y + 17 * (k + 1), anchor="w", text=line, fill=INK, font=("TkDefaultFont", 9))
-    for (kind, _, _), at in handles(sb, view).items():
+    for (kind, i, _), at in handles(sb, view).items():
         fill = BLUE if kind == now or (kind, now) == ("kappa", "L3") else "white"
         if kind == "L1":
             c.create_rectangle(at[0] - 6, at[1] - 6, at[0] + 6, at[1] + 6, fill=fill, outline=BLUE, width=2)
         elif kind == "L2":
             _dot(c, at, 9, fill=fill, outline=BLUE, width=3)
+        elif kind == "turn":
+            mid = column_x(view, g, i - 1)
+            c.create_line(mid - turn_half(view, g), TURN_Y, mid + turn_half(view, g), TURN_Y, fill="#9aa3ad", width=3)
+            c.create_line(mid, TURN_Y - 7, mid, TURN_Y + 7, fill="#9aa3ad")
+            c.create_polygon(at[0], at[1] - 8, at[0] + 8, at[1], at[0], at[1] + 8, at[0] - 8, at[1],
+                             fill=BLUE if now == "L3" else "white", outline=BLUE, width=2)
     # gauges, ladder, path controls
     c.create_line(GAUGE_X, GAUGE_TOP, GAUGE_X, GAUGE_BOT, fill="#9aa3ad", width=4)
     for k, label in ((KAPPA_MAX, "port"), (0.0, "straight"), (-KAPPA_MAX, "stbd")):
         c.create_line(GAUGE_X - 10, gauge_y(k), GAUGE_X + 10, gauge_y(k), fill="#9aa3ad")
         c.create_text(GAUGE_X - 16, gauge_y(k), anchor="e", text=label, fill=GREY, font=("TkDefaultFont", 8))
-    c.create_text(GAUGE_X, GAUGE_TOP - 22, text="L3 turn", fill=INK, font=("TkDefaultFont", 9))
+    c.create_text(GAUGE_X, GAUGE_TOP - 22, text="L3 all", fill=INK, font=("TkDefaultFont", 9))
     at = handles(sb, view)[("kappa", 0, "")]
     c.create_polygon(at[0], at[1] - 11, at[0] + 11, at[1], at[0], at[1] + 11, at[0] - 11, at[1], fill=BLUE if now == "L3" else "white", outline=BLUE, width=3)
     if now != "L1":

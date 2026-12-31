@@ -186,7 +186,10 @@ def check_pose_window(rig: Rig) -> None:
     w.cv.event_generate("<B1-Motion>", state=256, **at(PV.GAUGE_X, PV.gauge_y(0.15)))
     w.cv.event_generate("<ButtonRelease-1>", **at(PV.GAUGE_X, PV.gauge_y(0.15)))
     rig.step()
-    assert abs(rig.sb.ctl.direct.pose.kappa - 0.15) < 0.01, rig.sb.ctl.direct.pose.kappa
+    assert all(abs(k - 0.15) < 0.01 for k in rig.sb.ctl.direct.pose.kappas), rig.sb.ctl.direct.pose.kappas
+    x, y = handle(("turn", 2, ""))
+    click(x, y, to=(x + 30, y))                                     # chassis 2 alone, to starboard of where it was
+    assert rig.sb.ctl.direct.pose.kappas[1] < 0.0 < rig.sb.ctl.direct.pose.kappas[0], rig.sb.ctl.direct.pose.kappas
     assert PV.level_name(rig.sb.ctl.direct) == "L3", "L3 let go with the Actuators window open"
     w.cv.event_generate("<ButtonPress-3>", **at(*handle(("speed", 0, ""))))
     rig.win.root.update()

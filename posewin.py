@@ -86,9 +86,9 @@ class PoseWindow:
             return
         now, unit, lo, hi = PV.value(self.sb, what)
         kind, i, side = what
-        title = {"speed": "forward speed", "kappa": "L3 turn radius", "L1": f"L1 chassis {i} {'left' if side == 'l' else 'right'} wheel",
+        title = {"speed": "forward speed", "kappa": "L3 turn radius, all chassis", "turn": f"L3 turn radius, chassis {i}", "L1": f"L1 chassis {i} {'left' if side == 'l' else 'right'} wheel",
                  "L2": f"L2 chassis {i} yaw"}[kind]
-        span = "+ port, - starboard" if kind == "kappa" else f"{lo:+.1f} to {hi:+.1f}"
+        span = "+ port, - starboard" if kind in ("kappa", "turn") else f"{lo:+.1f} to {hi:+.1f}"
 
         def apply(new):
             PV.set_value(self.sb, what, new)

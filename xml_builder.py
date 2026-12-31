@@ -305,6 +305,10 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         # Front bar (rod) is fixed to the ball socket and slides inside the front tube
         add(1, f'<geom name="t{idx}_drawbar_front_rod" type="capsule" fromto="0 0 0 -{rod_len_f:.3f} 0 0" '
                f'size="0.022" mass="2.0" material="drawbar" contype="0" conaffinity="0"/>')
+        tube_len = max(0.05, s_f_min - 0.02)
+        if cfg.chassis_type == "A5":     # A5's pitch hinge is at the tube's pivot: the tube is drawn as part of the bar, not swinging with the chassis
+            add(1, f'<geom name="t{idx}_drawbar_front_tube_view" type="capsule" fromto="{-s_f_max:.3f} 0 0 {-s_f_max + tube_len:.3f} 0 0" '
+                   f'size="0.032" mass="0" material="drawbar" contype="0" conaffinity="0"/>')
         # Front tube: origin is the pivot, it slides along the bar to change the bar length
         add(1, f'<body name="t{idx}_front_tube" pos="{-s_f_max:.3f} 0 0">')
         if has_front_slider:
@@ -316,8 +320,9 @@ def _build_trailer_body_bars(idx: int, cfg: AGVConfig, depth: int = 2) -> str:
         if brace:        # the follower's front bar rolls about its own axis (c2fdbo): free, damped
             add(2, f'<joint name="roll_front_{idx}" type="hinge" axis="1 0 0" damping="{cfg.bar_roll_damping:g}" '
                    f'limited="true" range="-{cfg.bar_roll_range_deg:g} {cfg.bar_roll_range_deg:g}"/>')
-        add(2, f'<geom name="t{idx}_drawbar_front_tube" type="capsule" fromto="0 0 0 {max(0.05, s_f_min - 0.02):.3f} 0 0" '
-               f'size="0.032" mass="3.0" material="drawbar" contype="0" conaffinity="0"/>')
+        hidden = ' rgba="0 0 0 0"' if cfg.chassis_type == "A5" else ""      # A5: mass only, see the view geom above
+        add(2, f'<geom name="t{idx}_drawbar_front_tube" type="capsule" fromto="0 0 0 {tube_len:.3f} 0 0" '
+               f'size="0.032" mass="3.0" material="drawbar" contype="0" conaffinity="0"{hidden}/>')
         # The trailer pivots about the tube origin (its front pivot, p ahead of the trailer centre)
         add(2, f'<body name="trailer_{idx}" pos="{-p:.3f} 0 0">')
         add(3, f'<joint name="yaw_front_{idx}" type="hinge" axis="0 0 1" pos="{p:.3f} 0 0" '

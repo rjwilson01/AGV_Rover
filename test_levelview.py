@@ -68,6 +68,15 @@ def test_drag_moves_or_turns_one_chassis_only():
     assert abs(b[2][2] - math.pi / 2) < 1e-12 and b[2][:2] == (-6.0, 0.0)
 
 
+def test_rigid_drawbar_has_no_joint_drawn_at_its_middle():
+    cfg, lev = _lev()
+    def ovals(extra):
+        c = Rec(); LV.draw(c, LV.View(), dict(lev, **extra), cfg.chassis_half_len_m, cfg.chassis_half_width_m,
+                           ball_measured=[(-1.5, 0.2)] * (cfg.num_trailers - 1))
+        return [k for k, _, _ in c.calls].count("create_oval")
+    assert ovals({"rigid_reach": None}) - ovals({"rigid_reach": 2.4}) == 2 * (cfg.num_trailers - 1)   # the dot and the measured ring
+
+
 def test_draw_automatic_and_manual_and_waiting():
     cfg, lev = _lev()
     c = Rec(); LV.draw(c, LV.View(), lev, cfg.chassis_half_len_m, cfg.chassis_half_width_m)

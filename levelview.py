@@ -149,13 +149,15 @@ def draw(canvas, view: View, lev: dict | None, half_len: float, half_w: float, b
         reach = lev.get("rigid_reach")                         # A5: one straight bar; dragged poses may ask for a length it does not have
         wrong = reach is not None and abs(math.dist(rp, fp) - reach) > 0.02
         canvas.create_line(*pts[0], *pts[1], *pts[2], fill="#c0392b" if wrong else "black", width=3, **({"dash": (6, 4)} if wrong else {}))
+        if reach is not None:                                  # A5: nothing to see at the middle in plan view (only a roll joint)
+            continue
         bx, by = pts[1]
         canvas.create_oval(bx - 5, by - 5, bx + 5, by + 5, fill="black")
         if ball_measured and j < len(ball_measured) and ball_measured[j] is not None:
             mx, my = view.to_px(*ball_measured[j])
             canvas.create_oval(mx - 5, my - 5, mx + 5, my + 5, outline="#c0392b", width=2)
     canvas.create_text(view.w - 8, 8, anchor="ne", font=("TkDefaultFont", 8), fill="#333", justify="right",
-                       text=("blue/orange box = desired (L2) | green box = measured | red line = error | black = bars (L4), ball dot\n"
+                       text=("blue/orange box = desired (L2) | green box = measured | red line = error | black = bars (L4)" + ("" if lev.get("rigid_reach") is not None else ", ball dot") + "\n"
                              "grey dotted line = lead's trail | " + ("DRAG centres to move, the white dot to turn" if manual else "tick 'Set poses myself' to drag")))
 
 

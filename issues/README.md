@@ -40,3 +40,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | closed | medium |  | 8f7409d | [20261230_200401.md](20261230_200401.md) |
 | 20261231_140200 | bug | A5 diagrams still showed a ball joint halfway along the drawbar | closed | medium | Claude | 913f366 | [20261231_140200.md](20261231_140200.md) |
 | 20261231_145030 | bug | A5 drawing: stray rod at chassis 2, and the Hitch window hid the drawbar slope | closed | medium |  | 0fb9d54 | [20261231_145030.md](20261231_145030.md) |
+| 20261231_170008 | bug | make all seems to hang in the window test, and the bug test prints made-up future dates | closed | medium |  |  | [20261231_170008.md](20261231_170008.md) |

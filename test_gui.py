@@ -123,10 +123,16 @@ def check_turn_to_angle(rig: Rig) -> None:
         panel.yaw_mode, panel.yaw_target = True, target
         rig.step(10)
         assert "yaw deg" in rig.enabled(index), "the yaw slider is not live"
-        for _ in range(3000):
+        held = 0
+        for i in range(1500):                       # arrives in about 300; stops once it has stayed there
             rig.sb.step()
             for _ in range(5):
                 mujoco.mj_step(rig.model, rig.data)
+            held = held + 1 if panel.yaw_diff == 0.0 and abs((panel.yaw_now or 0.0) - target) < 1.5 else 0
+            if held >= 100:
+                break
+            if i % 50 == 0:
+                rig.win.update()                    # keep the window answering, so it does not look hung
         rig.step()
         assert abs(panel.yaw_now - target) < 1.5, f"chassis {index}: asked {target:+.0f} deg, at {panel.yaw_now:+.1f}"
         assert panel.yaw_diff == 0.0 or abs(panel.yaw_now - target) > 0.4, "still turning after arriving"
@@ -195,6 +201,7 @@ def main() -> int:
     failed = 0
     for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_turn_to_angle):
         rig.errors.clear()
+        print("...", check.__name__, flush=True)      # says what is running: some drive the simulation for a while
         try:
             check(rig)
             assert not rig.errors, "errors in window callbacks: " + "; ".join(rig.errors[:3])

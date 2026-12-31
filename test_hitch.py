@@ -1,4 +1,5 @@
 """The A5 hitch levels and the graphical window's drag handling (no Tk, no MuJoCo)."""
+import dataclasses
 import math
 
 import numpy as np
@@ -119,6 +120,20 @@ def test_drawbar_is_drawn_at_its_measured_slope():
     slope = math.degrees(math.atan2(b[1] - a[1], a[0] - b[0]))     # screen y is down; chassis 1 is on the right
     assert abs(slope - HV.measured_bar_deg(m)) < 0.1, slope
     assert abs(math.hypot(a[0] - b[0], a[1] - b[1]) / v[0] - g.bar_m) < 0.01
+
+
+def test_a_chassis_between_two_hitches_has_one_asked_pitch():
+    cfg = dataclasses.replace(config.load_config("A5"), num_trailers=4)
+    a, b, c = [p for p in DirectState(cfg).panels if p.has_hitch]
+    g = hl.Geom.from_cfg(cfg)
+    a.start_l3(1.0, -8.0)
+    b.start_l3(5.0, 6.0)
+    assert (b.l3_pitch1, b.l3_pitch2) == (-8.0, 6.0)                 # chassis 2 was already asked for
+    c.start_l3(0.0, 0.0)
+    HV.set_value(g, b, ("L3", 2), -19.0)                             # chassis 3, typed in hitch 2-3
+    assert c.l3_pitch1 == -19.0 and b.l3_pitch2 == -19.0
+    HV.set_value(g, c, ("L3", 1), 4.0)                               # and in hitch 3-4
+    assert b.l3_pitch2 == 4.0 and HV.chassis(c, 1) == 3 and HV.chassis(c, 2) == 4
 
 
 if __name__ == "__main__":

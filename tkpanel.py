@@ -87,11 +87,11 @@ class ControlWindow:
         wf.pack(fill="x", padx=6, pady=2)
         self.sub = {}
         self.sub_vars = {}
-        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = self.actwin = self.hitchwin = None
+        self.forces = self.configwin = self.paramwin = self.levelswin = self.plateswin = self.actwin = self.hitchwin = self.posewin = None
         has_levels = bool(sandbox is not None and hasattr(sandbox.controller, "measured_world") and getattr(sandbox.cfg, "control_levels", False))
-        self._want = dict(zip(("forces", "config", "params", "levels", "plates", "actuators", "hitch"), tuple(show) + (has_levels, True, False,
-                                                                                          getattr(sandbox and sandbox.cfg, "chassis_type", "") == "A5")))
-        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates"), ("actuators", "Actuators"), ("hitch", "Hitch (graphical)")):
+        self._want = dict(zip(("forces", "config", "params", "levels", "plates", "actuators", "hitch", "pose"), tuple(show) + (has_levels, True, False,
+                                                                                          *(2 * (getattr(sandbox and sandbox.cfg, "chassis_type", "") == "A5",)))))
+        for key, label in (("forces", "Forces"), ("config", "Config files"), ("params", "Parameters"), ("levels", "Levels (L1-L4)"), ("plates", "Plates"), ("actuators", "Actuators"), ("hitch", "Hitch (graphical)"), ("pose", "Pose (graphical)")):
             var = tk.BooleanVar(value=bool(self._want[key]))
             self.sub_vars[key] = var
             tk.Checkbutton(wf, text=label, variable=var, command=lambda k=key: self._toggle_sub(k)).pack(side="left")
@@ -364,8 +364,10 @@ class ControlWindow:
             self.actwin = ActuatorWindow(self.root, ctl, sandbox, tk, on_tune=self._tune, on_flag=self._flag_to_param)
             from hitchwin import HitchWindow
             self.hitchwin = HitchWindow(self.root, ctl, sandbox, tk)
+            from posewin import PoseWindow
+            self.posewin = PoseWindow(self.root, ctl, sandbox, tk)
         self.sub = {"forces": self.forces, "config": self.configwin, "params": self.paramwin, "levels": self.levelswin, "plates": self.plateswin,
-                    "actuators": self.actwin, "hitch": self.hitchwin}
+                    "actuators": self.actwin, "hitch": self.hitchwin, "pose": self.posewin}
         for key, w in self.sub.items():
             if w is not None:
                 w.set_visible(bool(self._want[key]))
@@ -486,6 +488,8 @@ class ControlWindow:
             self.actwin.rebind(ctl, sandbox)
         if self.hitchwin is not None:
             self.hitchwin.rebind(ctl, sandbox)
+        if self.posewin is not None:
+            self.posewin.rebind(ctl, sandbox)
         for w in (self.configwin, self.paramwin):
             if w is not None:
                 w.refresh(force=True)
@@ -727,6 +731,8 @@ class ControlWindow:
             self.actwin.refresh()
         if self.hitchwin is not None and self.hitchwin.visible:
             self.hitchwin.refresh()
+        if self.posewin is not None and self.posewin.visible:
+            self.posewin.refresh()
 
     def update(self) -> bool:
         """Call every frame. False once the window has been closed."""

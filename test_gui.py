@@ -208,6 +208,25 @@ def check_pose_window(rig: Rig) -> None:
     assert not rig.sb.ctl.direct.pose.path
 
 
+def check_wheel_after_reload(rig: Rig) -> None:
+    """The mouse wheel after a model reload rebuilt the Actuators window: no error from the old canvas, and the page still scrolls."""
+    act = rig.act
+    act.win.geometry("500x300")                                     # small, so there is something to scroll
+    for _ in range(2):
+        rig.step()
+        canvas = act.body.master
+        canvas.yview_moveto(0.0)
+        canvas.event_generate("<Enter>")
+        rig.win.root.update()
+        act.body.event_generate("<Button-5>")                       # wheel down, over the page
+        rig.win.root.update()
+        assert canvas.yview()[0] > 0.0, "the wheel did not scroll the page"
+        rig.hitch.cv.event_generate("<Button-5>")                   # over another window: nothing to do with this page
+        act.rebind(act.ctl, rig.sb)                                 # what a reload does: the old canvas is destroyed
+        rig.hitch.cv.event_generate("<Button-5>")
+        rig.win.root.update()
+
+
 def check_turn_to_angle(rig: Rig) -> None:
     """Turn-to-angle mode: each chassis reaches the asked yaw to the drawbar, then stops turning."""
     for index, target in ((1, 12.0), (2, -12.0)):
@@ -294,7 +313,7 @@ def check_actuator_resize(rig: Rig) -> None:
 def main() -> int:
     rig = Rig()
     failed = 0
-    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_pose_window, check_turn_to_angle):
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_pose_window, check_wheel_after_reload, check_turn_to_angle):
         rig.errors.clear()
         print("...", check.__name__, flush=True)      # says what is running: some drive the simulation for a while
         try:

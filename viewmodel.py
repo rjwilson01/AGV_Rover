@@ -137,6 +137,8 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
                 from tkpanel import ControlWindow
                 win = ControlWindow(ctl, sandbox=sb, session=session, on_change=on_change, on_record=set_recording,
                                     show=(cfg.view_show_force_window, cfg.view_show_config_window, cfg.view_show_param_window))
+                if plotjuggler or cfg.launch_plotjuggler:           # asked for: record from the start, which opens PlotJuggler
+                    win.start_recording()
             except Exception as exc:                                # no Tk (or no display): use the viewer overlay instead
                 print(f"[view] pop-out window unavailable ({exc}); using the on-screen panel in the viewer")
         elif win is not None:

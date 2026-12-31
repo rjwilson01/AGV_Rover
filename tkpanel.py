@@ -417,6 +417,11 @@ class ControlWindow:
             if w is not None:
                 w.refresh(force=True)
 
+    def start_recording(self) -> None:
+        if hasattr(self, "record_var"):
+            self.record_var.set(True)
+            self._toggle_record()
+
     def _toggle_record(self) -> None:
         try:
             msg = self.on_record(bool(self.record_var.get()))

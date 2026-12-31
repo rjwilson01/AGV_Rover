@@ -1,6 +1,7 @@
 """Layered control (snake_levels.py + A2Controller control_levels):   python test_levels.py   (no MuJoCo)."""
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import numpy as np
@@ -199,6 +200,17 @@ def test_without_measured_poses_levels_run_as_before_and_report_no_errors():
     ctl.step(np.zeros(2), 0.0)
     lev = ctl.last_levels
     assert lev["measured"] is None and lev["errors"] is None and not lev["manual"] and len(lev["trail"]) > 4 and len(lev["bar_points"]) == cfg.num_trailers - 1
+
+
+def test_quick_trail_gives_the_same_poses():
+    kappa_at = lambda d: 0.25 if d < 2.0 else -0.1 if d < 5.0 else 0.0
+    pose_at = lv.trail_from_curvature(kappa_at)
+    for a in (3.21, 0.0, 0.05, 0.151, 7.7, 2.0, 0.049, 7.7):         # in any order, on and between the steps
+        assert np.allclose(pose_at(a), lv.level2_poses(kappa_at, [a])[0], atol=1e-9), a
+    S = np.linspace(0.0, 8.0, 41)
+    X, Y = np.cos(S / 3.0), np.sin(S / 3.0)
+    for x, y, _, _ in [lv.trail_world(S, X, Y, 8.0, [a])[0] for a in (0.0, 1.234, 4.0, 9.0)]:
+        assert abs(math.hypot(x, y) - 1.0) < 0.02
 
 
 if __name__ == "__main__":

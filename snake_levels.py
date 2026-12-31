@@ -15,13 +15,14 @@ is negative, and the rear tube yaw is negative. Bar lengths (l_r, l_f) are axle-
 """
 from __future__ import annotations
 
+import math
 from typing import Callable, Sequence
 
 import numpy as np
 
 
 def _wrap(a: float) -> float:
-    return float(np.arctan2(np.sin(a), np.cos(a)))
+    return math.atan2(math.sin(a), math.cos(a))
 
 
 def level1_curvatures(kappa_at: Callable[[float], float], arcs: Sequence[float]) -> list[float]:
@@ -47,6 +48,28 @@ def level2_poses(kappa_at: Callable[[float], float], arcs: Sequence[float], du: 
     return out
 
 
+def trail_from_curvature(kappa_at: Callable[[float], float], du: float = 0.05) -> Callable[[float], tuple[float, float, float]]:
+    """pose_at(arc) giving the same as level2_poses(kappa_at, [arc])[0], keeping the whole du steps already integrated."""
+    nodes = [(0.0, 0.0, 0.0, 0.0)]                                   # (u, x, y, heading)
+
+    def forward(u, x, y, th, step):
+        k = kappa_at(u + 0.5 * step)
+        th_mid = th - 0.5 * k * step
+        return u + step, x - float(np.cos(th_mid)) * step, y - float(np.sin(th_mid)) * step, th - k * step
+
+    def pose_at(a):
+        while nodes[-1][0] + du <= a:
+            nodes.append(forward(*nodes[-1], du))
+        i = min(len(nodes) - 1, max(0, int(a / du) + 1))
+        while i > 0 and nodes[i][0] > a:
+            i -= 1
+        u, x, y, th = nodes[i]
+        if u < a - 1e-12:
+            u, x, y, th = forward(u, x, y, th, a - u)
+        return float(x), float(y), float(th)
+    return pose_at
+
+
 def level3_wheels(v: float, kappas: Sequence[float], wheel_radius: float, track: float) -> tuple[list[float], list[tuple[float, float]]]:
     """Wheel speeds (left, right per chassis) that run each chassis round its own radius. Left turn: right wheel faster."""
     half = 0.5 * track
@@ -58,27 +81,36 @@ def level3_wheels(v: float, kappas: Sequence[float], wheel_radius: float, track:
     return wheels, states
 
 
-def trail_world(S, X, Y, s_now: float, arcs: Sequence[float], half: float = 0.4, wide: float = 0.8):
+def trail_world(S, X, Y, s_now: float, arcs: Sequence[float], half: float = 0.4, wide: float = 0.8, curvature: bool = True):
     """Where the lead REALLY went. (S, X, Y) are breadcrumbs of the lead (arc length travelled, world x, y), the newest at s_now.
     For each arc distance `a` behind the lead returns (x, y, heading, curvature) of the trail there: the point itself, the tangent over
     +-half metres, and the heading change per metre over +-wide metres (left turn: positive). Near the ends the windows shrink."""
     S, X, Y = np.asarray(S, float), np.asarray(X, float), np.asarray(Y, float)
     lo, hi = float(S[0]) + half, float(s_now) - half
 
-    def at(s):
-        return float(np.interp(s, S, X)), float(np.interp(s, S, Y))
+    n = len(S)
+
+    def at(s):                                                    # np.interp for one value, without its overhead (called very often)
+        i = int(S.searchsorted(s, side="right"))
+        if i <= 0 or i >= n:
+            j = 0 if i <= 0 else n - 1
+            return X.item(j), Y.item(j)
+        s0, s1 = S.item(i - 1), S.item(i)
+        f = (s - s0) / (s1 - s0) if s1 > s0 else 1.0
+        x0, y0 = X.item(i - 1), Y.item(i - 1)
+        return x0 + f * (X.item(i) - x0), y0 + f * (Y.item(i) - y0)
 
     def theta(s):
         s = min(max(s, lo), hi) if hi > lo else 0.5 * (lo + hi)
         (xa, ya), (xb, yb) = at(s - half), at(s + half)
-        return float(np.arctan2(yb - ya, xb - xa))
+        return math.atan2(yb - ya, xb - xa)
 
     out = []
     for a in arcs:
         s = s_now - a
         x, y = at(min(max(s, float(S[0])), float(s_now)))
         s1, s0 = min(s + wide, hi), max(s - wide, lo)
-        k = _wrap(theta(s1) - theta(s0)) / (s1 - s0) if s1 - s0 > 0.2 else 0.0
+        k = _wrap(theta(s1) - theta(s0)) / (s1 - s0) if curvature and s1 - s0 > 0.2 else 0.0
         out.append((x, y, theta(s), float(k)))
     return out
 

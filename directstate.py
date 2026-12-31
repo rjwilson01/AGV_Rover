@@ -241,7 +241,7 @@ class Panel:
 @dataclass
 class PoseState:
     """What the Pose window (poseview.py) holds beyond the panels: the turn of level 3 and the lead's path of level 4."""
-    kappa: float | None = None       # 1/m, + = turns to port; None = level 3 is not in use
+    kappas: list | None = None       # level 3: each chassis's own turn, 1/m, + = to port, lead first; None = not in use
     speed: float = 0.0               # m/s for levels 2, 3 and the path
     wrote: tuple | None = None       # the yaw targets level 3 last set: anything else changing them takes over
     path: list = field(default_factory=list)     # world (x, y) points for the lead

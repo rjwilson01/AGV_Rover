@@ -52,12 +52,19 @@ autonomous vehicle tracking that path.
 - The controller already has a form of each, chosen by `controller.levels_trail`: `commanded` reads the lead's past curvature by
   distance travelled (close to algorithm 1); `measured` uses where the lead really went (breadcrumbs), but takes curvature from the
   trail and does **not** run pure pursuit on each follower.
-- The Pose window's L3 sets **one** radius for the whole train. That is only right in a steady turn and is to be changed to a radius per
-  chassis.
+- On `measured`, each follower runs: a place on the lead's real trail where the fixed bar reaches; wheel difference fed forward from
+  the trail's curvature there; and a pose correction (Kanayama-style: speed from the along-track error, turn rate from the sideways and
+  heading errors). The correction needs every chassis's pose, so it runs in the sandbox only, using the simulator's exact poses.
+- The Pose window's L3 takes a radius for **each** chassis. Its yaw angle comes from its own radius (exact in a steady turn, an
+  approximation while radii differ).
+- **Different radii cannot be held.** With the bar rigid, constant yaw angles make the whole train turn as one body, so in the
+  simulation both chassis end up turning at the same rate, about the average of what was asked. Each chassis has its own radius only
+  while its yaw angle is changing, as a turn passes down the train. So the following algorithm must give each chassis a yaw angle that
+  changes with distance travelled, as well as its radius.
 - Pure pursuit is used for the lead only (Pose window L4 path).
 
 ## To build
 
-1. Pose window L3: a turn per chassis (show each centre), set by hand or by the level above.
+1. ~~Pose window L3: a turn per chassis~~ done.
 2. L4: choose Memory of Turns or Breadcrumbs; both write the L3 turns.
 3. Compare them in simulation: off-track distance on the same path, with and without wheel slip and slope.

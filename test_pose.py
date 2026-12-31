@@ -84,6 +84,34 @@ def test_radius_is_driven_by_both_chassis():
     assert PV.level_name(sb.ctl.direct) == "L2"
 
 
+def test_each_chassis_takes_its_own_turn():
+    sb = make()
+    run(sb, 0.2)
+    PV.set_kappa(sb, 1 / 5.0, 1)                                   # the lead is in the turn, the follower not yet
+    PV.set_value(sb, ("speed", 0, ""), 0.4)
+    run(sb, 14.0)                                                  # the lead overshoots a few degrees before it settles
+    a, b = sb.ctl.direct.panels
+    psi = PV.turn_yaw_deg(*(lambda g: (g.pivot_m, g.bar_m))(hl.Geom.from_cfg(sb.cfg)), 1 / 5.0)
+    assert sb.ctl.direct.pose.kappas == [0.2, 0.0]
+    assert abs(a.yaw_now - psi) < 3.0 and abs(b.yaw_now) < 3.0, (a.yaw_now, psi, b.yaw_now)
+    assert a.yaw_ff > 0.03 and b.yaw_ff == 0.0
+    # Held angles make the pair turn as one body: however different the radii asked, both chassis end up turning at the same rate
+    assert abs((a.wheel_now[1] - a.wheel_now[0]) - (b.wheel_now[1] - b.wheel_now[0])) < 0.02, (a.wheel_now, b.wheel_now)
+    PV.set_value(sb, ("turn", 2, ""), 5.0)                         # typed: the turn has reached it
+    run(sb, 10.0)
+    assert abs(b.yaw_now + psi) < 3.0, (b.yaw_now, -psi)
+
+
+def test_a_bent_train_stays_above_its_numbers():
+    sb = make(num_trailers=3)
+    run(sb, 0.2)
+    PV.set_kappa(sb, 1 / 4.0)
+    PV.set_value(sb, ("speed", 0, ""), 0.4)
+    run(sb, 14.0)
+    hs = PV.handles(sb, PV.View(sb))
+    assert all(20 < y < PV.TABLE_Y - 10 for k, (_, y) in hs.items() if k[0] in ("L1", "L2")), hs
+
+
 def test_lead_follows_a_clicked_path():
     sb = make()
     run(sb, 0.2)

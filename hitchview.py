@@ -26,31 +26,54 @@ LAD_X, LAD_Y, LAD_W, LAD_H = 14, 14, 150, 34
 MODE_BOX = (178, 14, 448, 48)
 
 
-def px(x: float, z: float) -> tuple[float, float]:
-    """Metres (x from chassis 1's axle, + forward; z above the axle height) -> canvas."""
-    return X1 + x * S, GROUND - z * S
+FLAT = (S, X1, GROUND, 0.0, 0.0)        # a view: (px per m, screen x and y of chassis 1's axle, chassis 2's axle shift x, z in m)
+
+
+def px(x: float, z: float, v: tuple = FLAT) -> tuple[float, float]:
+    """Metres (x from chassis 1's axle, + forward; z above its axle) -> canvas."""
+    return v[1] + x * v[0], v[2] - z * v[0]
 
 
 def axle_x(g: hl.Geom, end: int) -> float:
     return 0.0 if end == 1 else -(g.bar_m + 2.0 * g.pivot_m)
 
 
-def on_chassis(g: hl.Geom, end: int, pitch: float, x: float, z: float) -> tuple[float, float]:
+def view_for(g: hl.Geom, th1: float, th2: float, bar: float) -> tuple:
+    """Where to draw the pair so that the drawbar has the angle `bar` (deg, + = chassis 1's end higher): the two chassis are not on the same
+    ground on plates or a slope, so chassis 2 is moved to where the bar puts it, and everything is shrunk if it would not fit."""
+    a, b = pivot(g, 1, th1), pivot(g, 2, th2)
+    dx = a[0] - g.bar_m * math.cos(math.radians(bar)) - b[0]
+    dz = a[1] - g.bar_m * math.sin(math.radians(bar)) - b[1]
+    s = min(S, 170.0 / (abs(dz) + 0.7))
+    mid_px = X1 + 0.5 * axle_x(g, 2) * S                  # the pair stays centred where a flat one is
+    return s, mid_px - 0.5 * (axle_x(g, 2) + dx) * s, GROUND + 0.5 * dz * s, dx, dz
+
+
+def measured_bar_deg(m: dict) -> float:
+    return 0.5 * ((m["pitch1"] - m["q1"]) + (m["pitch2"] + m["q2"]))
+
+
+def measured_view(g: hl.Geom, m: dict) -> tuple:
+    return view_for(g, m["pitch1"], m["pitch2"], measured_bar_deg(m))
+
+
+def on_chassis(g: hl.Geom, end: int, pitch: float, x: float, z: float, v: tuple = FLAT) -> tuple[float, float]:
     """A point fixed to chassis `end` (x, z from its CENTRE) in metres on screen axes, the chassis pitched about its axle."""
     t = math.radians(pitch)
     zz = z + g.axle_drop_m
-    return axle_x(g, end) + x * math.cos(t) - zz * math.sin(t), x * math.sin(t) + zz * math.cos(t)
+    dx, dz = (v[3], v[4]) if end == 2 else (0.0, 0.0)
+    return axle_x(g, end) + dx + x * math.cos(t) - zz * math.sin(t), dz + x * math.sin(t) + zz * math.cos(t)
 
 
-def pivot(g: hl.Geom, end: int, pitch: float) -> tuple[float, float]:
-    return on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, 0.0)
+def pivot(g: hl.Geom, end: int, pitch: float, v: tuple = FLAT) -> tuple[float, float]:
+    return on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, 0.0, v)
 
 
-def brace_points(g: hl.Geom, end: int, pitch: float, q: float):
+def brace_points(g: hl.Geom, end: int, pitch: float, q: float, v: tuple = FLAT):
     """(top of the post on the chassis, attachment on the drawbar), metres, to scale: H over the pivot and D out along the bar."""
-    top = on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, g.brace_h_m)
+    top = on_chassis(g, end, pitch, -g.pivot_m if end == 1 else g.pivot_m, g.brace_h_m, v)
     bar = math.radians(pitch - q if end == 1 else pitch + q)          # drawbar pitch this end sees
-    px_, pz = pivot(g, end, pitch)
+    px_, pz = pivot(g, end, pitch, v)
     d = -1.0 if end == 1 else 1.0                                     # out along the bar: backwards from chassis 1, forwards from chassis 2
     return top, (px_ + d * g.brace_d_m * math.cos(bar), pz + d * g.brace_d_m * math.sin(bar))
 
@@ -87,14 +110,15 @@ def handles(g: hl.Geom, panel) -> dict:
     """{(level, end): canvas (x, y)}."""
     m = measured(g, panel)
     out = {}
+    v = measured_view(g, m)
     for end in (1, 2):
         th, q = m[f"pitch{end}"], m[f"q{end}"]
-        out[("L3", end)] = px(*on_chassis(g, end, th, CHASSIS_HALF_L if end == 1 else -CHASSIS_HALF_L, 0.0))
-        a, b = pivot(g, 1, m["pitch1"]), pivot(g, 2, m["pitch2"])
+        out[("L3", end)] = px(*on_chassis(g, end, th, CHASSIS_HALF_L if end == 1 else -CHASSIS_HALF_L, 0.0, v), v)
+        a, b = pivot(g, 1, m["pitch1"], v), pivot(g, 2, m["pitch2"], v)
         f = 0.27 if end == 1 else 0.73
-        out[("L2", end)] = px(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]))
-        p0, p1 = brace_points(g, end, th, q)
-        out[("L1", end)] = px(0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]))
+        out[("L2", end)] = px(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), v)
+        p0, p1 = brace_points(g, end, th, q, v)
+        out[("L1", end)] = px(0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), v)
     return out
 
 
@@ -130,21 +154,22 @@ def drag(g: hl.Geom, panel, what, start: dict, x: float, y: float) -> None:
     level, end = what
     if level == "level" or level == "mode":
         return
-    mx, mz = (x - X1) / S, (GROUND - y) / S
+    v = measured_view(g, measured(g, panel))
+    mx, mz = (x - v[1]) / v[0], (v[2] - y) / v[0]
     lim = g.limit_deg
     clip = lambda v, a: max(-a, min(a, v))
     if level == "L3":
         take(g, panel, "L3")
         x0, z0 = (CHASSIS_HALF_L if end == 1 else -CHASSIS_HALF_L), g.axle_drop_m
-        dx = mx - axle_x(g, end)
-        a, a0 = math.atan2(mz, dx), math.atan2(z0, x0)
+        dx = mx - axle_x(g, end) - (v[3] if end == 2 else 0.0)
+        a, a0 = math.atan2(mz - (v[4] if end == 2 else 0.0), dx), math.atan2(z0, x0)
         th = clip(math.degrees(math.atan2(math.sin(a - a0), math.cos(a - a0))), L3_LIMIT_DEG)
         setattr(panel, f"l3_pitch{end}", th)
         return
     if level == "L2":
         take(g, panel, "L2")
         m = measured(g, panel)
-        ox, oz = pivot(g, end, m[f"pitch{end}"])
+        ox, oz = pivot(g, end, m[f"pitch{end}"], v)
         bar = math.degrees(math.atan2(oz - mz, ox - mx) if end == 1 else math.atan2(mz - oz, mx - ox))
         q = clip(m["pitch1"] - bar if end == 1 else bar - m["pitch2"], lim)
         panel.brace_combined = False
@@ -163,39 +188,40 @@ def drag(g: hl.Geom, panel, what, start: dict, x: float, y: float) -> None:
 
 
 # -- drawing ----------------------------------------------------------------------------------------------------------------
-def _poly(c, pts, **kw):
+def _poly(c, pts, v, **kw):
     flat = []
     for p in pts:
-        flat += list(px(*p))
+        flat += list(px(*p, v))
     c.create_polygon(*flat, **kw)
 
 
-def _line(c, a, b, **kw):
-    c.create_line(*px(*a), *px(*b), **kw)
+def _line(c, a, b, v, **kw):
+    c.create_line(*px(*a, v), *px(*b, v), **kw)
 
 
 def _dot(c, at, r, **kw):
     c.create_oval(at[0] - r, at[1] - r, at[0] + r, at[1] + r, **kw)
 
 
-def _pair(c, g: hl.Geom, th1, th2, q1, q2, ghost: bool):
+def _pair(c, g: hl.Geom, th1, th2, q1, q2, ghost: bool, v: tuple):
     dash = {"dash": (5, 4)} if ghost else {}
     for end, th in ((1, th1), (2, th2)):
         hlx, hh = CHASSIS_HALF_L, CHASSIS_HALF_H
-        corners = [on_chassis(g, end, th, a, b) for a, b in ((hlx, hh), (-hlx, hh), (-hlx, -hh), (hlx, -hh))]
-        _poly(c, corners, outline=BLUE if ghost else INK, fill="" if ghost else "#e8eef7", width=1 if ghost else 2, **dash)
+        corners = [on_chassis(g, end, th, a, b, v) for a, b in ((hlx, hh), (-hlx, hh), (-hlx, -hh), (hlx, -hh))]
+        _poly(c, corners, v, outline=BLUE if ghost else INK, fill="" if ghost else "#e8eef7", width=1 if ghost else 2, **dash)
         if not ghost:
-            ax = px(axle_x(g, end), 0.0)
-            _dot(c, ax, WHEEL_R * S, outline="#444", fill="", width=5)
-            _dot(c, ax, 3, fill="#444", outline="")
-        p0, p1 = brace_points(g, end, th, q1 if end == 1 else q2)
-        _line(c, on_chassis(g, end, th, -g.pivot_m if end == 1 else g.pivot_m, 0.0), p0, fill=BLUE if ghost else INK, width=1 if ghost else 4, **dash)
-        _line(c, p0, p1, fill=BLUE if ghost else AMBER, width=1 if ghost else 6, **dash)
-    a, b = pivot(g, 1, th1), pivot(g, 2, th2)
-    _line(c, a, b, fill=BLUE if ghost else "#555", width=2 if ghost else 8, **dash)
+            ax, az = axle_x(g, end) + (v[3] if end == 2 else 0.0), v[4] if end == 2 else 0.0
+            _dot(c, px(ax, az, v), WHEEL_R * v[0], outline="#444", fill="", width=5)
+            _dot(c, px(ax, az, v), 3, fill="#444", outline="")
+            _line(c, (ax - 0.6, az - WHEEL_R), (ax + 0.6, az - WHEEL_R), v, fill="#bbbbbb", width=2)      # the ground under this wheel
+        p0, p1 = brace_points(g, end, th, q1 if end == 1 else q2, v)
+        _line(c, pivot(g, end, th, v), p0, v, fill=BLUE if ghost else INK, width=1 if ghost else 4, **dash)
+        _line(c, p0, p1, v, fill=BLUE if ghost else AMBER, width=1 if ghost else 6, **dash)
+    a, b = pivot(g, 1, th1, v), pivot(g, 2, th2, v)
+    _line(c, a, b, v, fill=BLUE if ghost else "#555", width=2 if ghost else 8, **dash)
     if not ghost:
         for p in (a, b):
-            _dot(c, px(*p), 6, fill="white", outline=INK, width=2)
+            _dot(c, px(*p, v), 6, fill="white", outline=INK, width=2)
 
 
 def _insets(c, m: dict):
@@ -254,7 +280,6 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
     m = measured(g, panel)
     q1, q2 = command(g, panel)
     now = level_name(panel)
-    c.create_line(0, GROUND + WHEEL_R * S, W, GROUND + WHEEL_R * S, fill="#bbbbbb", width=2)
     for i, (name, what) in enumerate(LADDER):
         y = LAD_Y + i * LAD_H
         on = name == now
@@ -266,8 +291,12 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
     c.create_text((x0 + x1) / 2, (y0 + y1) / 2, font=("TkDefaultFont", 9), fill=INK,
                   text="L3 rule: share the angle equally" if panel.l3_mode == "share" else "L3 rule: hold each chassis pitch")
     gq = hl.settle(g, q1, q2, m.get("rise", 0.0))
-    _pair(c, g, gq[0], gq[1], q1, q2, ghost=True)
-    _pair(c, g, m["pitch1"], m["pitch2"], m["q1"], m["q2"], ghost=False)
+    v = measured_view(g, m)
+    ghost = view_for(g, gq[0], gq[1], gq[2])
+    _pair(c, g, gq[0], gq[1], q1, q2, ghost=True, v=(v[0], v[1], GROUND + 0.5 * ghost[4] * v[0], ghost[3], ghost[4]))       # same scale, centred the same
+    _pair(c, g, m["pitch1"], m["pitch2"], m["q1"], m["q2"], ghost=False, v=v)
+    c.create_text(W / 2, 192, font=("Courier", 10), fill=INK,
+                  text=f"drawbar slope {measured_bar_deg(m):+5.1f} deg    chassis 2 is {100.0 * abs(v[4]):.0f} cm {'higher' if v[4] >= 0 else 'lower'} than chassis 1")
     hs = handles(g, panel)
     for (level, end), (hx, hy) in hs.items():
         on = level == now
@@ -280,7 +309,7 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
             c.create_rectangle(hx - 8, hy - 8, hx + 8, hy + 8, fill=fill, outline=BLUE, width=3)
     # numbers, one block per end, under the level they belong to: chassis 2 on the left, chassis 1 on the right
     for end, q in ((1, q1), (2, q2)):
-        tx = px(axle_x(g, end) + (-0.25 if end == 1 else 0.25), 0.0)[0]
+        tx = px(axle_x(g, end) + (-0.25 if end == 1 else 0.25), 0.0)[0]          # fixed places: the chassis move
         ask = f"  asked {getattr(panel, f'l3_pitch{end}'):+5.1f}" if panel.l3_on else ""
         lim = "  AT LIMIT" if abs(q) >= g.limit_deg - 0.05 else ""
         s = (screws or {}).get(end)

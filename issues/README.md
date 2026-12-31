@@ -39,3 +39,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261230_200400 | bug | Pop-out windows did not open on Windows (font name with a space) | closed | high | Claude | 66de773 | [20261230_200400.md](20261230_200400.md) |
 | 20261230_200401 | bug | A5 selfcheck fails, and a failure does not stop make | closed | medium |  | 8f7409d | [20261230_200401.md](20261230_200401.md) |
 | 20261231_140200 | bug | A5 diagrams still showed a ball joint halfway along the drawbar | closed | medium | Claude | 913f366 | [20261231_140200.md](20261231_140200.md) |
+| 20261231_145030 | bug | A5 drawing: stray rod at chassis 2, and the Hitch window hid the drawbar slope | closed | medium |  |  | [20261231_145030.md](20261231_145030.md) |

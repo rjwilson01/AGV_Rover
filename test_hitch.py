@@ -111,6 +111,16 @@ def test_rigid_drawbar_is_straight_and_the_right_length():
         assert abs(math.remainder(psi - (yr - yf), math.tau)) < 1e-9        # hinge angles (rear yr, front -yf) add up to the hitch yaw: nothing bends between
 
 
+def test_drawbar_is_drawn_at_its_measured_slope():
+    g = hl.Geom.from_cfg(config.load_config("A5"))
+    m = dict(pitch1=-66.3, pitch2=-39.8, q1=-16.9, q2=-9.7)       # seen on the rig with one plate raised
+    v = HV.measured_view(g, m)
+    a, b = HV.px(*HV.pivot(g, 1, m["pitch1"], v), v), HV.px(*HV.pivot(g, 2, m["pitch2"], v), v)
+    slope = math.degrees(math.atan2(b[1] - a[1], a[0] - b[0]))     # screen y is down; chassis 1 is on the right
+    assert abs(slope - HV.measured_bar_deg(m)) < 0.1, slope
+    assert abs(math.hypot(a[0] - b[0], a[1] - b[1]) / v[0] - g.bar_m) < 0.01
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

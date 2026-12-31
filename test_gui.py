@@ -113,6 +113,38 @@ def check_shown_from_outside(rig: Rig) -> None:
     check_ticks(rig)
 
 
+def check_hitch_with_actuators(rig: Rig) -> None:
+    """With the Actuators window open and following, L3 keeps hold (its sliders must not write back what they were given), and a
+    right-click box sets a handle."""
+    h, p = rig.hitch, rig.hitch._panel()
+    g = h._geom()
+    for end, new in ((1, 7.3), (2, -4.1)):
+        HV.set_value(g, p, ("L3", end), new)
+        for _ in range(8):
+            rig.step(2)
+            h.refresh()
+            rig.win.root.update()
+        assert p.l3_on and HV.level_name(p) == "L3", "L3 let go on its own"
+        assert abs(getattr(p, f"l3_pitch{end}") - new) < 1e-9
+    sc = h.scaled()
+    x, y = HV.handles(g, p)[("L2", 1)]
+    px, py = int(x * sc.f + sc.ox), int(y * sc.f + sc.oy)
+    h.cv.event_generate("<ButtonPress-3>", x=px, y=py)
+    rig.win.root.update()
+    assert h.entry is not None, "no number box on right-click"
+    ent = h.entry[1]
+    ent.delete(0, "end")
+    ent.insert(0, "6.5")
+    ent.focus_force()
+    rig.win.root.update()
+    ent.event_generate("<Return>")
+    for _ in range(5):
+        rig.step(2)
+        rig.win.root.update()
+    assert h.entry is None and HV.level_name(p) == "L2" and abs(p.brace_deg - 6.5) < 1e-9, p.brace_deg
+    HV.take(g, p, "Auto")
+
+
 def check_turn_to_angle(rig: Rig) -> None:
     """Turn-to-angle mode: each chassis reaches the asked yaw to the drawbar, then stops turning."""
     for index, target in ((1, 12.0), (2, -12.0)):
@@ -199,7 +231,7 @@ def check_actuator_resize(rig: Rig) -> None:
 def main() -> int:
     rig = Rig()
     failed = 0
-    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_turn_to_angle):
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_turn_to_angle):
         rig.errors.clear()
         print("...", check.__name__, flush=True)      # says what is running: some drive the simulation for a while
         try:

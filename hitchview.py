@@ -21,7 +21,7 @@ X1, GROUND = 930.0, 330.0       # chassis 1's axle on screen
 CHASSIS_HALF_L, CHASSIS_HALF_H, WHEEL_R = 0.45, 0.12, 0.15
 L3_LIMIT_DEG = 30.0
 BLUE, INK, GREY, AMBER, RED = "#1f5fbf", "#222222", "#8a8a8a", "#d9822b", "#c0392b"
-LADDER = (("L3", "chassis pitches"), ("L2", "drawbar pitch"), ("L1", "brace length"), ("Algorithm", "braces held level"))
+LADDER = (("L3", "chassis pitches"), ("L2", "drawbar pitch"), ("L1", "brace length"), ("Auto", "braces held level"))
 LAD_X, LAD_Y, LAD_W, LAD_H = 14, 14, 150, 34
 MODE_BOX = (178, 14, 448, 48)
 
@@ -92,7 +92,7 @@ def level_name(panel) -> str:
     if panel.l3_on:
         return "L3"
     if not panel.hitch_on:
-        return "Algorithm"
+        return "Auto"
     return "L1" if panel.brace_mode.startswith("length") else "L2"
 
 
@@ -137,7 +137,7 @@ def hit(g: hl.Geom, panel, x: float, y: float, radius: float = 16.0):
 def take(g: hl.Geom, panel, name: str) -> None:
     """Switch to a level without a jump: it starts from what is there now."""
     q1, q2 = command(g, panel)
-    if name == "Algorithm":
+    if name == "Auto":
         panel.set_hitch_level(0)
     elif name == "L3":
         if not panel.l3_on:
@@ -259,11 +259,38 @@ def tip_text(g: hl.Geom, panel, what) -> str:
     level, end = what
     q = command(g, panel)[end - 1]
     if level == "L3":
-        return f"L3 chassis {end} pitch: {getattr(panel, f'l3_pitch{end}'):+.1f} deg"
+        q1, q2 = command(g, panel)
+        return f"L3 chassis {end} pitch: {getattr(panel, f'l3_pitch{end}'):+.1f} deg  -> braces {q1:+.1f} / {q2:+.1f}"
     if level == "L2":
         return f"L2 drawbar pitch at chassis {end}: {q:+.1f} deg"
     mm = hl.stroke_mm(g, q)
     return f"L1 brace {end} stroke: {mm:+.1f} mm (length {1000.0 * hl.length_m(g.brace_d_m, g.brace_h_m, 0.0) + mm:.0f} mm)"
+
+
+def value(g: hl.Geom, panel, what) -> tuple[float, str, float, float]:
+    """(value now, unit, lowest, highest) of the handle `what`, for typing it in."""
+    level, end = what
+    q = command(g, panel)[end - 1]
+    if level == "L3":
+        th = getattr(panel, f"l3_pitch{end}") if panel.l3_on else measured(g, panel)[f"pitch{end}"]
+        return th, "deg", -L3_LIMIT_DEG, L3_LIMIT_DEG
+    if level == "L2":
+        return q, "deg", -g.limit_deg, g.limit_deg
+    return hl.stroke_mm(g, q), "mm", hl.stroke_mm(g, g.limit_deg), hl.stroke_mm(g, -g.limit_deg)
+
+
+def set_value(g: hl.Geom, panel, what, new: float) -> None:
+    """The same as dragging the handle, with a typed number (clipped to the range)."""
+    level, end = what
+    _, _, lo, hi = value(g, panel, what)
+    new = max(lo, min(hi, float(new)))
+    take(g, panel, level)
+    if level == "L3":
+        setattr(panel, f"l3_pitch{end}", new)
+        return
+    panel.brace_combined = False
+    name = ("brace_deg" if end == 1 else "brace_front_deg") if level == "L2" else ("brace_mm" if end == 1 else "brace_front_mm")
+    setattr(panel, name, new)
 
 
 def _tooltip(c, text: str, x: float, y: float) -> None:
@@ -284,7 +311,7 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
         y = LAD_Y + i * LAD_H
         on = name == now
         c.create_rectangle(LAD_X, y, LAD_X + LAD_W, y + LAD_H - 3, fill=BLUE if on else "#eef0f3", outline="#9aa3ad")
-        c.create_text(LAD_X + 8, y + (LAD_H - 3) / 2, anchor="w", text=name if name == "Algorithm" else f"{name}  {what}",
+        c.create_text(LAD_X + 8, y + (LAD_H - 3) / 2, anchor="w", text=f"{name}  {what}",
                       font=("TkDefaultFont", 9, "bold" if on else "normal"), fill="white" if on else INK)
     x0, y0, x1, y1 = MODE_BOX
     c.create_rectangle(x0, y0, x1, y1, fill="#fff2cc", outline="#b08a2e")
@@ -322,7 +349,7 @@ def draw(c, g: hl.Geom, panel, screws: dict | None = None, tip: tuple | None = N
                       font=("Courier", 10), fill=GREY)
     _insets(c, m)
     c.create_text(W - 10, H - 10, anchor="se", justify="right", font=("TkDefaultFont", 8), fill=GREY,
-                  text="solid = measured   dashed blue = where the command should rest\n"
+                  text="solid = measured   dashed blue = where the command should rest   right-click a handle to type a value\n"
                        "drag: circle = L3, diamond = L2, square = L1 (up = longer)   brace to scale: D, H and L")
     if tip is not None:
         what, x, y = tip

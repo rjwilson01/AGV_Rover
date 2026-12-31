@@ -180,8 +180,10 @@ class ActuatorWindow:
         def wheel(e):                                       # mouse wheel scrolls the page (shift: sideways)
             d = -1 if (getattr(e, "num", 0) == 4 or getattr(e, "delta", 0) > 0) else 1
             (cv.xview_scroll if (getattr(e, "state", 0) & 1) else cv.yview_scroll)(3 * d, "units")
-        for w in (cv, self.body):
-            w.bind("<Enter>", lambda e: (self.win.bind_all("<MouseWheel>", wheel), self.win.bind_all("<Button-4>", wheel), self.win.bind_all("<Button-5>", wheel)))
+        # Bound on this window (every widget in it passes events on to it), NOT bind_all: that stays on the whole program after a
+        # rebuild destroys this canvas, and every later turn of the wheel, anywhere, then fails
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.win.bind(event, wheel)
         self.cols, self.cable_lbls, self.syncs, self.sigs = {}, {}, {}, {}
         for p in self.ctl.direct.panels:
             col = tk.Frame(self.body, bd=1, relief="groove")
@@ -483,19 +485,33 @@ class ActuatorWindow:
         self._put(c, fr)
         self._check(fr, "turn to angle", p, "yaw_mode", p.index)
         tk.Label(fr, text="yaw deg", font=SMALL).pack(side="left")
+        state = {"en": None, "set": None}           # set: the value the window itself last put on the slider
+
+        def moved(v):                               # also called, late, for sc.set(): that echo must not count as the user (see row)
+            if state["set"] is not None and abs(float(v) - state["set"]) < 0.25:
+                return
+            state["set"] = None
+            if live():
+                p.yaw_target = float(v)
         sc = tk.Scale(fr, from_=35, to=-35, resolution=1, orient="horizontal", length=130, width=9, sliderlength=12,
-                      font=("TkDefaultFont", 7), command=lambda v: setattr(p, "yaw_target", float(v)) if live() else None)
+                      font=("TkDefaultFont", 7), command=moved)
         sc.set(p.yaw_target)
+        state["set"] = float(sc.get())
         sc.pack(side="left")
+        shown = [p.yaw_target]                      # the target the slider was last matched to
         now = tk.Label(fr, text="", width=12, anchor="w", font=MONO, fg=GREY)
         now.pack(side="left")
         live = lambda: level() == 3 and p.yaw_mode
-        state = {"en": None}
 
         def upd():
             if state["en"] != live():
                 state["en"] = live()
                 sc.config(state="normal" if state["en"] else "disabled", troughcolor=EDIT_BG if state["en"] else "#d9d9d9")
+                shown[0] = None                                     # a disabled Scale ignores set(): match it again now
+            if state["en"] and shown[0] != p.yaw_target:             # set elsewhere (Pose window): the slider follows
+                shown[0] = p.yaw_target
+                sc.set(p.yaw_target)
+                state["set"] = float(sc.get())
             t = "now --" if p.yaw_now is None else "now {:+5.1f}".format(p.yaw_now)
             if now.cget("text") != t:
                 now.config(text=t)

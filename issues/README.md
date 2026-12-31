@@ -30,6 +30,7 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261228_190136 | feat | in view mode be able to load a path and have a "single step" slow mode | open | medium | Claude |  | [20261228_190136.md](20261228_190136.md) |
 | 20261230_124901 | feat | Graphical hitch window with levels L1 to L3 | in-progress | high | Claude |  | [20261230_124901.md](20261230_124901.md) |
 | 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
+| 20270101_023113 | feat | Turn per chassis at L3; two following algorithms above it (memory of turns, breadcrumbs) | open | high |  |  | [20270101_023113.md](20270101_023113.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
@@ -43,3 +44,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261231_170008 | bug | make all seems to hang in the window test, and the bug test prints made-up future dates | closed | medium |  | b7efaec | [20261231_170008.md](20261231_170008.md) |
 | 20261231_192926 | bug | Hitch window: L3 drag jumps to L2; add typed values | closed | medium |  | 0a982d8 | [20261231_192926.md](20261231_192926.md) |
 | 20261231_201528 | feat | Graphical Pose window; one L3 pitch per chassis; number chassis along the train | closed | medium |  | 93b45f7 | [20261231_201528.md](20261231_201528.md) |
+| 20270101_072716 | bug | Six chassis too slow; PlotJuggler not opened in view; Pose text overlaps | closed | medium |  |  | [20270101_072716.md](20270101_072716.md) |

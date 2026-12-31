@@ -165,8 +165,7 @@ class A2Controller(BaseSnakeController):
 
     def _rigid_auto(self, kappa_at, p: float, reach: float):
         """A5 Level 2 on the commanded curvature history."""
-        def pose_at(a):
-            return lv.level2_poses(kappa_at, [a])[0]
+        pose_at = lv.trail_from_curvature(kappa_at)      # the solver asks for many arcs: integrate the trail once, not once per question
         return lv.rigid_poses(pose_at, self.num_trailers, p, reach)
 
     def _levels_step(self, v_cmd: float, kappa: float):
@@ -193,8 +192,9 @@ class A2Controller(BaseSnakeController):
             kappas = [float(kappa)] + [float(k) for k in ks[1:]]
             auto = lv.poses_to_lead_frame(world)
             if rigid:                                         # solve on the real trail: the chord from the lead as it is now
+                S, X, Y = (np.asarray(v, float) for v in (S, X, Y))      # once, not at every question the solver asks
                 def pose_at(a):
-                    return lv.poses_to_lead_frame([world[0], lv.trail_world(S, X, Y, s_now, [a])[0][:3]])[1]
+                    return lv.poses_to_lead_frame([world[0], lv.trail_world(S, X, Y, s_now, [a], curvature=False)[0][:3]])[1]
                 auto, arcs = lv.rigid_poses(pose_at, self.num_trailers, p_piv, reach)
                 kappas = [float(kappa)] + [float(k) for *_, k in lv.trail_world(S, X, Y, s_now, arcs[1:])]
             t_arcs = [0.25 * n for n in range(1, int((arcs[-1] + 0.5 * spacing) / 0.25) + 1)]

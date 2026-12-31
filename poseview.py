@@ -31,6 +31,8 @@ GAUGE_X, GAUGE_TOP, GAUGE_BOT = 1040.0, 90.0, 510.0      # curvature
 SPEED_Y, SPEED_X0, SPEED_X1 = 610.0, 340.0, 740.0
 PAD, PAD_R = (90.0, 540.0), 62.0                         # joystick
 CLEAR_BOX = (14.0, 160.0, 164.0, 190.0)
+TABLE_Y = 458.0                                          # the numbers under the train
+LEGEND = ("left wheel m/s", "right wheel m/s", "difference R-L m/s", "yaw deg", "yaw asked deg")
 
 
 # -- maths --------------------------------------------------------------------------------------------------------------------
@@ -458,12 +460,14 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
             sign = 1.0 if i == 0 else -1.0
             ghost = (pv[0] + sign * g.pivot_m * math.cos(head), pv[1] + sign * g.pivot_m * math.sin(head), head)
             _box(c, view, ghost, HALF_L, HALF_W, fill="", outline=BLUE, dash=(5, 4))
-        yaw = "--" if panel.yaw_now is None else f"{panel.yaw_now:+5.1f}"
-        ask = f"  asked {panel.yaw_target:+5.1f}" if panel.yaw_mode else ""
-        tx = view.x0 - i * (g.bar_m + 2 * g.pivot_m) * view.s
-        for k, line in enumerate((f"CHASSIS {panel.index}", f"wheels L {left:+.2f}  R {right:+.2f} m/s", f"difference R-L {right - left:+.2f}",
-                                  f"yaw {yaw} deg{ask}")):
-            c.create_text(tx, 468 + 17 * k, text=line, fill=INK, font=("Courier", 10) if k else ("TkDefaultFont", 10, "bold"))
+        column = (f"CHASSIS {panel.index}", f"{left:+.2f}", f"{right:+.2f}", f"{right - left:+.2f}",
+                  "--" if panel.yaw_now is None else f"{panel.yaw_now:+.1f}", f"{panel.yaw_target:+.1f}" if panel.yaw_mode else "--")
+        tx = view.x0 - i * (g.bar_m + 2 * g.pivot_m) * view.s           # one column of numbers per chassis, named by the legend
+        for k, line in enumerate(column):
+            c.create_text(tx, TABLE_Y + 17 * k, text=line, fill=INK, font=("Courier", 10) if k else ("TkDefaultFont", 10, "bold"))
+    if not view.world:
+        for k, line in enumerate(LEGEND):
+            c.create_text(14, TABLE_Y + 17 * (k + 1), anchor="w", text=line, fill=INK, font=("TkDefaultFont", 9))
     for (kind, _, _), at in handles(sb, view).items():
         fill = BLUE if kind == now or (kind, now) == ("kappa", "L3") else "white"
         if kind == "L1":

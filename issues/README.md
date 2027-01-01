@@ -23,16 +23,16 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261228_175516 | chore | Migrate the mirror to Gitea | open | low | Ross Wilson |  | [20261228_175516.md](20261228_175516.md) |
 | 20261228_175517 | bug | test_sandbox_smoke.py has three failing tests | open | medium | Claude |  | [20261228_175517.md](20261228_175517.md) |
 | 20261228_182337 | bug | No show Actuator window in config | open | low | Claude |  | [20261228_182337.md](20261228_182337.md) |
-| 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | open | medium | Ross Wilson |  | [20261228_182614.md](20261228_182614.md) |
 | 20261228_182720 | bug | Status drop down list seems inclomplete | open | low | Claude |  | [20261228_182720.md](20261228_182720.md) |
 | 20261228_182914 | feat | Allow grabbing of issue ID whilst is 2026-12-28 13:08:14 enough it should proba | open | low | Claude |  | [20261228_182914.md](20261228_182914.md) |
-| 20261228_183039 | bug | Slow refresh on click show in parameters | open | medium | Claude |  | [20261228_183039.md](20261228_183039.md) |
+| 20261228_183039 | bug | Slow refresh on click show in parameters | in-progress | medium | Claude |  | [20261228_183039.md](20261228_183039.md) |
 | 20261228_190136 | feat | in view mode be able to load a path and have a "single step" slow mode | open | medium | Claude |  | [20261228_190136.md](20261228_190136.md) |
 | 20261230_124901 | feat | Graphical hitch window with levels L1 to L3 | in-progress | high | Claude |  | [20261230_124901.md](20261230_124901.md) |
 | 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
 | 20270101_023113 | feat | Turn per chassis at L3; two following algorithms above it (memory of turns, breadcrumbs) | open | high |  |  | [20270101_023113.md](20270101_023113.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
+| 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson | 09c0eb0 | [20261228_182614.md](20261228_182614.md) |
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
 | 20261230_182800 | bug | Actuators window controls stay greyed: window on screen while hidden to the program | closed | high | Claude | ac827fa | [20261230_182800.md](20261230_182800.md) |
 | 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude | 4561dda | [20261230_190000.md](20261230_190000.md) |
@@ -45,3 +45,7 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261231_192926 | bug | Hitch window: L3 drag jumps to L2; add typed values | closed | medium |  | 0a982d8 | [20261231_192926.md](20261231_192926.md) |
 | 20261231_201528 | feat | Graphical Pose window; one L3 pitch per chassis; number chassis along the train | closed | medium |  | 93b45f7 | [20261231_201528.md](20261231_201528.md) |
 | 20270101_072716 | bug | Six chassis too slow; PlotJuggler not opened in view; Pose text overlaps | closed | medium |  | 02f3c1c | [20270101_072716.md](20270101_072716.md) |
+| 20270101_083426 | bug | TclError from the mouse wheel after a reload; yaw slider stale | closed | medium |  | 8e9e897 | [20270101_083426.md](20270101_083426.md) |
+| 20270101_122509 | bug | PlotJuggler and FreeCAD are not closed | closed | medium |  | a090ce0 | [20270101_122509.md](20270101_122509.md) |
+| 20270101_122736 | feat | Keep PlotJuggler open between runs | closed | medium |  | 190fb1e | [20270101_122736.md](20270101_122736.md) |
+| 20270101_122754 | bug | PlotJuggler layout ignores the number of chassis | closed | medium |  | 9e99ccd | [20270101_122754.md](20270101_122754.md) |

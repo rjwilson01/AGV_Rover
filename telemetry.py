@@ -1,3 +1,4 @@
+import atexit
 import csv
 import json
 import socket
@@ -8,6 +9,7 @@ import os
 import numpy as np
 from imu import tilt_from_accel
 from pj_launcher import launch_plotjuggler
+from procs import end_process
 
 
 
@@ -39,6 +41,8 @@ class TelemetryManager:
         self.pj_proc = (
             launch_plotjuggler(base_dir, udp_port=udp_port, num_joints=2, bar_yaw=bar_yaw) if launch_pj else None
         )
+        self.closed = False
+        atexit.register(self.close)          # also on Ctrl+C or an error: do not leave PlotJuggler open or the CSV unwritten
 
     def set_segment(self, idx: int, name: str) -> None:
         """Tag following rows with the test segment they belong to (1-based; 0 = not a test run)."""
@@ -162,10 +166,14 @@ class TelemetryManager:
             writer.writerows(self.csv_rows)
 
     def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        atexit.unregister(self.close)
         self.sock.close()
         if self.pj_proc is not None:
-            print(f"[Telemetry] Terminate PJ")
-            self.pj_proc.terminate()
+            print("[Telemetry] closing PlotJuggler")
+            end_process(self.pj_proc, "PlotJuggler")
         if self.enable_csv and self.csv_rows:
             self.flush_csv()
             print(f"Saved {len(self.csv_rows)} samples to {self.csv_path}")

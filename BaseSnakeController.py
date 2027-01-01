@@ -72,6 +72,8 @@ class BaseSnakeController(ABC):
                 self.max_curvature = min(cfg.max_curvature, k_chain)
             for w in self.plan.warnings:
                 warn_once("planner", w)
+        if cfg.drive_curvature_limit > 0:
+            self.max_curvature = min(self.max_curvature, cfg.drive_curvature_limit)
         self.num_trailers = cfg.num_trailers
         self.num_joints = cfg.num_trailers - 1
         self.yaw_min_rad = np.deg2rad(cfg.yaw_angle_range_deg[0])

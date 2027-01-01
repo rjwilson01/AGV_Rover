@@ -86,6 +86,7 @@ udp_port = 9870
 stream_hz = 50.0
 save_csv_log = true
 launch_plotjuggler = false          # true (or --plotjuggler) starts PlotJuggler automatically; UDP streaming stays on
+plotjuggler_keep_open = false       # leave PlotJuggler open after a run; the next run reuses it, and restarts it only if its layout changed
 post_stop_log_sec = 2.0
 timestep_s = 0.002                  # MuJoCo step (needs an XML reload in --view)
 integrator = "RK4"                  # RK4, Euler, implicit or implicitfast

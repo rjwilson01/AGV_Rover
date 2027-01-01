@@ -5,6 +5,7 @@ stamps/
 # Old timestamped test logs; the real log is sim_log.csv
 ClaudeInstrutions.txt
 plotjuggler.log
+pj_state.json
 MUJOCO_LOG.TXT
 mjmodel.xml
 MJMODEL.TXT

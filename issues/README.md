@@ -32,7 +32,7 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20270101_023113 | feat | Turn per chassis at L3; two following algorithms above it (memory of turns, breadcrumbs) | open | high |  |  | [20270101_023113.md](20270101_023113.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
-| 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson |  | [20261228_182614.md](20261228_182614.md) |
+| 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson | 09c0eb0 | [20261228_182614.md](20261228_182614.md) |
 | 20261230_124900 | bug | A5 pose correction draws and plans the drawbar with a ball joint | closed | high | Claude | 3ecfd86 | [20261230_124900.md](20261230_124900.md) |
 | 20261230_182800 | bug | Actuators window controls stay greyed: window on screen while hidden to the program | closed | high | Claude | ac827fa | [20261230_182800.md](20261230_182800.md) |
 | 20261230_190000 | chore | Regression test for the Tk windows (test_gui.py) | closed | medium | Claude | 4561dda | [20261230_190000.md](20261230_190000.md) |

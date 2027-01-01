@@ -25,6 +25,7 @@ control_levels = true           # layered control (snake_levels.py): wheels turn
 active_path = "u_turn_orchard"
 v_center_mps = 1.05
 lookahead_dist_m = 1.60
+drive_curvature_limit = 0.191       # 1/m, tightest turn the CONTROL has been shown to drive (5.2 m radius); the drawbar itself allows about 1.3 m
 max_curvature = 0.55
 yaw_gain = -1.00
 actuator_lead_offset_m = 0.35

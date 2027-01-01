@@ -60,7 +60,7 @@ roll_damping = 2.0
 yaw_control = true
 rear_yaw_range_deg = [-90.0, 90.0]    # yaw travel of the drawbar at its rear-of-chassis end (the build reaches 90 each way)
 front_yaw_range_deg = [-90.0, 90.0]   # yaw travel at the front-of-chassis end
-pivot_inset_m = 0.05                  # tube pivot sits this far inside the chassis end
+pivot_inset_m = -0.04                 # drawbar pivot 40 mm beyond each end of the 900 mm frame (negative = outside it)
 tube_outward_m = 0.60                 # TOx: tube length outward of the pivot. Bar reach from the pivot: TOx .. 2*TOx + Cx - pivot_inset - min_engagement (bars 1.00 .. 1.90 m from the chassis centre; was a fixed 1.00 .. 1.50)
 pin_spacing_m = 0.0                   # coupling part: pitch pin to yaw pin (Balljoint part.fcmacro). 0 = the old single ball joint. Bar lengths are measured to the YAW pin
 coupling_yaw_range_deg = 85.0         # yaw pin travel either side of straight

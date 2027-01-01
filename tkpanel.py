@@ -1231,9 +1231,27 @@ class _Scroll:
         self.canvas.pack(side="left", fill="both", expand=True)
         self.inner = tk.Frame(self.canvas)
         self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
-        self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units"))
-        self.inner.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units"))
+        self.inner.bind("<Configure>", lambda e: self.fit())
+        self.canvas.bind("<Configure>", lambda e: self.fit())
+        for w in (self.canvas, self.inner):
+            w.bind("<MouseWheel>", self.wheel)
+
+    def wheel(self, e) -> None:
+        self.canvas.yview_scroll(int(-e.delta / 120), "units")
+
+    def fit(self) -> None:
+        """Scroll region = the content, but never shorter than the window: a shorter region lets Tk scroll into blank space."""
+        h = max(self.inner.winfo_reqheight(), self.canvas.winfo_height())
+        self.canvas.configure(scrollregion=(0, 0, self.inner.winfo_reqwidth(), h))
+        self.canvas.yview_moveto(self.canvas.yview()[0])        # content got shorter (rows folded away): pull the view back onto it
+
+    def to_top(self) -> None:
+        self.inner.update_idletasks()
+        if not any(w.winfo_manager() for w in self.inner.winfo_children()):
+            self.inner.configure(height=1)          # Tk keeps the old height when a frame's last row is removed
+        self.inner.update_idletasks()
+        self.fit()
+        self.canvas.yview_moveto(0)
 
 
 class ParamWindow(_SubWindow):
@@ -1249,7 +1267,7 @@ class ParamWindow(_SubWindow):
         self.filter = tk.StringVar(value="")
         e = tk.Entry(top, textvariable=self.filter, width=24)
         e.pack(side="left")
-        self.filter.trace_add("write", lambda *a: self._apply_filter())
+        self.filter.trace_add("write", lambda *a: self._filter_typed())
         tk.Button(top, text="Collapse all", command=lambda: self.collapse_all(True)).pack(side="left", padx=(10, 0))
         tk.Button(top, text="Expand all", command=lambda: self.collapse_all(False)).pack(side="left")
         tk.Button(top, text="Reload XML", command=on_reload).pack(side="right")
@@ -1279,6 +1297,9 @@ class ParamWindow(_SubWindow):
             sc = _Scroll(frame, tk)
             sc.outer.pack(fill="both", expand=True)
             self.panes[kind] = sc
+        # one algorithm's few constants have their own list, so the full one (800 widgets) is kept, not rebuilt, meanwhile
+        self.tune_pane = _Scroll(self.frames["live"], tk)
+        self._full = None
         body.rowconfigure(0, weight=1)
         self.status = tk.Label(self.win, anchor="w", justify="left", wraplength=1300)
         self.status.pack(fill="x", padx=6)
@@ -1308,6 +1329,11 @@ class ParamWindow(_SubWindow):
         return any((k.startswith(t) or "." + t in k) if "." in t else t in k for t in words)
 
     def show_tune(self, title, text, eq, terms) -> None:
+        if not self.tune_mode:
+            self._full = (self.rows, self.headers, self._built)
+            self.panes["live"].outer.pack_forget()
+            self.tune_pane.outer.pack(fill="both", expand=True)
+        self.rows, self.headers, self._built = {}, [], None
         self.tune_words = [w.lower() for w in terms]
         self.tune_mode = True
         self.desc_title.config(text=title)
@@ -1317,24 +1343,28 @@ class ParamWindow(_SubWindow):
         self.frames["xml"].grid_remove()                      # one panel: the reload-needed ones join the live list, marked
         self.frames["live"].config(text="constants (XML ones are marked: press Reload XML)")
         self.win.geometry("620x600")
-        self._built = None
         self.filter.set(" ".join(terms))
         self.refresh(force=True)
 
     def clear_tune(self) -> None:
+        if not self.tune_mode:
+            return
         self.tune_mode = False
+        self.tune_pane.outer.pack_forget()
+        self.panes["live"].outer.pack(fill="both", expand=True)
+        self.rows, self.headers, self._built = self._full
         self.desc.pack_forget()
         self.frames["xml"].grid()
         self.frames["live"].config(text="LIVE parameters - take effect immediately")
         self.win.geometry("1380x720+60+60")
-        self._built = None
         self.filter.set("")
         self.refresh(force=True)
 
     # -- building / refreshing --------------------------------------------------------------------------------------
     def _build(self, rows, raw) -> None:
         tk, ui = self.tk, self.session.ui
-        for sc in self.panes.values():
+        panes = {"live": self.tune_pane} if self.tune_mode else self.panes
+        for sc in panes.values():
             for w in sc.inner.winfo_children():
                 w.destroy()
         self.rows, self.headers = {}, []
@@ -1346,16 +1376,13 @@ class ParamWindow(_SubWindow):
         def group(r):
             return unused if r.kind == "unused" else ui.group_of(r.key)
 
-        rows = [r for r in rows if r.kind == "unused" or not ui.is_hidden(r.key)]
-        if self.tune_mode:                         # one algorithm: build only its few rows (building all of them is what made it slow)
-            rows = [r for r in rows if self._words_match(r.key, self.tune_words)]
         ordered = sorted(rows, key=lambda r: 999 if r.kind == "unused" else order[group(r)])       # stable inside a group
         n = {"live": 0, "xml": 0}
         last = {"live": None, "xml": None}
         members_of: dict = {}                      # (pane, group) -> keys; the live and XML rows of one group interleave in `ordered`
         for r in ordered:
             kind = "xml" if r.kind == "xml" and not self.tune_mode else "live"
-            sc = self.panes[kind]
+            sc = panes[kind]
             if not self.tune_mode and last[kind] != group(r):
                 last[kind] = group(r)
                 hdr = tk.Label(sc.inner, text=group(r), anchor="w", bg="#dde6f0", font=("TkDefaultFont", 9, "bold"), cursor="hand2")
@@ -1391,8 +1418,18 @@ class ParamWindow(_SubWindow):
             src.grid(row=i, column=2, sticky="w")
             undo.grid(row=i, column=3)
             lab.bind("<Enter>", lambda e, k=r.key: self._help(k))
-            self.rows[r.key] = dict(var=var, ent=ent, lab=lab, src=src, undo=undo, wtype=wtype, widgets=(lab, ent, src, undo))
+            for widget in (lab, ent, src, undo):
+                widget.bind("<MouseWheel>", sc.wheel)
+            self.rows[r.key] = dict(var=var, ent=ent, lab=lab, src=src, undo=undo, wtype=wtype, widgets=(lab, ent, src, undo), shown=True)
         self._built = self._signature(rows, raw)
+
+    def _listed(self, rows):
+        """The rows the window shows: not the hidden ones, and while tuning only that algorithm's."""
+        ui = self.session.ui
+        rows = [r for r in rows if r.kind == "unused" or not ui.is_hidden(r.key)]
+        if self.tune_mode:
+            rows = [r for r in rows if self._words_match(r.key, self.tune_words)]
+        return rows
 
     def _signature(self, rows, raw):
         ui = self.session.ui
@@ -1406,6 +1443,7 @@ class ParamWindow(_SubWindow):
         except Exception as exc:
             self.status.config(text=f"cannot list parameters: {exc}", fg="#b00000")
             return
+        rows = self._listed(rows)                   # _build and this check must see the same rows, or every refresh rebuilds
         if self._built != self._signature(rows, raw):
             self._build(rows, raw)
         focus = None
@@ -1417,11 +1455,16 @@ class ParamWindow(_SubWindow):
             w = self.rows.get(r.key)
             if w is None:
                 continue
-            if focus is not w["ent"]:
-                w["var"].set(bool(r.value) if w["wtype"] == "bool" else (str(r.value) if w["wtype"] == "choice" else _fmt(r.value)))
-            w["src"].config(text=r.source)
+            if focus is not w["ent"]:                 # write only what changed: Tk redraws are the slow part
+                val = bool(r.value) if w["wtype"] == "bool" else (str(r.value) if w["wtype"] == "choice" else _fmt(r.value))
+                if w["var"].get() != val:
+                    w["var"].set(val)
+            if w["src"].cget("text") != r.source:
+                w["src"].config(text=r.source)
             differs_built = r.kind == "xml" and r.built is not None and r.value != r.built
-            w["ent"].config(bg="#ffb36b" if differs_built else ("#fff2a8" if r.manual else "white"))
+            bg = "#ffb36b" if differs_built else ("#fff2a8" if r.manual else "white")
+            if w["ent"].cget("bg") != bg:
+                w["ent"].config(bg=bg)
         need, names = self.session.reload_needed()
         bad = self.session.validate() if need else ""
         self.banner.config(text=(f"CANNOT RELOAD - {bad}" if bad else
@@ -1429,22 +1472,32 @@ class ParamWindow(_SubWindow):
                                  if need else "model matches the settings"))
         self._apply_filter()
 
+    def _filter_typed(self) -> None:
+        self._apply_filter()
+        for sc in ([self.tune_pane] if self.tune_mode else self.panes.values()):
+            sc.to_top()
+
     def _apply_filter(self) -> None:
         text = self.filter.get().strip().lower()
-        shown = {}
-        for key, w in self.rows.items():
-            show = not text or self._words_match(key, text.split())      # several words = any of them; a word with a dot matches whole key parts
-            shown[key] = show
-            for widget in w["widgets"]:
-                (widget.grid if show else widget.grid_remove)()
+        words = text.split()                       # several words = any of them; a word with a dot matches whole key parts
+        match = {key: not text or self._words_match(key, words) for key in self.rows}
+        folded_keys = set()
         for hdr, keys, hkey in self.headers:
             folded = hkey in self.collapsed and not text        # a filter always shows its matches
             if folded:
-                for k in keys:
-                    for widget in self.rows[k]["widgets"]:
-                        widget.grid_remove()
-            hdr.config(text=("\u25b8 " if folded else "\u25be ") + hkey[1] + (f"  ({len(keys)})" if folded else ""))
-            (hdr.grid if any(shown.get(k, False) for k in keys) else hdr.grid_remove)()
+                folded_keys.update(keys)
+            label = ("\u25b8 " if folded else "\u25be ") + hkey[1] + (f"  ({len(keys)})" if folded else "")
+            if hdr.cget("text") != label:
+                hdr.config(text=label)
+            want = any(match.get(k, False) for k in keys)
+            if want != bool(hdr.winfo_manager()):
+                (hdr.grid if want else hdr.grid_remove)()
+        for key, w in self.rows.items():
+            show = match[key] and key not in folded_keys
+            if show != w["shown"]:
+                w["shown"] = show
+                for widget in w["widgets"]:
+                    (widget.grid if show else widget.grid_remove)()
 
     def _toggle_group(self, hkey) -> None:
         self.collapsed.symmetric_difference_update({hkey})

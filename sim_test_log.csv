@@ -5,7 +5,7 @@
 # PASS | chain: kappa -0.15 turns the lead RIGHT | heading change -20.2 deg in 5 s (ideal about -39)
 # PASS | chain: kappa -0.15 gives IR yaw POSITIVE (follower yaw is negative in a left turn) | IR yaw at the end +18.3 deg (hinge command +27.0 deg)
 # PASS | consistency: controller hinge command for a left turn is NEGATIVE (follower yaw is negative in a left turn) | yaw_gain -1.00 x joint_yaw_sign +1 -> command -27.0 deg for kappa +0.15
-# PASS | geometry: hitch yaw before collision covers the chain turn (kappa 0.15, longest bars) | needs 27.0 deg total tube yaw; first collision longest bars none (none up to 180 deg), shortest bars none (none up to 180 deg); tube range allows 50.0 deg; tightest circle 3.43 m longest bars, 3.43 m shortest
+# PASS | geometry: hitch yaw before collision covers the chain turn (kappa 0.15, longest bars) | needs 27.0 deg total tube yaw; first collision longest bars none (none up to 180 deg), shortest bars none (none up to 180 deg); tube range allows 180.0 deg; tightest circle 0.02 m longest bars, 0.02 m shortest
 # RESULT | ALL CHECKS PASSED | build_tag see header
 phase,t,lead_hdg_deg,gyro_z_dps,ir_yaw_deg,t2_lateral_in_lead_frame_m,lead_x_m,lead_y_m,lead_speed_mps,centre_dist_m,tube_rear_deg,tube_rear_torque_nm,tube_front_deg,tube_front_torque_nm,slide_rear_m,slide_front_m,cable_tl_N,cable_tr_N,cable_bl_N,cable_br_N
 3_chain_kappa_+0.15,0.002,0.0,0.0,-0.0,0.0,0.0,-0.0,0.0,3.2,-0.0,0.0,0.0,0.0,,,0.0,0.0,0.0,0.0

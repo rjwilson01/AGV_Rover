@@ -68,6 +68,12 @@ def check_plotjuggler_kept_and_reused() -> None:
             up["pj"] = False                    # the user closed it
             assert run(bar_yaw=True) is not None and len(started) == 3, "closed by hand: should start again"
 
+            layout = base / "pj_auto_layout.pj4.xml"
+            for joints in (1, 3):
+                PJ.build_plotjuggler_layout(layout, num_joints=joints)
+                text = layout.read_text(encoding="utf-8")
+                assert f'tab_name="Joint {joints}"' in text and f'tab_name="Joint {joints + 1}"' not in text, "tabs do not follow the chassis"
+
             tm = TelemetryManager(base, launch_pj=False, keep_pj=True)
             tm.pj_proc = subprocess.Popen([sys.executable, "-c", SLEEP])
             tm.close()

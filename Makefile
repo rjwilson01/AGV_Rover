@@ -15,7 +15,8 @@ TRACE      ?=                           #? , trace_calls.py
 PJ         ?= 				            #? , --plotjuggler
 FCAD       ?= 			                #? --freecad,
 SPEED      ?=                           #? , --speed 5 , --speed 0 (0 = as fast as possible; with view: physics steps per frame)
-TRAILERS   ?=                           #? make view TRAILERS=4 : number of chassis, instead of the config's
+TRAILERS   ?=                           #? ,2,3,4,5,6
+
 NSET := $(if $(strip $(TRAILERS)),--set geometry.num_trailers=$(strip $(TRAILERS)))
 # Might only apply to view
 LEADFIX    ?= free                 #?  free, fixed

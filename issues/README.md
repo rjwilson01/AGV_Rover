@@ -30,7 +30,7 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261230_124901 | feat | Graphical hitch window with levels L1 to L3 | in-progress | high | Claude |  | [20261230_124901.md](20261230_124901.md) |
 | 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
 | 20270101_023113 | feat | Turn per chassis at L3; two following algorithms above it (memory of turns, breadcrumbs) | open | high |  |  | [20270101_023113.md](20270101_023113.md) |
-| 20270101_130303 | bug | Pose path follower: lead chassis swings round with 90 deg yaw travel | open | high |  |  | [20270101_130303.md](20270101_130303.md) |
+| 20270101_130303 | bug | A5 lead chassis swings round when a wheel hits a rut (Pose path follower fails) | open | high |  |  | [20270101_130303.md](20270101_130303.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson | 09c0eb0 | [20261228_182614.md](20261228_182614.md) |

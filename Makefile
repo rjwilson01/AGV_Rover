@@ -53,7 +53,7 @@ docs/design.html: design.xml make_design_html.py
 	$(PYTHON) make_design_html.py
 
 # compile and selfcheck only run when a .py file (or, for selfcheck, a config) is newer than their marker file.  make -B compile selfcheck forces them.
-PY_FILES := $(wildcard *.py Subdesigns/*.py electronics/*/*/*.py)
+PY_FILES := $(wildcard *.py bin/*.py Subdesigns/*.py electronics/*/*/*.py)
 .PHONY: files
 files: train parts bom meshes cad
 
@@ -61,7 +61,7 @@ compile: stamps/.compile.stamp  ## byte-compile every .py file to catch syntax e
 
 stamps/.compile.stamp: $(PY_FILES)
 	$(PYTHON) -m compileall -q $(PY_FILES)
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 .venv: pyproject.toml uv.lock
 	uv sync
@@ -75,7 +75,7 @@ selfcheck: stamps/.selfcheck.stamp dims ## run the sign-convention self-check (o
 # own marker, not sim_test_log.csv: test runs also rewrite that file, and git pull touches it.  .compile.stamp, not the phony compile: a phony would make this always stale
 stamps/.selfcheck.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
 	$(SELFCHECK_CMD)
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 define OPEN_VIEW
 	$(PYTHON) bin\Set-WindowLayout.py restore agv-mujoco 20000
@@ -97,7 +97,7 @@ bugtest: stamps/.bugtest.stamp
 
 stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test_selfcheck_bug.py
 	$(PYTHON) test_selfcheck_bug.py
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 # The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
 .PHONY: closetest
@@ -105,34 +105,25 @@ closetest: stamps/.closetest.stamp  ## check that PlotJuggler and FreeCAD get cl
 
 stamps/.closetest.stamp: stamps/.compile.stamp procs.py telemetry.py freecad_link.py pj_launcher.py test_close.py
 	$(PYTHON) test_close.py
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 .PHONY: posetest
 posetest: stamps/.posetest.stamp  ## drive the Pose window's levels in the simulation, a few minutes (not part of all)
 
 stamps/.posetest.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
 	$(PYTHON) test_pose.py
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 .PHONY: guitest
 guitest: stamps/.guitest.stamp  ## click through the Actuators, Hitch and Pose windows (only if code or configs changed; make -B guitest forces it)
 
 stamps/.guitest.stamp: stamps/.compile.stamp $(PY_FILES) $(wildcard configs/*.toml)
 	$(PYTHON) test_gui.py
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 .PHONY: endview
 endview: ## Close MuJoCo cleanly for Sunshine Undo Command, force-killing after 2s
-	@powershell -NoProfile -Command "\
-	  Get-Process | Where-Object { $$_.MainWindowTitle -like 'MuJoCo :*' } | ForEach-Object { \
-	    $$null = $$_.CloseMainWindow(); \
-	    if (-not $$_.WaitForExit(2000)) { \
-	      $$_.Kill(); \
-	      $$_.WaitForExit(); \
-	    } \
-	  }"
-
-
+	@powershell -NoProfile -ExecutionPolicy Bypass -File bin/endview.ps1
 
 .PHONY: cycle
 cycle: abandon_csv patch git
@@ -158,7 +149,7 @@ dims:  ## list the dimensions that must match between the part spec and the simu
 	$(PYTHON) dimension_links.py --md
 
 clean-logs:  ## delete sim_log.csv (sim_test_log.csv is kept)
-	$(PYTHON) -c "import os; os.path.exists('sim_log.csv') and os.remove('sim_log.csv')"
+	$(PYTHON) bin/remove.py sim_log.csv
 
 # how_to_trace
 # $env:TRACE = "trace_calls.py"
@@ -184,11 +175,11 @@ SPEC_STAMP := stamps/.spec.stamp
 $(SPEC_STAMP): $(MJDIR)/train_spec.py $(MJDIR)/test_spec.py $(MJDIR)/gen_mjcf.py $(MJDIR)/masses.py $(MJDIR)/bom.py
 	$(PYTHON) $(MJDIR)/train_spec.py --parts 
 	$(PYTHON) $(MJDIR)/test_spec.py
-	$(PYTHON) -c "open('$@', 'w').close()"
+	$(PYTHON) bin/touch.py $@
 
 $(PARTS_DIR)/%.FCStd: export AGV_PART = $(firstword $(subst _, ,$*))
 $(PARTS_DIR)/%.FCStd: | $(SPEC_STAMP)
-	"$(FREECADCMD)" "$(PART_SCRIPT)"
+	$(PYTHON) bin/run_fc.py "$(FREECADCMD)" "$(PART_SCRIPT)"
 
 .PHONY: parts
 parts: $(PARTS_STAMP)  ## build every part and sub-assembly .FCStd that is out of date (make -B parts rebuilds all; old copies kept as .old)
@@ -200,14 +191,14 @@ $(PARTS_STAMP): $(PART_FILES) $(MJDIR)/train_spec.py
 # part files, its macro or the spec change.
 TRAIN_FC := $(BINDIR)/train$(N_CHASSIS).FCStd
 $(TRAIN_FC): $(PARTS_STAMP) $(MJDIR)/freecad_build_train.fcmacro $(MJDIR)/train_spec.py
-	"$(FREECADCMD)" "$(TRAIN_SCRIPT)"
+	$(PYTHON) bin/run_fc.py "$(FREECADCMD)" "$(TRAIN_SCRIPT)"
 
 # BOM, manufacture and purchase lists.  Two outputs, both real files:
 #   <mirror>/BOM.csv and BOM.md  counted from the FreeCAD train document (rebuilt when the train file is saved or the BOM code changes)
 #   Subdesigns/BOM.csv and BOM.md  counted from the spec alone (tracked in git)
 BOM_FC := $(BINDIR)/BOM.csv
 $(BOM_FC): $(TRAIN_FC) $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/freecad_export_bom.fcmacro
-	"$(FREECADCMD)" "$(BOM_SCRIPT)"
+	$(PYTHON) bin/run_fc.py "$(FREECADCMD)" "$(BOM_SCRIPT)"
 
 $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/train_spec.py
 	$(PYTHON) $(MJDIR)/bom.py
@@ -227,27 +218,13 @@ bom: $(BOM_FC) $(MJDIR)/BOM.csv  ## BOM and manufacture lists: from FreeCAD (One
 # c1.stl is the marker; the macro writes all of them to <mirror>/meshes.
 MESH_C1 := $(BINDIR)/meshes/c1.stl
 $(MESH_C1): $(TRAIN_FC) $(MJDIR)/freecad_export_stl.fcmacro $(MJDIR)/train_spec.py
-	"$(FREECADCMD)" "$(STL_SCRIPT)"
+	$(PYTHON) bin/run_fc.py "$(FREECADCMD)" "$(STL_SCRIPT)"
 
 meshes: $(MESH_C1)  ## export the train's STL meshes for the viewer (<mirror>/meshes, one per body)
 
 .PHONY: patch
 patch:
-	@pwsh -NoProfile -Command '\
-		New-Item -ItemType Directory -Force -Path "patches/applied" | Out-Null; \
-		$$files = Get-ChildItem -Path "patches" -File -ErrorAction SilentlyContinue; \
-		if (-not $$files) { Write-Host "No patches found in patches/"; exit 0 } \
-		foreach ($$f in $$files) { \
-			Write-Host "Checking $$($$f.Name)..."; \
-			$$out = (git am --quiet "$$($$f.FullName)" 2>&1) | Out-String; \
-			if ($$LASTEXITCODE -eq 0 -and [string]::IsNullOrWhiteSpace($$out)) { \
-				Move-Item -Path "$$($$f.FullName)" -Destination "patches/applied/" -Force; \
-				Write-Host "Applied and moved $$($$f.Name)"; \
-			} else { \
-				Write-Error "Stopped on $$($$f.Name) (exit $$LASTEXITCODE):`n$$out"; \
-				exit 1; \
-			} \
-		}'
+	@pwsh -NoProfile -ExecutionPolicy Bypass -File bin/apply_patches.ps1
 .PHONY: abandon_csv
 abandon_csv:
 	git checkout HEAD -- sim_view_log.csv
@@ -270,12 +247,12 @@ endif
 endif
 
 OneDrive/Subdesigns/%.FCStd: Subdesigns/%.fcmacro
-	"$(FREECADCMD)" "$<"
+	$(PYTHON) bin/run_fc.py "$(FREECADCMD)" "$<"
 
 .PHONY: runtestscripts
 
 runtestscripts.log: runtestscripts.cmd
-	$< 2>&1 | pwsh -NoProfile -Command "$$input | Tee-Object -FilePath '$@'"
+	$< 2>&1 | $(PYTHON) bin/tee.py $@
 
 
 $(eval $(call AUTO_COMMIT_RULE,runtestscripts.log))

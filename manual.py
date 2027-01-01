@@ -115,6 +115,8 @@ class ManualControls:
                 k_joy = min(kmax, k_chain)
         except Exception:
             pass
+        if cfg.drive_curvature_limit > 0.0:
+            k_joy = min(k_joy, cfg.drive_curvature_limit)
         self.params += [
             Param("lead_speed", "lead speed", "m/s", float(cfg.view_lead_speed_mps), float(cfg.view_lead_speed_mps), -2.0, 2.0, 0.05),
             Param("lead_kappa", "lead curvature", "1/m", 0.0, 0.0, -kmax, kmax, 0.02),

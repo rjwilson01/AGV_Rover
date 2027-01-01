@@ -156,6 +156,7 @@ class AGVConfig:
     # --- Tooling / display ---
     launch_plotjuggler: bool = False
     plotjuggler_keep_open: bool = False
+    drive_curvature_limit: float = 0.0
     view_lead_speed_mps: float = 0.0           # --view starting lead speed
     sim_timestep_s: float = 0.002              # MuJoCo step (XML)
     sim_integrator: str = "RK4"
@@ -664,6 +665,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         lookahead_dist_m=float(c["lookahead_dist_m"]),
         goal_tol_m=float(c["goal_tol_m"]),
         max_curvature=float(c["max_curvature"]),
+        drive_curvature_limit=float(c.get("drive_curvature_limit", 0.0)),
         yaw_gain=float(c["yaw_gain"]),
         actuator_lead_offset_m=float(c["actuator_lead_offset_m"]),
         use_ir_camera_feedback=bool(c.get("ball_hold_ir", {}).get("enabled", False)),

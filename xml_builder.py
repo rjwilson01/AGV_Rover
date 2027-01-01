@@ -1,5 +1,6 @@
 import re
 
+import terrain
 from bar_geometry import bar_packaging_warnings, pivot_x_m, validate_bar_config, warn_once
 from config import AGVConfig, CHASSIS_WITH_BARS, CHASSIS_NO_CABLES
 
@@ -538,6 +539,12 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
             rows.append(f'\t\t<accelerometer name="t{i}_acc" site="t{i}_imu"/>')
             rows.append(f'\t\t<gyro name="t{i}_gyro" site="t{i}_imu"/>')
         sensor_xml = "\t<sensor>\n" + "\n".join(rows) + "\n\t</sensor>\n"
+    rough_asset, rough_geom = terrain.xml(cfg)
+    test_blocks = "" if not cfg.test_blocks else (      # low blocks to drive over
+        '\t\t<geom name="rut_1" type="box" pos="2.2 0.30 0.025" size="0.35 0.25 0.025" euler="0 5 0" material="rut"/>\n'
+        '\t\t<geom name="rut_2" type="box" pos="3.6 -0.30 0.030" size="0.40 0.25 0.030" euler="0 -6 0" material="rut"/>\n'
+        '\t\t<geom name="rut_3" type="box" pos="5.0 0.28 0.028" size="0.35 0.25 0.028" euler="4 0 0" material="rut"/>\n'
+    )
     return f"""<mujoco model="agv_{cfg.num_trailers}trailer_{cfg.chassis_type}">
 \t<option timestep="{cfg.sim_timestep_s:g}" gravity="0 0 -{cfg.sim_gravity_mps2:g}" integrator="{cfg.sim_integrator}"/>
 \t<visual>
@@ -549,7 +556,7 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
 \t\t<texture type="skybox" builtin="gradient" rgb1="0.85 0.9 0.95" rgb2="0.2 0.3 0.4" width="512" height="512"/>
 \t\t<texture name="grid" type="2d" builtin="checker" rgb1="0.2 0.25 0.3" rgb2="0.3 0.35 0.4" width="512" height="512" mark="edge" markrgb="0.8 0.8 0.8"/>
 \t\t<material name="paddock" texture="grid" texrepeat="1 1" texuniform="true" reflectance="0.2"/>
-\t\t<material name="rut" rgba="0.38 0.42 0.47 1"/>
+{rough_asset}\t\t<material name="rut" rgba="0.38 0.42 0.47 1"/>
 \t\t<material name="chassis_lead" rgba="0.20 0.40 0.65 1"/>
 \t\t<material name="chassis_trl" rgba="0.25 0.55 0.35 1"/>
 \t\t<material name="drawbar" rgba="0.35 0.35 0.38 1"/>
@@ -559,10 +566,7 @@ def _generate_mujoco_xml(cfg: AGVConfig) -> str:
 \t<worldbody>
 \t\t<light pos="0 0 8" dir="0 0 -1" diffuse="0.9 0.9 0.9" directional="true"/>
 \t\t<geom name="ground" type="plane" size="50 50 0.1" material="paddock" friction="{cfg.ground_friction[0]:g} {cfg.ground_friction[1]:g} {cfg.ground_friction[2]:g}"/>
-\t\t<geom name="rut_1" type="box" pos="2.2 0.30 0.025" size="0.35 0.25 0.025" euler="0 5 0" material="rut"/>
-\t\t<geom name="rut_2" type="box" pos="3.6 -0.30 0.030" size="0.40 0.25 0.030" euler="0 -6 0" material="rut"/>
-\t\t<geom name="rut_3" type="box" pos="5.0 0.28 0.028" size="0.35 0.25 0.028" euler="4 0 0" material="rut"/>
-{_plates_xml(cfg)}{trailers_xml}
+{rough_geom}{test_blocks}{_plates_xml(cfg)}{trailers_xml}
 \t</worldbody>
 \t<tendon>
 {chr(10).join(tendons)}

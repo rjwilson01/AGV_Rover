@@ -789,6 +789,7 @@
     <decision id="close_launched_programs" date="2027-01-01">PlotJuggler and FreeCAD that the simulator started are closed by it, also after an error or Ctrl+C (procs.py). FreeCAD is sent STOP several times (UDP drops packets while it is busy) and ended if it has not left in 10 s; PlotJuggler is ended with its process tree. Programs the user started are not ended. make closetest (part of all).</decision>
     <decision id="parameters_window_reuse" date="2027-01-01">The Parameters window builds its rows once and after that writes only what changed; the one-algorithm tuning panel has its own list so the full one is not rebuilt.</decision>
     <decision id="plotjuggler_keep_open" date="2027-01-01">User: simulation.plotjuggler_keep_open leaves PlotJuggler open after a run. The next run reuses it, restarts it only if the generated layout changed (ids ignored), and starts it in full if none is running. pj_state.json (not in git) records the process and the layout it loaded.</decision>
+    <decision id="a5_yaw_90" date="2027-01-01">User: on A5 (yaw passive, not driven) the yaw joint at each drawbar end reaches 90 deg each way; the brace is expected to cope. Only A5 changes; the driven chassis keep their limits. The A5 planner minimum radius is worked out per end (atan(p/R) + asin(b / (2 sqrt(R^2 + p^2))) at 85 percent of 90 deg), 1.33 m, was 5.23 m.</decision>
   </sim>
 
 </design>

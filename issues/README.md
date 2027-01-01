@@ -49,3 +49,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20270101_122509 | bug | PlotJuggler and FreeCAD are not closed | closed | medium |  | a090ce0 | [20270101_122509.md](20270101_122509.md) |
 | 20270101_122736 | feat | Keep PlotJuggler open between runs | closed | medium |  | 190fb1e | [20270101_122736.md](20270101_122736.md) |
 | 20270101_122754 | bug | PlotJuggler layout ignores the number of chassis | closed | medium |  | 9e99ccd | [20270101_122754.md](20270101_122754.md) |
+| 20270101_124234 | bug | A5 turning limit is far too pessimistic | closed | medium |  |  | [20270101_124234.md](20270101_124234.md) |

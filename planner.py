@@ -260,8 +260,27 @@ def path_curvature(points: np.ndarray) -> np.ndarray:
     return np.diff(h) / np.maximum(0.5 * (ds[1:] + ds[:-1]), 1e-9)
 
 
+def passive_yaw_min_radius(pivot_m: float, bar_m: float, end_limit_rad: float) -> float:
+    """Tightest steady turn (lead axle radius) for one fixed drawbar, free to yaw at both ends (A5): each drawbar pivot is on radius
+    sqrt(R^2 + p^2) and the bar is a chord of that circle, so each end is at atan(p/R) + asin(bar / (2 sqrt(R^2 + p^2)))."""
+    def end_angle(R):
+        return math.atan2(pivot_m, R) + math.asin(min(1.0, bar_m / (2.0 * math.hypot(R, pivot_m))))
+    lo = math.sqrt(max((0.5 * bar_m) ** 2 - pivot_m ** 2, 0.0)) + 1e-6         # tighter, and the bar is longer than the circle is wide
+    if end_angle(lo) <= end_limit_rad:
+        return lo
+    hi = 1000.0
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if end_angle(mid) > end_limit_rad else (lo, mid)
+    return hi
+
+
 def chain_curvature_limit(cfg, margin: float = 0.85) -> float:
     """Hitch-limited curvature for this config. Variable bars can shorten to their minimum in tight turns."""
+    if getattr(cfg, "chassis_type", "") == "A5":
+        p = cfg.chassis_half_len_m - cfg.bar_pivot_inset_m
+        end = math.radians(min(abs(v) for v in (*cfg.rear_bar_yaw_range_deg, *cfg.front_bar_yaw_range_deg))) * margin
+        return 1.0 / passive_yaw_min_radius(p, cfg.nominal_rear_bar_m + cfg.nominal_front_bar_m - 2.0 * p, end)
     var = cfg.rear_bar_range_m[1] > cfg.rear_bar_range_m[0] or cfg.front_bar_range_m[1] > cfg.front_bar_range_m[0]
     if getattr(cfg, "planner_hitch_model", "legacy") == "three_part" and getattr(cfg, "bar_yaw_control", False):
         a_rng = tuple(cfg.rear_bar_range_m) if var else (cfg.nominal_rear_bar_m,) * 2

@@ -102,7 +102,7 @@ stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test
 .PHONY: closetest
 closetest: stamps/.closetest.stamp  ## check that PlotJuggler and FreeCAD get closed (stand-in processes)
 
-stamps/.closetest.stamp: stamps/.compile.stamp procs.py telemetry.py freecad_link.py test_close.py
+stamps/.closetest.stamp: stamps/.compile.stamp procs.py telemetry.py freecad_link.py pj_launcher.py test_close.py
 	$(PYTHON) test_close.py
 	$(PYTHON) -c "open('$@', 'w').close()"
 

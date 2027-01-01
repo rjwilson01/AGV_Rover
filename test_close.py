@@ -3,8 +3,10 @@ import socket
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
+import pj_launcher as PJ
 from freecad_link import FreeCadLink
 from telemetry import TelemetryManager
 
@@ -25,6 +27,56 @@ def check_plotjuggler_ended() -> None:
     tm.close()
     assert tm.pj_proc.poll() is not None, "PlotJuggler stand-in still running"
     tm.close()                                  # a second close (atexit) must be harmless
+
+
+def check_plotjuggler_kept_and_reused() -> None:
+    """keep-open: left running, reused while the layout is the same, restarted when it changes, started when it is gone."""
+    started, ended, up = [], [], {"pj": False}
+
+    class Fake:
+        def __init__(self, *a, **kw):
+            self.pid = 1000 + len(started)
+            started.append(self.pid)
+            up["pj"] = True
+
+        def poll(self):
+            return None
+
+    def end(pid):
+        ended.append(pid)
+        up["pj"] = False
+
+    real = (PJ.subprocess, PJ.pj_running, PJ._end_pid, PJ._automate_pj4_startup, PJ.threading.Thread)
+
+    class Now:                                  # run the start-up thread at once
+        def __init__(self, target, args, daemon):
+            self.run = lambda: target(*args)
+
+        def start(self):
+            self.run()
+
+    PJ.subprocess = types.SimpleNamespace(Popen=Fake, STDOUT=subprocess.STDOUT)      # only the launcher's view of it
+    PJ.pj_running, PJ._end_pid = lambda pid=None: up["pj"], end
+    PJ._automate_pj4_startup, PJ.threading.Thread = (lambda pid, layout: True), Now
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            run = lambda **kw: PJ.launch_plotjuggler(base, num_joints=2, keep_open=True, **kw)
+            assert run() is not None and started == [1000], "not started the first time"
+            assert run() is None and started == [1000] and not ended, "same layout: should reuse the open one"
+            assert run(bar_yaw=True) is not None and ended == [1000], "changed layout: should restart"
+            up["pj"] = False                    # the user closed it
+            assert run(bar_yaw=True) is not None and len(started) == 3, "closed by hand: should start again"
+
+            tm = TelemetryManager(base, launch_pj=False, keep_pj=True)
+            tm.pj_proc = subprocess.Popen([sys.executable, "-c", SLEEP])
+            tm.close()
+            left = tm.pj_proc.poll() is None
+            tm.pj_proc.kill()
+            tm.pj_proc.wait()
+            assert left, "keep-open closed PlotJuggler anyway"
+    finally:
+        PJ.subprocess, PJ.pj_running, PJ._end_pid, PJ._automate_pj4_startup, PJ.threading.Thread = real
 
 
 def check_freecad_obeys_stop() -> None:
@@ -65,7 +117,7 @@ def check_closed_on_error_exit() -> None:
 
 def main() -> int:
     failed = 0
-    for check in (check_plotjuggler_ended, check_freecad_obeys_stop, check_freecad_deaf_is_ended, check_closed_on_error_exit):
+    for check in (check_plotjuggler_ended, check_plotjuggler_kept_and_reused, check_freecad_obeys_stop, check_freecad_deaf_is_ended, check_closed_on_error_exit):
         try:
             check()
             print("PASS", check.__name__)

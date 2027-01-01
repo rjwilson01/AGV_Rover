@@ -324,6 +324,10 @@ Value shown = `common.toml`; the A2 / A1 columns show an algorithm-specific over
 | Key | Default | A2 | A1 | Description |
 |---|---|---|---|---|
 | `ground_friction` | [0.85, 0.005, 0.0005] |  |  | sliding, torsional, rolling (the floor geom) |
+| `rough_height_mm` | 0.0 |  |  | rough ground: height from the bottom of the hollows to the top of the rises (0 = flat). Needs a model reload |
+| `rough_spacing_m` | 1.0 |  |  | rough ground: distance between one rise and the next (PLACEHOLDER) |
+| `rough_seed` | 1 |  |  | rough ground: which random surface; the same number gives the same ground |
+| `test_blocks` | true |  |  | the three low blocks on the first straight (rut_1 to rut_3) |
 
 ### `[viewer]`
 

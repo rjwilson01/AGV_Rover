@@ -1,4 +1,7 @@
+import hashlib
+import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -6,6 +9,8 @@ import uuid
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import ctypes
+
+PJ_EXE = Path("C:/Program Files/PlotJuggler4/bin/PlotJuggler4.exe")
 
 
 def _find_window_by_pid(pid: int) -> tuple[int, tuple[int, int, int, int]] | None:
@@ -204,7 +209,8 @@ def _find_window_by_pid(pid: int) -> tuple[int, tuple[int, int, int, int]] | Non
 def _paste_text(text: str) -> None:
     subprocess.run("clip", input=text.encode("utf-16le"), check=True)
 
-def _automate_pj4_startup(pid: int, layout_file: Path, timeout_s: float = 15.0) -> None:
+def _automate_pj4_startup(pid: int, layout_file: Path, timeout_s: float = 15.0) -> bool:
+    """Start the UDP stream and load the layout by clicking. True once done."""
     import pyautogui
 
     deadline = time.time() + timeout_s
@@ -217,7 +223,7 @@ def _automate_pj4_startup(pid: int, layout_file: Path, timeout_s: float = 15.0) 
 
     if not win_info:
         print("[PlotJuggler] Timed out waiting for PlotJuggler window.")
-        return
+        return False
 
     hwnd, (left, top, right, bottom) = win_info
     time.sleep(1.0)
@@ -249,10 +255,64 @@ def _automate_pj4_startup(pid: int, layout_file: Path, timeout_s: float = 15.0) 
     pyautogui.write(str(layout_file.resolve()), interval=0.01)
     time.sleep(0.1)
     pyautogui.press("enter")
+    return True
 
 
-def launch_plotjuggler(base_dir: Path, udp_port: int = 9870, num_joints: int = 1, bar_yaw: bool = False) -> subprocess.Popen:
+def layout_digest(layout_file: Path) -> str:
+    """Fingerprint of a layout, ignoring the ids (new random ones every time it is written)."""
+    text = re.sub(r' id="[^"]*"', "", layout_file.read_text(encoding="utf-8"))
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def pj_running(pid: int | None = None) -> bool:
+    """Is any PlotJuggler running (or, with `pid`, is that process still a PlotJuggler)? Windows only."""
+    if os.name != "nt":
+        return False
+    cmd = ["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {PJ_EXE.name}"]
+    if pid is not None:
+        cmd += ["/FI", f"PID eq {pid}"]
+    try:
+        return PJ_EXE.name.lower() in subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.lower()
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _end_pid(pid: int) -> None:
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, timeout=10)
+
+
+def _read_state(state_file: Path) -> dict:
+    try:
+        return json.loads(state_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _start_up(pid: int, layout_file: Path, state_file: Path | None, digest: str) -> None:
+    if _automate_pj4_startup(pid, layout_file) and state_file is not None:
+        state_file.write_text(json.dumps({"pid": pid, "layout": digest}), encoding="utf-8")     # only now is it really loaded
+
+
+def launch_plotjuggler(base_dir: Path, udp_port: int = 9870, num_joints: int = 1, bar_yaw: bool = False,
+                       keep_open: bool = False) -> subprocess.Popen | None:
+    """Start PlotJuggler with the layout loaded. None if one kept open by an earlier run is reused.
+
+    pj_state.json remembers the one left open: its process id and the layout it has loaded."""
     layout_file = build_plotjuggler_layout(base_dir / "pj_auto_layout.pj4.xml", udp_port, num_joints, bar_yaw)
+
+    digest = layout_digest(layout_file)
+    state_file = base_dir / "pj_state.json"
+    state = _read_state(state_file)
+    if state and pj_running():
+        if keep_open and state.get("layout") == digest:
+            print("[PlotJuggler] already open with this layout: using it")
+            return None
+        if pj_running(state.get("pid")):
+            print("[PlotJuggler] restarting it (the layout changed, was not loaded, or keep-open is now off)")
+            _end_pid(state["pid"])
+        else:
+            print("[PlotJuggler] cannot tell which window the last run left open: close the old one by hand")
+    state_file.unlink(missing_ok=True)
 
     env = os.environ.copy()
     env["PLOTJUGGLER_ACCEPT_PREVIOUSLY_USED_STREAMING_PLUGIN"] = "1"
@@ -262,18 +322,21 @@ def launch_plotjuggler(base_dir: Path, udp_port: int = 9870, num_joints: int = 1
     pj_log = open(base_dir / "plotjuggler.log", "w", encoding="utf-8", errors="replace")
     proc = subprocess.Popen(
         [
-            "C:/Program Files/PlotJuggler4/bin/PlotJuggler4.exe",
+            str(PJ_EXE),
             "--nosplash",
         ],
         env=env,
         stdout=pj_log,
         stderr=subprocess.STDOUT,
+        creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if keep_open else 0,     # Ctrl+C here is not for it
     )
+    if keep_open:
+        state_file.write_text(json.dumps({"pid": proc.pid, "layout": None}), encoding="utf-8")
 
     # Run UI automation in a daemon thread so it doesn't block your simulation loop
     threading.Thread(
-        target=_automate_pj4_startup,
-        args=(proc.pid, layout_file),
+        target=_start_up,
+        args=(proc.pid, layout_file, state_file if keep_open else None, digest),
         daemon=True,
     ).start()
 

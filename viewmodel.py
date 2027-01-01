@@ -90,7 +90,7 @@ def view_model(cfg, dump_xml: str | None = None, base: str = "fixed", frictionle
                     "manual_edits": session.command_line() if session else ""}
             app["tm"] = TelemetryManager(Path(__file__).resolve().parent, udp_host=c.udp_host, udp_port=c.udp_port, enable_csv=True,
                                          csv_name="sim_view_log.csv", launch_pj=bool(plotjuggler or c.launch_plotjuggler),
-                                         bar_yaw=c.bar_yaw_control, meta=meta)
+                                         bar_yaw=c.bar_yaw_control, meta=meta, keep_pj=c.plotjuggler_keep_open, num_joints=c.num_trailers - 1)
             return "recording to sim_view_log.csv (and UDP for PlotJuggler)"
         if not on and app["tm"] is not None:
             tm, app["tm"] = app["tm"], None

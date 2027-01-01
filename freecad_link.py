@@ -15,6 +15,7 @@ A different number of chassis in the next test segment makes the receiver load t
 
 Packet (UDP, JSON): {"v":1,"t":sim_time,"n":seq,"b":{"c1":[x,y,z,qw,qx,qy,qz],...}} in metres; {"train":N} to load a train; "STOP" to end.
 """
+import atexit
 import json
 import os
 import socket
@@ -24,6 +25,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+from procs import end_process
 
 HERE = Path(__file__).resolve().parent
 SUB = HERE / "Subdesigns"
@@ -103,6 +106,8 @@ class FreeCadLink:
         sys.path.insert(0, str(SUB))
         import train_spec
         self.spec = train_spec
+        self.closed = False
+        atexit.register(self.close)          # also on Ctrl+C or an error: do not leave FreeCAD open
 
     def bind(self, model, data, n_trailers):
         """Call after the model is built and before stepping: records every body's start pose, and starts FreeCAD or asks it for the right train."""
@@ -152,8 +157,20 @@ class FreeCadLink:
         self.seq += 1
         self.sock.sendto(json.dumps({"v": 1, "t": float(data.time), "n": self.seq, "b": b}).encode(), self.addr)
 
-    def close(self):
+    def close(self, wait_s: float = 10.0):
+        """Ask FreeCAD to close; if this link started it and it is still there after `wait_s`, end it.
+        STOP is repeated because it is UDP: while FreeCAD is busy drawing, its queue of poses fills and packets are dropped."""
+        if self.closed:
+            return
+        self.closed = True
+        atexit.unregister(self.close)
         try:
-            self.sock.sendto(b"STOP", self.addr)
+            for _ in range(5):
+                self.sock.sendto(b"STOP", self.addr)
+                if self.proc is None or self.proc.poll() is not None:
+                    break
+                time.sleep(0.4)
         finally:
             self.sock.close()
+            if self.proc is not None:
+                end_process(self.proc, "FreeCAD", wait_s)

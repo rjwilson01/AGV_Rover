@@ -139,6 +139,8 @@ def main():
         launch_pj=first_cfg.launch_plotjuggler or args.plotjuggler,
         bar_yaw=first_cfg.bar_yaw_control,
         meta=meta,
+        keep_pj=first_cfg.plotjuggler_keep_open,
+        num_joints=max(p[1].num_trailers for p in plans) - 1,        # a tab per hitch, for the longest train in the run
     )
     try:
         for i, (seg, cfg, duration, changes) in enumerate(plans, start=1):

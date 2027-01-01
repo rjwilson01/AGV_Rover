@@ -208,6 +208,25 @@ def check_pose_window(rig: Rig) -> None:
     assert not rig.sb.ctl.direct.pose.path
 
 
+def check_wheel_after_reload(rig: Rig) -> None:
+    """The mouse wheel after a model reload rebuilt the Actuators window: no error from the old canvas, and the page still scrolls."""
+    act = rig.act
+    act.win.geometry("500x300")                                     # small, so there is something to scroll
+    for _ in range(2):
+        rig.step()
+        canvas = act.body.master
+        canvas.yview_moveto(0.0)
+        canvas.event_generate("<Enter>")
+        rig.win.root.update()
+        act.body.event_generate("<Button-5>")                       # wheel down, over the page
+        rig.win.root.update()
+        assert canvas.yview()[0] > 0.0, "the wheel did not scroll the page"
+        rig.hitch.cv.event_generate("<Button-5>")                   # over another window: nothing to do with this page
+        act.rebind(act.ctl, rig.sb)                                 # what a reload does: the old canvas is destroyed
+        rig.hitch.cv.event_generate("<Button-5>")
+        rig.win.root.update()
+
+
 def check_turn_to_angle(rig: Rig) -> None:
     """Turn-to-angle mode: each chassis reaches the asked yaw to the drawbar, then stops turning."""
     for index, target in ((1, 12.0), (2, -12.0)):
@@ -291,10 +310,53 @@ def check_actuator_resize(rig: Rig) -> None:
     check_ticks(rig)
 
 
+def check_parameters_window(rig: Rig) -> None:
+    """Parameters window: a refresh or a tuning panel keeps the built rows (rebuilding 800 widgets was the long pause),
+    and filtering while scrolled down shows the matches from the top."""
+    from configsession import ConfigSession
+    root = rig.win.root
+    pw = tkpanel.ParamWindow(root, ConfigSession("A5", (), ()), tk, lambda: None, lambda: None)
+    pw.set_visible(True)
+    root.update()
+
+    def widgets() -> set:
+        return {str(w) for sc in pw.panes.values() for w in sc.inner.winfo_children()}
+
+    built = widgets()
+    pw.refresh(force=True)
+    root.update()
+    assert widgets() == built, "a refresh with nothing changed rebuilt the rows"
+    pw.show_tune("t", "d", [], ["pose_corr"])
+    root.update()
+    assert pw.rows and len(pw.rows) < 30, f"tuning panel lists {len(pw.rows)} rows"
+    pw.show_tune("t", "d", [], ["tube_geometry"])
+    pw.clear_tune()
+    root.update()
+    assert widgets() == built and len(pw.rows) > 100, "leaving the tuning panel rebuilt the rows"
+
+    canvas, inner = pw.panes["live"].canvas, pw.panes["live"].inner
+    canvas.yview_moveto(1.0)
+    root.update()
+    assert canvas.yview()[0] > 0.3, "the list does not scroll"
+    pw.filter.set("show")
+    root.update()
+    assert canvas.yview()[0] == 0.0, "filtering left the view scrolled past the matches"
+    first = min((w["lab"] for w in pw.rows.values() if w["shown"] and w["lab"].master is inner), key=lambda x: x.winfo_y())
+    assert 0 <= first.winfo_rooty() - canvas.winfo_rooty() < 80, "the first match is not at the top"
+    canvas.yview_scroll(-20, "units")
+    canvas.yview_scroll(20, "units")
+    root.update()
+    assert canvas.yview() == (0.0, 1.0), f"a short list still scrolls into blank space: {canvas.yview()}"
+    pw.filter.set("")
+    root.update()
+    assert widgets() == built
+    pw.win.destroy()
+
+
 def main() -> int:
     rig = Rig()
     failed = 0
-    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_pose_window, check_turn_to_angle):
+    for check in (check_ticks, check_shown_from_outside, check_readouts, check_hitch, check_actuator_resize, check_hitch_with_actuators, check_pose_window, check_wheel_after_reload, check_parameters_window, check_turn_to_angle):
         rig.errors.clear()
         print("...", check.__name__, flush=True)      # says what is running: some drive the simulation for a while
         try:

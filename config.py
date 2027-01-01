@@ -155,6 +155,7 @@ class AGVConfig:
 
     # --- Tooling / display ---
     launch_plotjuggler: bool = False
+    plotjuggler_keep_open: bool = False
     view_lead_speed_mps: float = 0.0           # --view starting lead speed
     sim_timestep_s: float = 0.002              # MuJoCo step (XML)
     sim_integrator: str = "RK4"
@@ -587,6 +588,7 @@ def config_from_raw(raw: dict, infos: list[dict] | None = None) -> AGVConfig:
         v_center_mps=float(c["v_center_mps"]),
         start_ramp_s=float(c.get("start_ramp_s", 0.0)),
         launch_plotjuggler=bool(sim.get("launch_plotjuggler", False)),
+        plotjuggler_keep_open=bool(sim.get("plotjuggler_keep_open", False)),
         show_bar_overlay=bool(v.get("show_bar_overlay", False)),
         view_lead_speed_mps=float(v.get("lead_speed_mps", 0.0)),
         sim_timestep_s=float(sim.get("timestep_s", 0.002)),

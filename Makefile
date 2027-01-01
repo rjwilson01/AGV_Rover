@@ -37,7 +37,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck bugtest guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
+all: docs compile selfcheck bugtest closetest guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -99,6 +99,13 @@ stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test
 	$(PYTHON) -c "open('$@', 'w').close()"
 
 # The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
+.PHONY: closetest
+closetest: stamps/.closetest.stamp  ## check that PlotJuggler and FreeCAD get closed (stand-in processes)
+
+stamps/.closetest.stamp: stamps/.compile.stamp procs.py telemetry.py freecad_link.py test_close.py
+	$(PYTHON) test_close.py
+	$(PYTHON) -c "open('$@', 'w').close()"
+
 .PHONY: posetest
 posetest: stamps/.posetest.stamp  ## drive the Pose window's levels in the simulation, a few minutes (not part of all)
 

@@ -46,3 +46,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261231_201528 | feat | Graphical Pose window; one L3 pitch per chassis; number chassis along the train | closed | medium |  | 93b45f7 | [20261231_201528.md](20261231_201528.md) |
 | 20270101_072716 | bug | Six chassis too slow; PlotJuggler not opened in view; Pose text overlaps | closed | medium |  | 02f3c1c | [20270101_072716.md](20270101_072716.md) |
 | 20270101_083426 | bug | TclError from the mouse wheel after a reload; yaw slider stale | closed | medium |  | 8e9e897 | [20270101_083426.md](20270101_083426.md) |
+| 20270101_122509 | bug | PlotJuggler and FreeCAD are not closed | closed | medium |  |  | [20270101_122509.md](20270101_122509.md) |

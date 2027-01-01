@@ -44,12 +44,17 @@ def main() -> int:
     start = [ground_height(m, d, x, y) for x in np.arange(-6, 1, 0.1) for y in (-0.6, 0.0, 0.6)]
     assert max(start) < 0.001, f"start area not flat: {max(start):.3f}"
     # same seed, same ground; the rows must be the right way up (a rise at +y is at +y)
-    from terrain import heights
-    xs, h = heights(1.0, 1, (-13.0, 1.0))
-    for ix, iy in ((260, 300), (300, 100), (350, 220)):
-        ix, iy = ix * (len(xs) - 1) // 400, iy * (len(xs) - 1) // 400
+    from terrain import surface
+    xs, h = surface(config.load_config("A5", set_overrides=["terrain.rough_height_mm=100"]))
+    for ix, iy in ((130, 150), (150, 50), (175, 110)):
         got = ground_height(m, d, xs[ix], xs[iy]) + 0.002
-        assert abs(got - 0.1 * h[iy, ix]) < 0.006, f"at ({xs[ix]:.1f}, {xs[iy]:.1f}) {got:.3f} not {0.1 * h[iy, ix]:.3f}"
+        assert abs(got - h[iy, ix]) < 0.006, f"at ({xs[ix]:.1f}, {xs[iy]:.1f}) {got:.3f} not {h[iy, ix]:.3f}"
+    m, d = build("terrain.mound_height_m=0.75", "terrain.climb_height_m=2", "terrain.stick_count=20", "terrain.test_blocks=false")
+    crest = ground_height(m, d, 7.0, 0.0)
+    climb_there = 2.0 * 0.5 * (1.0 - np.cos(np.pi * 6.0 / 30.0))
+    assert abs(crest - 0.75 - climb_there) < 0.02, f"mound crest {crest:.3f}"
+    assert abs(ground_height(m, d, 35.0, 10.0) - 2.0) < 0.02, "climb should end 2 m up"
+    assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "stick_20") >= 0
     print("PASS terrain")
     return 0
 

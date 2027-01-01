@@ -31,6 +31,8 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20261230_124902 | bug | Level 4 front tube yaw has the opposite sign to the front yaw hinge | open | low | Claude |  | [20261230_124902.md](20261230_124902.md) |
 | 20270101_023113 | feat | Turn per chassis at L3; two following algorithms above it (memory of turns, breadcrumbs) | open | high |  |  | [20270101_023113.md](20270101_023113.md) |
 | 20270101_130303 | bug | A5 lead chassis swings round when a wheel hits a rut (Pose path follower fails) | open | high |  |  | [20270101_130303.md](20270101_130303.md) |
+| 20270102_081545 | bug | A5 belly and drawbar hit the field's biggest mound | open | high |  |  | [20270102_081545.md](20270102_081545.md) |
+| 20270102_081546 | bug | terrain.ground_friction cannot lower wheel grip | open | medium |  |  | [20270102_081546.md](20270102_081546.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson | 09c0eb0 | [20261228_182614.md](20261228_182614.md) |
@@ -54,3 +56,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20270101_130302 | bug | A5 90 deg yaw change broke the U-turn test run | closed | high |  | 1bc0fc5 | [20270101_130302.md](20270101_130302.md) |
 | 20270101_130304 | chore | Move the Makefile's embedded scripts to bin/ | closed | medium |  | 7bcca50 | [20270101_130304.md](20270101_130304.md) |
 | 20270102_080420 | feat | Model rough ground | closed | medium |  | c687a88 | [20270102_080420.md](20270102_080420.md) |
+| 20270102_081544 | feat | Model the field: slow rise, mound and sticks | closed | medium |  |  | [20270102_081544.md](20270102_081544.md) |

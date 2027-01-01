@@ -1,10 +1,10 @@
 # Chassis A5 (same physics as A2 until the A5 chassis is drawn in FreeCAD; PLACEHOLDER geometry): what depends on the chassis physics (size, wheels, masses, cable anchors), merged between common.toml and the controller
 # file (configs/A2.toml, which names this chassis). Tuning constants matched to this chassis live in that controller file.
 [geometry]
-chassis_half_len_m = 0.45
-chassis_half_width_m = 0.325
+chassis_half_len_m = 0.45          # bought frame: 900 mm long; the drawbar attachments add 40 mm at each end ([bars] pivot_inset_m)
+chassis_half_width_m = 0.29         # bought frame: 500 mm plus a 40 mm section each side = 580 mm
 chassis_half_height_m = 0.12
-wheel_y_offset_m = 0.4285          # = chassis half width 0.325 + wheel half width 0.0635 + gap 0.040 (train_spec.py: CH_W/2 + WHEEL_W/2 + WHEEL_GAP)
+wheel_y_offset_m = 0.3935          # = chassis half width 0.29 + wheel half width 0.0635 + gap 0.040; wheels themselves unchanged
 wheel_z_offset_m = -0.14
 wheel_radius_m = 0.15              # 13x5.00-6 tyre: rolling circumference 942 mm
 wheel_half_width_m = 0.0635        # 13x5.00-6: 127 mm section

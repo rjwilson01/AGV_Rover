@@ -57,3 +57,4 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20270101_130304 | chore | Move the Makefile's embedded scripts to bin/ | closed | medium |  | 7bcca50 | [20270101_130304.md](20270101_130304.md) |
 | 20270102_080420 | feat | Model rough ground | closed | medium |  | c687a88 | [20270102_080420.md](20270102_080420.md) |
 | 20270102_081544 | feat | Model the field: slow rise, mound and sticks | closed | medium |  | 54d87b0 | [20270102_081544.md](20270102_081544.md) |
+| 20270102_082916 | chore | A5 uses the bought chassis size | closed | medium |  |  | [20270102_082916.md](20270102_082916.md) |

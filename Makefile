@@ -38,7 +38,7 @@ README_DEPS := make_readme.py cli.py $(wildcard configs/*.toml configs/test/*.to
 
 .PHONY:  all docs compile selfcheck view clean-logs
 
-all: docs compile selfcheck bugtest closetest guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
+all: docs compile selfcheck bugtest closetest terraintest guitest files dims ## regenerate docs, byte-compile, selfcheck, build parts/train/BOM, check the dimension links (selfcheck and dims stop the make on a failure)
 
 docs: README.md docs/architecture.drawio docs/hitch_forces.drawio docs/design.html  ## regenerate README.md and drawio diagrams if out of date
 
@@ -100,6 +100,13 @@ stamps/.bugtest.stamp: stamps/.compile.stamp selfcheck_bug.py issuestore.py test
 	$(PYTHON) bin/touch.py $@
 
 # The pop-out windows, clicked from code (needs a display; windows flash up for a few seconds).  Same stamp rule as selfcheck.
+.PHONY: terraintest
+terraintest: stamps/.terraintest.stamp  ## check the rough ground setting
+
+stamps/.terraintest.stamp: stamps/.compile.stamp terrain.py xml_builder.py config.py configs/common.toml test_terrain.py
+	$(PYTHON) test_terrain.py
+	$(PYTHON) bin/touch.py $@
+
 .PHONY: closetest
 closetest: stamps/.closetest.stamp  ## check that PlotJuggler and FreeCAD get closed (stand-in processes)
 

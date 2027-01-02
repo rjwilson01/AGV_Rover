@@ -133,7 +133,7 @@ endview: ## Close MuJoCo cleanly for Sunshine Undo Command, force-killing after 
 	@powershell -NoProfile -ExecutionPolicy Bypass -File bin/endview.ps1
 
 .PHONY: cycle
-cycle: abandon_csv patch git
+cycle: patch git
 
 run_timed_test: compile selfcheck $(FC_DEP)  ## run a test 
 	$(PYTHON) $(TRACE) main.py $(CONTROLLER) --tests 30-t_wide_uturn,t_ideal_sensors $(PJ) $(FCAD) $(SPEED)
@@ -147,9 +147,6 @@ run_step_response: compile selfcheck $(FC_DEP)  ## open loop test
 .PHONY: run_selfcheck
 run_selfcheck: compile  ## Sign-convention self-check, always run (selfcheck does it only when something changed)
 	$(SELFCHECK_CMD)
-	git add sim_test_log.csv
-	git commit -m "Auto updated test log"
-	git push github
 
 .PHONY: dims
 dims:  ## list the dimensions that must match between the part spec and the simulation config (fails on a mismatch)
@@ -211,7 +208,6 @@ $(MJDIR)/BOM.csv $(MJDIR)/BOM.md: $(MJDIR)/bom.py $(MJDIR)/masses.py $(MJDIR)/tr
 	$(PYTHON) $(MJDIR)/bom.py
 
 $(eval $(call AUTO_COMMIT_RULE,$(MJDIR)/BOM.csv))
-$(eval $(call AUTO_COMMIT_RULE,sim_test_log.csv))
 $(eval $(call AUTO_COMMIT_RULE,docs/design.html))
 
 
@@ -232,10 +228,9 @@ meshes: $(MESH_C1)  ## export the train's STL meshes for the viewer (<mirror>/me
 .PHONY: patch
 patch:
 	@pwsh -NoProfile -ExecutionPolicy Bypass -File bin/apply_patches.ps1
-.PHONY: abandon_csv
-abandon_csv:
-	git checkout HEAD -- sim_view_log.csv
-	git checkout HEAD -- sim_test_log.csv
+.PHONY: send-log
+send-log:  ## push the latest logs (gzipped) to the logs branch on GitHub for Claude; FILES="a.csv b.log" picks others
+	$(PYTHON) bin/send_log.py $(FILES)
 
 # --- FreeCAD part models built from the per-part macros ------------------------------------------------------------------
 # Each Subdesigns/<part>/<part>.fcmacro saves OneDrive/Subdesigns/<part>/<part>.FCStd (same folder and name as the macro, so make can
@@ -262,7 +257,6 @@ runtestscripts.log: runtestscripts.cmd
 	$< 2>&1 | $(PYTHON) bin/tee.py $@
 
 
-$(eval $(call AUTO_COMMIT_RULE,runtestscripts.log))
 
 # --- issues and two-remote sync ---------------------------------------------------------------------------------------
 .PHONY: issue-commit sync-all

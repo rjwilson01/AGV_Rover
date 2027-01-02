@@ -10,6 +10,7 @@ All design decisions are to be recorded in `design.xml`.
 
 - All scripts are to be added to the Makefile correctly, so that nothing happens if the files are up to date.
 - If a file gets updated by a script, the file should be autocommitted in git and pushed.
+- Log files are the exception: they are not committed to `main`. `make send-log` pushes the latest ones to the `logs` branch, which is replaced each time (files are gzipped).
 - `all` should, in general, run everything except algorithm test runs and anything that requires user input. Look at the current exclusions from `all` as examples.
 
 ## Issue tracking rules

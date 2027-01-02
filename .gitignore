@@ -30,3 +30,8 @@ Subdesigns/parts.d
 
 OneDrive/
 *.csv
+!Subdesigns/BOM.csv
+# logs and listings stay local; make send-log passes logs to Claude
+runtestscripts.log
+test.log
+dirlist.txt

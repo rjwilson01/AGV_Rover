@@ -18,9 +18,9 @@ import hitch_levels as hl
 from manual import JOY_DEADZONE
 
 W, H = 1080, 640
-S = 120.0                                   # px per metre in the train's own view (less for long or bent trains)
+S = 95.0                                    # px per metre in the train's own view: the centre of the tightest turn still fits above
 TRAIN_Y = 230.0                             # screen y of the middle of the train
-SW = 34.0                                   # px per metre in the path (world) view
+SW, SW_MIN, SW_MAX = 80.0, 20.0, 200.0      # px per metre in the path (world) view: to start with, and the mouse-wheel limits
 X0 = 780.0                                  # the lead's centre on screen (train view), before the shift right
 HALF_L, HALF_W, WHEEL_HALF_L, WHEEL_HALF_W = 0.45, 0.30, 0.15, 0.064
 ARROW = 0.8                                 # m of arrow per m/s of wheel speed
@@ -195,11 +195,11 @@ def in_lead_frame(world: list) -> list:
 class View:
     """px <-> m. world = True for the path view, centred on `at`."""
 
-    def __init__(self, sb, at=(0.0, 0.0)):
+    def __init__(self, sb, at=(0.0, 0.0), sw=SW):
         self.world = level_name(sb.ctl.direct) == "L4"
         self.poses = poses(sb) if self.world else in_lead_frame(poses(sb))
         if self.world:
-            self.s, self.x0, self.y0 = SW, 540.0 - at[0] * SW, 300.0 + at[1] * SW
+            self.s, self.x0, self.y0 = sw, 540.0 - at[0] * sw, 300.0 + at[1] * sw
             return
         g = hl.Geom.from_cfg(sb.cfg)
         self.s = min(S, 640.0 / max((len(self.poses) - 1) * (g.bar_m + 2.0 * g.pivot_m), 1e-6))      # any number of chassis fits
@@ -217,6 +217,14 @@ class View:
 def pivot_of(g: hl.Geom, i: int, pose) -> tuple[float, float]:
     """The drawbar pivot of chassis i (0 = lead): behind the lead's centre, ahead of a follower's."""
     return local(pose, -g.pivot_m if i == 0 else g.pivot_m, 0.0)
+
+
+def asked_pose(g: hl.Geom, i: int, ps: list, yaw_deg: float) -> tuple:
+    """Where chassis i would be at this yaw to its drawbar, swung about its pivot."""
+    head = bar_heading(g, i, ps) + math.radians(yaw_deg)
+    pv = pivot_of(g, i, ps[i])
+    sign = 1.0 if i == 0 else -1.0
+    return pv[0] + sign * g.pivot_m * math.cos(head), pv[1] + sign * g.pivot_m * math.sin(head), head
 
 
 def bar_heading(g: hl.Geom, i: int, ps: list) -> float:
@@ -454,7 +462,9 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
     ps = view.poses
     y_w = sb.cfg.wheel_y_offset_m
     if not view.world:
-        for i, p in enumerate(ps):                                       # L3: each chassis's own circle and centre
+        for i, (p, panel) in enumerate(zip(ps, direct.panels)):         # L3: each chassis's circle and centre, drawn where
+            if panel.yaw_mode and now == "L3":                           # it is asked to be: equal radii then share one centre
+                p = asked_pose(g, i, ps, panel.yaw_target)
             k = turn_of(pose_s, i)
             if abs(k) < 1e-9:
                 continue
@@ -491,10 +501,7 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
             c.create_line(*view.px(*local(p, 0.0, y + out)), *view.px(*local(p, ARROW * meas, y + out)), fill=GREY, width=2)
             c.create_line(*view.px(*local(p, 0.0, y)), *view.px(*local(p, ARROW * v, y)), fill=BLUE, width=4)
         if panel.yaw_mode and now in ("L2", "L3"):                        # where the chassis is asked to be, about its pivot
-            head = bar_heading(g, i, ps) + math.radians(panel.yaw_target)
-            pv = pivot_of(g, i, p)
-            sign = 1.0 if i == 0 else -1.0
-            ghost = (pv[0] + sign * g.pivot_m * math.cos(head), pv[1] + sign * g.pivot_m * math.sin(head), head)
+            ghost = asked_pose(g, i, ps, panel.yaw_target)
             _box(c, view, ghost, HALF_L, HALF_W, fill="", outline=BLUE, dash=(5, 4))
         k_i = turn_of(pose_s, i)
         column = (f"CHASSIS {panel.index}", f"{left:+.2f}", f"{right:+.2f}", f"{right - left:+.2f}",
@@ -541,7 +548,7 @@ def draw(c, sb, view: View, tip: tuple | None = None) -> None:
     if view.world:
         c.create_rectangle(*CLEAR_BOX, fill="#fff2cc", outline="#b08a2e")
         c.create_text(0.5 * (CLEAR_BOX[0] + CLEAR_BOX[2]), 0.5 * (CLEAR_BOX[1] + CLEAR_BOX[3]), text="clear path", fill=INK, font=("TkDefaultFont", 9))
-        c.create_text(540, 24, text="click to add points to the lead's path, or drag the stick", fill=GREY, font=("TkDefaultFont", 9))
+        c.create_text(540, 24, text="click to add points to the lead's path, or drag the stick; mouse wheel zooms", fill=GREY, font=("TkDefaultFont", 9))
         _dot(c, PAD, PAD_R, fill="#f4f5f7", outline="#9aa3ad", width=2)
         _dot(c, (PAD[0] + sb.ctl.joy[0] * PAD_R, PAD[1] - sb.ctl.joy[1] * PAD_R), 13, fill=BLUE, outline="")
         c.create_text(PAD[0], PAD[1] + PAD_R + 14, text="joystick (lead)", fill=INK, font=("TkDefaultFont", 9))

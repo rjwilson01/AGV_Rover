@@ -33,6 +33,8 @@ Made by `issuestore.py` from the frontmatter of each file. Edit the issue files,
 | 20270101_130303 | bug | A5 lead chassis swings round when a wheel hits a rut (Pose path follower fails) | open | high |  |  | [20270101_130303.md](20270101_130303.md) |
 | 20270102_081545 | bug | A5 belly and drawbar hit the field's biggest mound | open | high |  |  | [20270102_081545.md](20270102_081545.md) |
 | 20270102_081546 | bug | terrain.ground_friction cannot lower wheel grip | open | medium |  |  | [20270102_081546.md](20270102_081546.md) |
+| 20270102_152000 | feat | A5 FreeCAD chassis: drawbar, brace, hitch and underslung plate | open | high | Claude |  | [20270102_152000.md](20270102_152000.md) |
+| 20270102_152001 | bug | test_pose.py: each chassis takes its own turn fails | open | medium | Claude |  | [20270102_152001.md](20270102_152001.md) |
 | 20261228_175520 | chore | Add pillow to the project dependencies | closed | low | Ross Wilson | 79cb1a1 | [20261228_175520.md](20261228_175520.md) |
 | 20261228_182128 | bug | No show Actuator window in config | closed | medium | Ross Wilson |  | [20261228_182128.md](20261228_182128.md) |
 | 20261228_182614 | bug | If you filter in the parameters window the scroll; bar disappears when you start | closed | medium | Ross Wilson | 09c0eb0 | [20261228_182614.md](20261228_182614.md) |

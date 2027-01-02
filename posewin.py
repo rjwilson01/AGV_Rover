@@ -12,6 +12,7 @@ class PoseWindow:
         self.visible = True
         self._what, self._at = None, (0.0, 0.0)
         self._centre = None                                  # the path view's middle: fixed while L4 is shown, so clicks do not move it
+        self.zoom = PV.SW                                    # the path view's px per metre (mouse wheel)
         self.win = tk.Toplevel(parent)
         self.win.title("AGV pose: levels L1 to L4")
         self.win.protocol("WM_DELETE_WINDOW", lambda: self.set_visible(False))
@@ -23,6 +24,9 @@ class PoseWindow:
         self.cv.bind("<ButtonPress-1>", self._press)
         self.cv.bind("<B1-Motion>", self._move)
         self.cv.bind("<ButtonRelease-1>", self._release)
+        self.cv.bind("<MouseWheel>", lambda e: self._zoom(e.delta > 0))
+        self.cv.bind("<Button-4>", lambda e: self._zoom(True))
+        self.cv.bind("<Button-5>", lambda e: self._zoom(False))
         self.num = NumBox(self.cv, tk)
         self.num.bind_right_click(self.win, self._type_in)
 
@@ -46,10 +50,14 @@ class PoseWindow:
         elif self._centre is None:
             lead = PV.poses(self.sb)[0]
             self._centre = (lead[0], lead[1])
-        return PV.View(self.sb, self._centre or (0.0, 0.0))
+        return PV.View(self.sb, self._centre or (0.0, 0.0), self.zoom)
 
     def refresh(self) -> None:
         PV.draw(self.scaled(), self.sb, self.view(), tip=None if self._what is None else (self._what, *self._at))
+
+    def _zoom(self, closer: bool) -> None:
+        self.zoom = max(PV.SW_MIN, min(PV.SW_MAX, self.zoom * (1.2 if closer else 1.0 / 1.2)))
+        self.refresh()
 
     def _press(self, e) -> None:
         self.num.close()
